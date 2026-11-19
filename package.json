@@ -1,0 +1,11 @@
+{
+  "name": "mylib",
+  "private": true,
+  "workspaces": ["packages/*", "skeletons/*/web", "skeletons/*/api", "clients/*"],
+  "scripts": {
+    "build:packages": "npm run build -w packages/core -w packages/payment",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
+    "test": "npm run build:packages && npm test --workspaces --if-present"
+  },
+  "bin": { "mylib": "bin/mylib.mjs" }
+}

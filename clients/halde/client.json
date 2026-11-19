@@ -1,0 +1,127 @@
+{
+  "$schema": "../../packages/core/client.schema.json",
+  "slug": "halde",
+  "tier": "s2",
+  "name": "Halde",
+  "lang": "de",
+  "meta": {
+    "title": "Halde · Handgedrehter Kaffeefilter",
+    "description": "Halde ist ein Dripper aus Steinzeug mit zwölf Spiralrippen und drei Löchern. 49 €, Versand in 2–3 Werktagen."
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#efede8",
+      "tint": "#e5e2db",
+      "fg": "#1b1f1d",
+      "soft": "#434a46",
+      "muted": "#727873",
+      "line": "#dbd8d0",
+      "line-strong": "#a9a89f",
+      "accent": "#2f5d62",
+      "accent-fg": "#f4f6f4",
+      "radius": "4px",
+      "display": "\"Gloock\", Georgia, serif",
+      "body": "\"Hanken Grotesk Variable\", system-ui, sans-serif"
+    },
+    "fonts": ["@fontsource/gloock/latin.css", "@fontsource-variable/hanken-grotesk"]
+  },
+  "nav": [
+    { "label": "Filter", "href": "#step-0" },
+    { "label": "Rezept", "href": "#step-2" },
+    { "label": "Glasuren", "href": "#step-3" },
+    { "label": "Details", "href": "#details" }
+  ],
+  "products": [
+    {
+      "slug": "halde",
+      "name": "Halde",
+      "priceCents": 4900,
+      "attributes": { "material": "Steinzeug", "weightGrams": 410 },
+      "options": [
+        {
+          "key": "glaze",
+          "label": "Glasur",
+          "values": [
+            { "value": "fjord", "label": "Fjord", "color": "#2f5d62" },
+            { "value": "ton", "label": "Ton", "color": "#b4613a" },
+            { "value": "asche", "label": "Asche", "color": "#d9d5cc" },
+            { "value": "nacht", "label": "Nacht", "color": "#232a36" }
+          ]
+        }
+      ]
+    }
+  ],
+  "commerce": {
+    "currency": "eur",
+    "shippingCents": 490,
+    "shippingCountries": ["DE", "AT"],
+    "buyLabel": "In den Warenkorb"
+  },
+  "page": {
+    "product": "halde",
+    "sceneLabel": "3D-Ansicht des Kaffeefilters Halde",
+    "steps": [
+      {
+        "eyebrow": "Handgedrehter Kaffeefilter · 1–2 Tassen",
+        "title": "Langsam ist der ganze Punkt.",
+        "text": "Halde ist ein Dripper aus Steinzeug. Du gießt, er wartet. Drei Minuten später hast du den Kaffee, den du sonst nur im Café bekommst.",
+        "blocks": [
+          { "type": "buy", "jump": { "label": "Zum Rezept", "step": 2 } },
+          { "type": "note", "text": "Versand in 2–3 Werktagen · 30 Tage Rückgabe" }
+        ]
+      },
+      {
+        "eyebrow": "Was in der Schachtel ist",
+        "title": "Drei Teile, kein Plastik.",
+        "blocks": [
+          { "type": "list", "items": [
+            "Der Dripper aus Steinzeug, bei 1.260 °C gebrannt",
+            "100 Filtertüten in Größe 02, ungebleicht",
+            "Ein Becher mit 250 ml, der genau darunter passt"
+          ] },
+          { "type": "text", "text": "Das Besondere: Innen laufen zwölf Rippen spiralförmig nach unten. Das Papier liegt nur auf den Rippen, so kann die Luft entweichen und das Wasser läuft gleichmäßig durch." }
+        ]
+      },
+      {
+        "eyebrow": "Das Rezept",
+        "title": "Drei Löcher, zweieinhalb Minuten.",
+        "text": "Die Löcher haben 2,5 mm. Das hält das Wasser gerade lang genug am Kaffee, damit er süß wird statt bitter.",
+        "blocks": [
+          { "type": "facts", "items": [
+            { "value": "15 g", "label": "Kaffee, mittelfein" },
+            { "value": "250 g", "label": "Wasser" },
+            { "value": "94 °C", "label": "knapp unter Kochen" },
+            { "value": "2:30", "label": "Minuten Brühzeit" }
+          ] }
+        ]
+      },
+      {
+        "eyebrow": "Glasur",
+        "title": "Jede Halde ist ein bisschen anders.",
+        "text": "Die Glasur läuft beim Brennen, darum gleicht kein Stück dem anderen. Such dir die Farbe aus, den Rest macht der Ofen.",
+        "blocks": [
+          { "type": "options", "option": "glaze" },
+          { "type": "buy" }
+        ]
+      }
+    ],
+    "specs": {
+      "title": "Die Details",
+      "items": [
+        { "label": "Fassung", "value": "500 ml" },
+        { "label": "Filtergröße", "value": "02" },
+        { "label": "Auslauf", "value": "3 × Ø 2,5 mm" },
+        { "label": "Material", "value": "Steinzeug" },
+        { "label": "Gewicht", "value": "410 g" },
+        { "label": "Spülmaschine", "value": "Ja, Fuß unglasiert" }
+      ]
+    },
+    "end": { "title": "Morgen früh schon?", "text": "Bis 14 Uhr bestellt, am selben Tag verschickt." },
+    "footer": "Demo-Produktseite. Halde gibt es nicht."
+  },
+  "modules": ["contact", "newsletter"],
+  "legal": {
+    "impressum": ["Platzhalter: Name, Anschrift, Kontakt des Betreibers.", "Vor dem Livegang ersetzen und prüfen lassen."],
+    "datenschutz": ["Platzhalter: Datenschutzerklärung.", "Vor dem Livegang ersetzen und prüfen lassen."]
+  }
+}

@@ -1,0 +1,47 @@
+// Typen zum Steckbrief, Gegenstück zu client.schema.json (bei Änderungen beide anfassen)
+export interface Pair { label: string; value: string }
+export interface OptionValue { value: string; label: string; color?: string; priceDeltaCents?: number }
+export interface ProductOption { key: string; label: string; values: OptionValue[] }
+export interface Product {
+  slug: string; name: string; priceCents: number;
+  attributes?: Record<string, unknown>;
+  options?: ProductOption[];
+}
+export type Block =
+  | { type: "text"; text: string }
+  | { type: "note"; text: string }
+  | { type: "list"; items: string[] }
+  | { type: "facts"; items: Pair[] }
+  | { type: "options"; option: string }
+  | { type: "buy"; jump?: { label: string; step: number } };
+export interface Step { id?: string; eyebrow?: string; title: string; text?: string; blocks?: Block[] }
+export type Module = "contact" | "newsletter";
+export interface Client {
+  slug: string;
+  tier: "s2";
+  name: string;
+  lang: string;
+  meta: { title: string; description: string };
+  theme: { tokens: Record<string, string>; fonts: string[] };
+  nav?: { label: string; href: string }[];
+  products: Product[];
+  commerce: { currency: "eur"; shippingCents: number; shippingCountries: string[]; buyLabel?: string };
+  page: {
+    product: string;
+    sceneLabel?: string;
+    steps: Step[];
+    specs?: { title: string; items: Pair[] };
+    end?: { title: string; text?: string };
+    footer?: string;
+  };
+  modules?: Module[];
+  legal: { impressum: string[]; datenschutz: string[] };
+}
+export interface Variant {
+  sku: string;
+  product: string;
+  attributes: Record<string, string>;
+  label: string;
+  priceCents: number;
+  color?: string;
+}
