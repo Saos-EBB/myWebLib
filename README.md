@@ -1,0 +1,56 @@
+# myLib
+
+Bibliothek aus Skeletten und Modulen für Webseiten, Shops und Webapps. Ziel: Kundenseite in einem Durchgang erzeugen, ein Tag Debugging, nach 2–3 Tagen live.
+Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md).
+
+## Stufen
+
+| Stufe | Inhalt | Stand |
+|---|---|---|
+| S1 Statisch | Vite + three.js, Inhalte und Tokens aus JSON, nginx | in S2 enthalten (ohne API nutzbar) |
+| **S2 Produktseite** | S1 + Nest-API + Postgres: Gast-Kasse für wenige Produkte mit Varianten, Kontakt, Newsletter, Admin | **[skeletons/s2-product](skeletons/s2-product/AGENTS.md)**, Beispiel `clients/halde` |
+| S2+ | plus Konfigurator oder Bündel (kern, zirbn) | offen |
+| S3 Shop | Commerce aus shop00, Next.js | offen |
+| S4 Community | Muster und Module aus YourBrand | offen |
+
+## Aufbau
+
+```
+packages/core       Steckbrief-Schema (client.schema.json), Prüfung, Varianten, Theme-Tokens → CSS
+packages/payment    Zahlung: Interface, Stripe Checkout, Testkasse (fake)
+skeletons/s2-product  web/ (Vite), api/ (Nest), Dockerfile, compose.yml, smoke.mjs
+clients/<slug>      ein Kunde = client.json + scene.ts + Schriften (package.json) + .env (nicht im Git)
+bin/mylib.mjs       new | env | check | up | down | logs | smoke
+```
+
+## Schnellstart
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```
+
+```bash
+node bin/mylib.mjs env halde --port 8080
+```
+
+```bash
+node bin/mylib.mjs up halde
+```
+
+```bash
+node bin/mylib.mjs smoke halde
+```
+
+Seite: http://localhost:8080, Verwaltung: http://localhost:8080/admin.html (Passwort in `clients/halde/.env`).
+
+Neuer Kunde:
+
+```bash
+node bin/mylib.mjs new kunde --from halde --port 8081
+```
+
+Ohne Docker entwickeln: siehe [skeletons/s2-product/AGENTS.md](skeletons/s2-product/AGENTS.md).

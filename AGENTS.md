@@ -1,0 +1,23 @@
+# AGENTS.md (Root)
+
+Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
+
+## Grundregeln
+1. **Kunde = Daten.** Ein Kunde ist `clients/<slug>/`: `client.json` (Steckbrief, Schema in `packages/core/client.schema.json`), `scene.ts` (3D-Szene), `package.json` (Schriften, three). Beim Anpassen nur dort arbeiten.
+2. **Skelett-Code ist tabu für Kundenwünsche.** Kein Kundenname, keine Kundenfarbe, kein Kundentext in `skeletons/` oder `packages/`. Fehlt etwas, wird das Skelett allgemein erweitert (neuer Block-Typ, neues Token), nie für einen Kunden verbogen.
+3. **Design nur über Tokens** (`theme.tokens` → CSS-Variablen) und Block-Typen. Logik nicht anfassen.
+4. **Identität an einer Stelle:** slug in `client.json`; Ports, DB-Name, Secrets in `clients/<slug>/.env` (von `mylib env` erzeugt, nicht im Git).
+5. **Quell-Repos** (kevdev-casual, shop00, YourBrand) werden nicht verändert, nur daraus kopiert. Herkunft im Dateikommentar nennen.
+
+## Ablauf neuer Kunde (S2)
+1. `node bin/mylib.mjs new <slug> --from halde --port <frei>`
+2. `client.json` mit den Kundeninfos füllen, `node bin/mylib.mjs check <slug>`
+3. `scene.ts` ersetzen (Schnittstelle siehe `skeletons/s2-product/AGENTS.md`), Schriften in `package.json` und `theme.fonts`, dann `npm install`
+4. `node bin/mylib.mjs up <slug>` und `node bin/mylib.mjs smoke <slug>`. Muss grün sein.
+
+## Prüfen
+- `npm test` (core, payment), `npm run typecheck`
+- Smoke-Test gegen den laufenden Stack (s. o.)
+
+## Arbeitsweise
+Ein Commit pro logischem Schritt, kein Push ohne Ansage.
