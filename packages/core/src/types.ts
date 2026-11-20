@@ -21,6 +21,7 @@ export interface Client {
   tier: "s2";
   name: string;
   lang: string;
+  owner: { legalName: string; address: string; email: string };
   meta: { title: string; description: string };
   theme: { tokens: Record<string, string>; fonts: string[] };
   nav?: { label: string; href: string }[];

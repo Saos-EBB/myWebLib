@@ -18,6 +18,7 @@ Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md).
 ```
 packages/core       Steckbrief-Schema (client.schema.json), Prüfung, Varianten, Theme-Tokens → CSS
 packages/payment    Zahlung: Interface, Stripe Checkout, Testkasse (fake)
+packages/mail       Mail-Rahmen im Kunden-Theme, Resend, Log-Mailer
 skeletons/s2-product  web/ (Vite), api/ (Nest), Dockerfile, compose.yml, smoke.mjs
 clients/<slug>      ein Kunde = client.json + scene.ts + Schriften (package.json) + .env (nicht im Git)
 bin/mylib.mjs       new | env | check | up | down | logs | smoke

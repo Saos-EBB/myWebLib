@@ -36,6 +36,18 @@ test("Schema greift (CSS-Injection im Token)", () => {
   assert.throws(() => validateClient(c), /tokens/);
 });
 
+test("Mail-Tokens müssen Hex sein", () => {
+  const c = structuredClone(halde()) as any;
+  c.theme.tokens.accent = "color-mix(in srgb, red 50%, blue)";
+  assert.throws(() => validateClient(c), /tokens.accent muss eine Hex-Farbe/);
+});
+
+test("owner ist Pflicht", () => {
+  const c = structuredClone(halde()) as any;
+  delete c.owner;
+  assert.throws(() => validateClient(c), /owner/);
+});
+
 test("Preis und Tokens", () => {
   assert.equal(formatPrice(4900).replace(/\s/g, " "), "49 €");
   assert.equal(formatPrice(490).replace(/\s/g, " "), "4,90 €");

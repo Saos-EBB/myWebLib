@@ -4,6 +4,11 @@
   "tier": "s2",
   "name": "Halde",
   "lang": "de",
+  "owner": {
+    "legalName": "Platzhalter: Name des Betreibers",
+    "address": "Platzhalter: Straße 1\n1010 Wien",
+    "email": "hallo@halde.example"
+  },
   "meta": {
     "title": "Halde · Handgedrehter Kaffeefilter",
     "description": "Halde ist ein Dripper aus Steinzeug mit zwölf Spiralrippen und drei Löchern. 49 €, Versand in 2–3 Werktagen."
