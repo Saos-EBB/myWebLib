@@ -15,6 +15,11 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 3. `scene.ts` ersetzen (Schnittstelle siehe `skeletons/s2-product/AGENTS.md`), Schriften in `package.json` und `theme.fonts`, dann `npm install`
 4. `node bin/mylib.mjs up <slug>` und `node bin/mylib.mjs smoke <slug>`. Muss grün sein.
 
+## Ablauf neuer Kunde (S3, Shop)
+1. `node bin/mylib.mjs new <slug> --from maschenwerk --port <frei>`
+2. `clients/<slug>/site.json` (Name, Rechtliches, Sprache, Hell/Dunkel), Logo und Favicon ersetzen, `client.json → name` gleich setzen
+3. `node bin/mylib.mjs up <slug>`, `mylib admin <slug> <mail>`, `mylib smoke <slug>`. Produkte pflegt die Inhaberin in der Verwaltung.
+
 ## Prüfen
 - `npm test` (core, payment), `npm run typecheck`
 - Smoke-Test gegen den laufenden Stack (s. o.)

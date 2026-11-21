@@ -6,16 +6,7 @@
   "additionalProperties": false,
   "required": [
     "slug",
-    "tier",
-    "name",
-    "lang",
-    "owner",
-    "meta",
-    "theme",
-    "products",
-    "commerce",
-    "page",
-    "legal"
+    "tier"
   ],
   "properties": {
     "$schema": {
@@ -28,8 +19,10 @@
     },
     "tier": {
       "enum": [
-        "s2"
-      ]
+        "s2",
+        "s3"
+      ],
+      "description": "s2 = Produktseite (alles hier), s3 = Shop (Inhalte in site.json und der Verwaltung, hier nur Identität)"
     },
     "name": {
       "type": "string",
@@ -553,5 +546,31 @@
         }
       ]
     }
+  },
+  "if": {
+    "properties": {
+      "tier": {
+        "const": "s2"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "name",
+      "lang",
+      "owner",
+      "meta",
+      "theme",
+      "products",
+      "commerce",
+      "page",
+      "legal"
+    ]
+  },
+  "else": {
+    "required": [
+      "name"
+    ],
+    "description": "s3: nur slug, tier, name; der Rest steht in clients/<slug>/site.json (Format shop00)"
   }
 }
