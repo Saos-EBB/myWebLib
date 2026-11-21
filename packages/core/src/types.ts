@@ -15,7 +15,9 @@ export type Block =
   | { type: "options"; option: string }
   | { type: "buy"; jump?: { label: string; step: number } };
 export interface Step { id?: string; eyebrow?: string; title: string; text?: string; blocks?: Block[] }
-export type Module = "contact" | "newsletter";
+// Abschaltbare Module (Liste wie in YourBrand tenant.types.ts). Muss zum enum in client.schema.json passen (Test).
+export const MODULES = ["contact", "newsletter"] as const;
+export type Module = (typeof MODULES)[number];
 export interface Client {
   slug: string;
   tier: "s2";
