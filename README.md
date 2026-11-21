@@ -10,7 +10,7 @@ Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md).
 | S1 Statisch | Vite + three.js, Inhalte und Tokens aus JSON, nginx | in S2 enthalten (ohne API nutzbar) |
 | **S2 Produktseite** | S1 + Nest-API + Postgres: Gast-Kasse für wenige Produkte mit Varianten, Kontakt, Newsletter, Admin | **[skeletons/s2-product](skeletons/s2-product/AGENTS.md)**, Beispiel `clients/halde` |
 | S2+ | plus Konfigurator, Bündel, Pfand, Zubehör | im S2-Skelett, Beispiele `clients/kern`, `clients/zirbn` |
-| **S3 Shop** | Commerce aus shop00, Next.js, Verwaltung, Rechnungen | **[skeletons/s3-shop](skeletons/s3-shop/AGENTS.md)**, Beispiel `clients/maschenwerk` (Texte und Design noch im Skelett) |
+| **S3 Shop** | Commerce aus shop00, Next.js, Verwaltung, Rechnungen | **[skeletons/s3-shop](skeletons/s3-shop/AGENTS.md)**, Beispiel `clients/maschenwerk` (Design und Texte in `site.json`, Skelett neutral) |
 | S4 Community | Muster und Module aus YourBrand | offen |
 
 ## Aufbau
@@ -21,7 +21,7 @@ packages/payment    Zahlung: Interface, Stripe Checkout, Testkasse (fake)
 packages/mail       Mail-Rahmen im Kunden-Theme, Resend, Log-Mailer
 skeletons/s2-product  web/ (Vite), api/ (Nest), Dockerfile, compose.yml, smoke.mjs
 skeletons/s3-shop     Kopie von shop00 (Nest + Next.js), deploy/compose.yml, smoke.mjs
-clients/<slug>      ein Kunde: s2 = client.json + scene.ts + Schriften; s3 = client.json + site.json + Logo; dazu .env (nicht im Git)
+clients/<slug>      ein Kunde: s2 = client.json + scene.ts + Schriften; s3 = client.json + site.json (Design, Texte) + Logo, about.json, public/; dazu .env (nicht im Git)
 bin/mylib.mjs       new | env | check | up | down | logs | smoke | deploy | backup | admin (s3)
 ```
 
