@@ -19,6 +19,8 @@ export interface Step { id?: string; eyebrow?: string; title: string; text?: str
 // Abschaltbare Module (Liste wie in YourBrand tenant.types.ts). Muss zum enum in client.schema.json passen (Test).
 export const MODULES = ["contact", "newsletter"] as const;
 export type Module = (typeof MODULES)[number];
+// s3 (Shop) / s4 (Community): client.json trägt nur die Identität, Inhalte liegen in site.json bzw. tenant.json
+export interface ShellClient { slug: string; tier: "s3" | "s4"; name: string }
 export interface Client {
   slug: string;
   tier: "s2";
