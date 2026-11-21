@@ -23,7 +23,7 @@ export function formatPrice(cents: number, lang = "de", currency = "eur"): strin
 }
 
 // Theme-Tokens → CSS-Variablen. Werte sind per Schema frei von ; { } < >.
-export function themeCss(c: Client): string {
+export function themeCss(c: Pick<Client, "theme">): string {
   const vars = Object.entries(c.theme.tokens).map(([k, v]) => `--${k}:${v}`).join(";");
   return `:root{${vars}}`;
 }
