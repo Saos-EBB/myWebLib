@@ -1,0 +1,230 @@
+{
+  "$schema": "../../packages/core/client.schema.json",
+  "slug": "zirbn",
+  "tier": "s2",
+  "name": "Zirbn",
+  "lang": "de",
+  "owner": {
+    "legalName": "Platzhalter: Name des Betreibers",
+    "address": "Platzhalter: Straße 1\n1010 Wien",
+    "email": "hallo@zirbn.example"
+  },
+  "meta": {
+    "title": "Zirbn · Kracherl aus dem Mühlviertel",
+    "description": "Limo mit Zirbe, Holler oder Marille. Wenig Zucker, viel Kohlensäure. 24er-Tray oder Mischtray, 36 € plus Pfand."
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#e6eedb",
+      "tint": "#d7e0cd",
+      "fg": "#10261a",
+      "soft": "#2c4636",
+      "muted": "#55705f",
+      "line": "#c4cebc",
+      "line-strong": "#869484",
+      "accent": "#1e5638",
+      "accent-fg": "#f4f7ee",
+      "radius": "999px",
+      "display": "\"Gabarito Variable\", system-ui, sans-serif",
+      "body": "\"Rethink Sans Variable\", system-ui, sans-serif",
+      "display-weight": "800",
+      "display-tracking": "-.03em"
+    },
+    "fonts": [
+      "@fontsource-variable/gabarito",
+      "@fontsource-variable/rethink-sans"
+    ]
+  },
+  "nav": [
+    {
+      "label": "Sorten",
+      "href": "#step-2"
+    },
+    {
+      "label": "Pfand",
+      "href": "#step-3"
+    },
+    {
+      "label": "Zutaten",
+      "href": "#details"
+    }
+  ],
+  "products": [
+    {
+      "slug": "tray",
+      "name": "Zirbn 24er-Tray",
+      "priceCents": 3600,
+      "depositCents": 600,
+      "attributes": {
+        "cans": 24,
+        "mlPerCan": 330
+      },
+      "options": [
+        {
+          "key": "flavor",
+          "label": "Sorte",
+          "values": [
+            {
+              "value": "zirbe",
+              "label": "Zirbe & Zitrone",
+              "color": "#1f5a3a",
+              "text": "Harzig, frisch, mit Zitrone. Die Sorte, mit der alles angefangen hat.",
+              "tokens": {
+                "bg": "#e6eedb",
+                "tint": "#d7e0cd",
+                "fg": "#10261a",
+                "soft": "#2c4636",
+                "muted": "#55705f",
+                "line": "#c4cebc",
+                "line-strong": "#869484",
+                "accent": "#1e5638",
+                "accent-fg": "#f4f7ee"
+              }
+            },
+            {
+              "value": "holler",
+              "label": "Holler & Minze",
+              "color": "#5b3b7a",
+              "text": "Blumig und mild, mit einem Hauch Minze. Für warme Abende auf dem Balkon.",
+              "tokens": {
+                "bg": "#ece6f3",
+                "tint": "#ded7e6",
+                "fg": "#24153a",
+                "soft": "#40305a",
+                "muted": "#6a5a80",
+                "line": "#ccc5d5",
+                "line-strong": "#9288a0",
+                "accent": "#54386f",
+                "accent-fg": "#f8f3fc"
+              }
+            },
+            {
+              "value": "marille",
+              "label": "Marille & Rosmarin",
+              "color": "#e0662c",
+              "text": "Fruchtig mit Rosmarin. Schmeckt nach Wachau im Juli.",
+              "tokens": {
+                "bg": "#fbeada",
+                "tint": "#eddbcb",
+                "fg": "#3a1808",
+                "soft": "#5c2e16",
+                "muted": "#8b5530",
+                "line": "#dcc8b8",
+                "line-strong": "#a48c7c",
+                "accent": "#b3501c",
+                "accent-fg": "#fff6ea"
+              }
+            },
+            {
+              "value": "mix",
+              "label": "Mischtray (je 8)",
+              "text": "Von jeder Sorte 8 Dosen. Für alle, die sich nicht entscheiden wollen."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "commerce": {
+    "currency": "eur",
+    "shippingCents": 590,
+    "shippingCountries": [
+      "AT"
+    ],
+    "buyLabel": "In den Warenkorb"
+  },
+  "page": {
+    "product": "tray",
+    "sceneLabel": "3D-Ansicht der Zirbn-Dose",
+    "steps": [
+      {
+        "eyebrow": "Kracherl aus dem Mühlviertel",
+        "title": "Schmeckt nach Almhütte.",
+        "text": "Zirbn ist Limo mit Zirbe, Holler oder Marille. Wenig Zucker, viel Kohlensäure, am besten eiskalt.",
+        "blocks": [
+          {
+            "type": "buy",
+            "jump": {
+              "label": "Sorten ansehen",
+              "step": 2
+            }
+          },
+          {
+            "type": "note",
+            "text": "24 Dosen à 330 ml · Versand nur in Österreich"
+          }
+        ]
+      },
+      {
+        "eyebrow": "Weniger Zucker",
+        "title": "4,1 g statt 10 g.",
+        "text": "Pro 100 ml steckt in Zirbn weniger als halb so viel Zucker wie in klassischer Limo. Der Rest ist Frucht, Kräuter und Sprudel."
+      },
+      {
+        "eyebrow": "Sorten",
+        "title": "Welche zuerst?",
+        "blocks": [
+          {
+            "type": "options",
+            "option": "flavor"
+          },
+          {
+            "type": "buy"
+          }
+        ]
+      },
+      {
+        "eyebrow": "Pfand",
+        "title": "Kommt kalt, geht zurück.",
+        "text": "25 Cent Pfand pro Dose, 6 € pro Tray. Zurückgeben kannst du sie in jedem Supermarkt in Österreich."
+      }
+    ],
+    "specs": {
+      "title": "Was drin ist (pro 100 ml)",
+      "items": [
+        {
+          "label": "Energie",
+          "value": "76 kJ / 18 kcal"
+        },
+        {
+          "label": "Fett",
+          "value": "0 g"
+        },
+        {
+          "label": "Kohlenhydrate",
+          "value": "4,3 g"
+        },
+        {
+          "label": "davon Zucker",
+          "value": "4,1 g"
+        },
+        {
+          "label": "Eiweiß",
+          "value": "0 g"
+        },
+        {
+          "label": "Salz",
+          "value": "0,01 g"
+        }
+      ]
+    },
+    "end": {
+      "title": "Ein Tray, drei Sorten?",
+      "text": "Der Mischtray hat von jeder Sorte 8 Dosen."
+    },
+    "footer": "Demo-Produktseite. Zirbn gibt es nicht."
+  },
+  "modules": [
+    "newsletter"
+  ],
+  "legal": {
+    "impressum": [
+      "Platzhalter: Name, Anschrift, Kontakt des Betreibers.",
+      "Vor dem Livegang ersetzen und prüfen lassen."
+    ],
+    "datenschutz": [
+      "Platzhalter: Datenschutzerklärung.",
+      "Vor dem Livegang ersetzen und prüfen lassen."
+    ]
+  }
+}

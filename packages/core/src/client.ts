@@ -32,12 +32,14 @@ export function validateClient(data: unknown): Client {
       if (keys.has(o.key)) errs.push(`${p.slug}: Option doppelt: ${o.key}`);
       keys.add(o.key);
       if (new Set(o.values.map((v) => v.value)).size !== o.values.length) errs.push(`${p.slug}.${o.key}: Wert doppelt`);
+      for (const v of o.values) for (const k of Object.keys(v.tokens ?? {})) if (!(k in c.theme.tokens)) errs.push(`${p.slug}.${o.key}.${v.value}: Token "${k}" gibt es nicht in theme.tokens`);
     }
     for (const v of variants(p)) if (v.priceCents < 50) errs.push(`${v.sku}: Preis unter 0,50 €`);
   }
   c.page.steps.forEach((s, i) => {
     for (const b of s.blocks ?? []) {
       if (b.type === "options" && !product?.options?.some((o) => o.key === b.option)) errs.push(`steps[${i}]: Option "${b.option}" fehlt am Produkt`);
+      if (b.type === "products") for (const slug of b.items) if (!slugs.has(slug)) errs.push(`steps[${i}]: Produkt "${slug}" gibt es nicht`);
       if (b.type === "buy" && b.jump && b.jump.step >= c.page.steps.length) errs.push(`steps[${i}]: jump.step ${b.jump.step} gibt es nicht`);
     }
   });

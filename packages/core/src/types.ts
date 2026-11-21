@@ -1,9 +1,9 @@
 // Typen zum Steckbrief, Gegenstück zu client.schema.json (bei Änderungen beide anfassen)
 export interface Pair { label: string; value: string }
-export interface OptionValue { value: string; label: string; color?: string; priceDeltaCents?: number }
+export interface OptionValue { value: string; label: string; color?: string; priceDeltaCents?: number; text?: string; tokens?: Record<string, string> }
 export interface ProductOption { key: string; label: string; values: OptionValue[] }
 export interface Product {
-  slug: string; name: string; priceCents: number;
+  slug: string; name: string; priceCents: number; depositCents?: number;
   attributes?: Record<string, unknown>;
   options?: ProductOption[];
 }
@@ -13,7 +13,8 @@ export type Block =
   | { type: "list"; items: string[] }
   | { type: "facts"; items: Pair[] }
   | { type: "options"; option: string }
-  | { type: "buy"; jump?: { label: string; step: number } };
+  | { type: "buy"; jump?: { label: string; step: number } }
+  | { type: "products"; title?: string; items: string[] };
 export interface Step { id?: string; eyebrow?: string; title: string; text?: string; blocks?: Block[] }
 // Abschaltbare Module (Liste wie in YourBrand tenant.types.ts). Muss zum enum in client.schema.json passen (Test).
 export const MODULES = ["contact", "newsletter"] as const;

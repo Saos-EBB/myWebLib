@@ -54,6 +54,26 @@ test("Modulliste passt zum Schema", () => {
   assert.deepEqual(schema.properties.modules.items.enum, [...MODULES]);
 });
 
+const client = (slug: string) => loadClient(join(__dirname, "..", "..", "..", "clients", slug));
+
+test("kern und zirbn sind gültig, Konfigurator ergibt 12 SKUs", () => {
+  assert.equal(variants(client("kern").products[0]).length, 12);
+  assert.equal(variants(client("kern").products[0]).at(-1)!.priceCents, 129000 + 20000 + 40000);
+  assert.equal(client("zirbn").products[0].depositCents, 600);
+});
+
+test("Block products: unbekanntes Produkt wird gemeldet", () => {
+  const c = structuredClone(client("kern")) as any;
+  c.page.steps[8].blocks[0].items.push("gibtsnicht");
+  assert.throws(() => validateClient(c), /Produkt "gibtsnicht"/);
+});
+
+test("Optionswert-Tokens müssen im Theme existieren", () => {
+  const c = structuredClone(client("zirbn")) as any;
+  c.products[0].options[0].values[0].tokens.erfunden = "#000000";
+  assert.throws(() => validateClient(c), /Token "erfunden"/);
+});
+
 test("Preis und Tokens", () => {
   assert.equal(formatPrice(4900).replace(/\s/g, " "), "49 €");
   assert.equal(formatPrice(490).replace(/\s/g, " "), "4,90 €");

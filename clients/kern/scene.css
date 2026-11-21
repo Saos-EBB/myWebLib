@@ -1,0 +1,11 @@
+/* Beschriftung der Teile (Kern-Szene). Aus kevdev-casual/src/demos/demos.css. */
+.callout { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; display: flex; align-items: center; opacity: 0; transition: opacity .3s; will-change: transform; }
+.callout i { flex: none; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(14,17,20,.12); }
+.callout em { flex: none; width: 44px; height: 1px; background: var(--fg); margin-left: 4px; }
+.callout span { font-size: 13px; font-weight: 600; background: #fff; color: var(--fg); padding: 8px 12px; border-radius: 8px; white-space: nowrap; box-shadow: 0 0 0 1px rgba(14,17,20,.08), 0 8px 24px rgba(14,17,20,.12); }
+.callout.flip { flex-direction: row-reverse; }
+.callout.flip i { margin: 0 -5px 0 0; }
+.callout.flip em { margin: 0 4px 0 0; }
+.callout.narrow em { display: none; }
+.callout.narrow i { margin: -5px 0 0 -5px; }
+.callout.narrow span { position: absolute; }

@@ -1,0 +1,10 @@
+{
+  "name": "@clients/zirbn",
+  "private": true,
+  "description": "Kunde zirbn (Demo): Limo-Tray mit Sorten, Mischtray und Pfand. Steckbrief, Szene, Schriften.",
+  "dependencies": {
+    "@fontsource-variable/gabarito": "5.3.0",
+    "@fontsource-variable/rethink-sans": "5.3.0",
+    "three": "0.186.1"
+  }
+}
