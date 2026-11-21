@@ -7,6 +7,7 @@ import { variants } from "./derive";
 export class ClientError extends Error {}
 
 export const MAIL_TOKENS = ["bg", "tint", "fg", "muted", "line", "accent", "accent-fg"] as const;
+const STATIC_BLOCKS: string[] = ["text", "note", "list", "facts"];
 
 const schema = JSON.parse(readFileSync(join(__dirname, "..", "client.schema.json"), "utf8"));
 const check = new Ajv({ allErrors: true }).compile(schema);
@@ -18,8 +19,15 @@ export function validateClient(data: unknown): Client {
     throw new ClientError(`client.json ungültig:\n  ${lines.join("\n  ")}`);
   }
   const c = data as Client;
+  const tier = (c as { tier: string }).tier;
+  // s1: ohne API gibt es nichts zu kaufen, also nur Inhalts-Blöcke
+  if (tier === "s1") {
+    const bad = c.page.steps.flatMap((s, i) => (s.blocks ?? []).filter((b) => !STATIC_BLOCKS.includes(b.type)).map((b) => `steps[${i}]: Block "${b.type}" gibt es bei s1 nicht (nur ${STATIC_BLOCKS.join(", ")})`));
+    if (bad.length) throw new ClientError(`client.json ungültig:\n  ${bad.join("\n  ")}`);
+    return c;
+  }
   // s3 (Shop) / s4 (Community): Inhalte stehen in site.json bzw. tenant.json (prüft das Skelett beim Start), hier nichts weiter
-  if ((c as { tier: string }).tier !== "s2") return c;
+  if (tier !== "s2") return c;
   const errs: string[] = [];
   // diese Tokens landen auch in Mails, und Mail-Programme können nur einfache Farben
   for (const k of MAIL_TOKENS) if (!/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(c.theme.tokens[k])) errs.push(`theme.tokens.${k} muss eine Hex-Farbe sein (wird in Mails benutzt)`);

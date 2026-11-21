@@ -74,6 +74,23 @@ test("Optionswert-Tokens müssen im Theme existieren", () => {
   assert.throws(() => validateClient(c), /Token "erfunden"/);
 });
 
+test("s1: werkraum ist gültig, ohne Kasse und Module", () => {
+  const w = loadClient(join(__dirname, "..", "..", "..", "clients", "werkraum"));
+  assert.equal(w.tier, "s1");
+  const base = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
+  const h = halde();
+  for (const extra of [{ products: h.products }, { commerce: h.commerce }, { modules: ["contact"] }]) assert.throws(() => validateClient({ ...base, ...extra }));
+  const buy = structuredClone(base);
+  buy.page.steps[0].blocks = [{ type: "buy" }];
+  assert.throws(() => validateClient(buy), /Block "buy" gibt es bei s1 nicht/);
+});
+
+test("s2 braucht weiter page.product", () => {
+  const c = structuredClone(halde()) as unknown as { page: { product?: string } };
+  delete c.page.product;
+  assert.throws(() => validateClient(c), /product/);
+});
+
 test("s3-Kunde braucht nur slug, tier, name", () => {
   assert.equal(validateClient({ slug: "laden", tier: "s3", name: "Laden" }).slug, "laden");
   assert.throws(() => validateClient({ slug: "laden", tier: "s3" }), /name/);
