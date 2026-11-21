@@ -3,7 +3,9 @@
 //   mylib new <slug> [--from halde] [--port 8081]   Kundenordner aus Vorlage, .env mit frischen Geheimnissen
 //   mylib env <slug> [--port 8081]                   nur .env anlegen (z. B. nach frischem Clone)
 //   mylib check <slug>                                client.json prüfen
-//   mylib up <slug> | down <slug> | logs <slug>      Docker-Stack des Kunden
+//   mylib up <slug> | down <slug> | logs <slug>      Docker-Stack des Kunden (lokal)
+//   mylib deploy <slug>                               Betrieb: prüft .env, dann Stack mit Caddy (TLS) und Sicherung
+//   mylib backup <slug>                               sofort sichern (läuft sonst jede Nacht um 3 Uhr)
 //   mylib smoke <slug>                                Smoke-Test gegen den laufenden Stack
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,11 +24,15 @@ if (!/^[a-z][a-z0-9-]{1,30}$/.test(slug)) die("slug: Kleinbuchstaben, Ziffern, B
 const dir = join(root, "clients", slug);
 const envFile = join(dir, ".env");
 const tierOf = () => JSON.parse(readFileSync(join(dir, "client.json"), "utf8")).tier;
-const compose = (...args) => {
-  if (!existsSync(envFile)) die(`${envFile} fehlt (mylib new ${slug} legt sie an)`);
-  const r = spawnSync("docker", ["compose", "-f", join(root, "skeletons", `${tierOf()}-product`, "compose.yml"), "--env-file", envFile, ...args], { stdio: "inherit" });
+// prod = mit compose.prod.yml (Caddy, Sicherung). down/logs nehmen es, sobald SITE_ADDRESS gesetzt ist.
+const compose = (prod, ...args) => {
+  if (!existsSync(envFile)) die(`${envFile} fehlt (mylib env ${slug} legt sie an)`);
+  const dir = join(root, "skeletons", `${tierOf()}-product`);
+  const files = ["-f", join(dir, "compose.yml"), ...(prod ? ["-f", join(dir, "compose.prod.yml")] : [])];
+  const r = spawnSync("docker", ["compose", ...files, "--env-file", envFile, ...args], { stdio: "inherit" });
   process.exit(r.status ?? 1);
 };
+const isProd = () => Boolean(readEnv().SITE_ADDRESS);
 const readEnv = () => Object.fromEntries(readFileSync(envFile, "utf8").split("\n").filter((l) => l.includes("=") && !l.startsWith("#")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
 
 function writeEnv() {
@@ -36,7 +42,9 @@ function writeEnv() {
   writeFileSync(envFile, [
     `COMPOSE_PROJECT_NAME=${slug}`, `CLIENT=clients/${slug}`, `DB_NAME=${slug.replace(/-/g, "_")}`, `DB_PASSWORD=${hex(16)}`,
     `WEB_PORT=${port}`, `PUBLIC_URL=http://localhost:${port}`, `PAYMENTS=fake`,
-    `ADMIN_PASSWORD=${hex(12)}`, `SESSION_SECRET=${hex(32)}`, `STRIPE_SECRET_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`, "",
+    `ADMIN_PASSWORD=${hex(12)}`, `SESSION_SECRET=${hex(32)}`, `STRIPE_SECRET_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`,
+    "# Betrieb (mylib deploy): Domain, PUBLIC_URL=https://<Domain>, PAYMENTS=stripe, Stripe- und Resend-Keys",
+    `SITE_ADDRESS=`, `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../clients/${slug}/backups`, "",
   ].join("\n"), { mode: 0o600 });
   console.log(`.env angelegt: Admin-Passwort steht in clients/${slug}/.env`);
 }
@@ -62,9 +70,23 @@ switch (cmd) {
     try { loadClient(dir); console.log("client.json ok"); } catch (e) { die(e.message); }
     break;
   }
-  case "up": compose("up", "-d", "--build", "--wait"); break;
-  case "down": compose("down"); break;
-  case "logs": compose("logs", "-f", "--tail", "100"); break;
+  case "up": compose(false, "up", "-d", "--build", "--wait"); break;
+  case "down": compose(isProd(), "down"); break;
+  case "logs": compose(isProd(), "logs", "-f", "--tail", "100"); break;
+  case "deploy": {
+    const e = readEnv();
+    const errs = [];
+    if (!e.SITE_ADDRESS || e.SITE_ADDRESS.startsWith(":")) errs.push("SITE_ADDRESS = Domain (z. B. halde.at)");
+    if (e.PUBLIC_URL !== `https://${e.SITE_ADDRESS}`) errs.push(`PUBLIC_URL muss https://${e.SITE_ADDRESS || "<Domain>"} sein`);
+    if (e.PAYMENTS !== "stripe" || !e.STRIPE_SECRET_KEY || !e.STRIPE_WEBHOOK_SECRET) errs.push("PAYMENTS=stripe mit STRIPE_SECRET_KEY und STRIPE_WEBHOOK_SECRET");
+    if (!e.RESEND_API_KEY || !e.MAIL_FROM) errs.push("RESEND_API_KEY und MAIL_FROM");
+    if (!e.BACKUP_DIR) errs.push("BACKUP_DIR");
+    if (errs.length) die(`clients/${slug}/.env ist nicht bereit für den Betrieb:\n  ${errs.join("\n  ")}`);
+    if (!e.BACKUP_PASSPHRASE) console.warn("Achtung: BACKUP_PASSPHRASE leer, Sicherungen bleiben unverschlüsselt");
+    compose(true, "up", "-d", "--build", "--wait");
+    break;
+  }
+  case "backup": compose(isProd(), "exec", "backup", "sh", "/backup.sh", "once"); break;
   case "smoke": {
     const env = readEnv();
     const r = spawnSync("node", [join(root, "skeletons", `${tierOf()}-product`, "smoke.mjs"), env.PUBLIC_URL], { stdio: "inherit", env: { ...process.env, ADMIN_PASSWORD: env.ADMIN_PASSWORD } });
