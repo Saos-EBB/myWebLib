@@ -21,7 +21,7 @@ packages/payment    Zahlung: Interface, Stripe Checkout, Testkasse (fake)
 packages/mail       Mail-Rahmen im Kunden-Theme, Resend, Log-Mailer
 skeletons/s2-product  web/ (Vite), api/ (Nest), Dockerfile, compose.yml, smoke.mjs
 clients/<slug>      ein Kunde = client.json + scene.ts + Schriften (package.json) + .env (nicht im Git)
-bin/mylib.mjs       new | env | check | up | down | logs | smoke
+bin/mylib.mjs       new | env | check | up | down | logs | smoke | deploy | backup
 ```
 
 ## Schnellstart
@@ -53,5 +53,7 @@ Neuer Kunde:
 ```bash
 node bin/mylib.mjs new kunde --from halde --port 8081
 ```
+
+Betrieb mit Domain, TLS und Sicherung: `node bin/mylib.mjs deploy <slug>`, Schritte in [skeletons/s2-product/AGENTS.md](skeletons/s2-product/AGENTS.md#betrieb-aus-shop00deploy).
 
 Ohne Docker entwickeln: siehe [skeletons/s2-product/AGENTS.md](skeletons/s2-product/AGENTS.md).
