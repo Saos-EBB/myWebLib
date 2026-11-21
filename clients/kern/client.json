@@ -1,0 +1,405 @@
+{
+  "$schema": "../../packages/core/client.schema.json",
+  "slug": "kern",
+  "tier": "s2",
+  "name": "Kern",
+  "lang": "de",
+  "owner": {
+    "legalName": "Platzhalter: Name des Betreibers",
+    "address": "Platzhalter: Straße 1\n1010 Wien",
+    "email": "hallo@kern.example"
+  },
+  "meta": {
+    "title": "Kern 14 · Laptop zum Selbstreparieren",
+    "description": "Kern 14 ist ein 14-Zoll-Laptop, den du selbst öffnen darfst. Konfigurierbar ab 1.290 €, Ersatzteile 10 Jahre lieferbar."
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#f4f5f6",
+      "tint": "#e9ebed",
+      "fg": "#0e1114",
+      "soft": "#363d45",
+      "muted": "#6b737c",
+      "line": "#dfe2e6",
+      "line-strong": "#a4abb3",
+      "accent": "#e8501c",
+      "accent-fg": "#ffffff",
+      "radius": "10px",
+      "display": "\"Schibsted Grotesk Variable\", system-ui, sans-serif",
+      "body": "\"Schibsted Grotesk Variable\", system-ui, sans-serif",
+      "display-weight": "700",
+      "display-tracking": "-.03em",
+      "eyebrow": "#e8501c"
+    },
+    "fonts": [
+      "@fontsource-variable/schibsted-grotesk"
+    ]
+  },
+  "nav": [
+    {
+      "label": "Display",
+      "href": "#step-1"
+    },
+    {
+      "label": "Innenleben",
+      "href": "#step-3"
+    },
+    {
+      "label": "Konfigurieren",
+      "href": "#step-7"
+    },
+    {
+      "label": "Ersatzteile",
+      "href": "#step-8"
+    }
+  ],
+  "products": [
+    {
+      "slug": "kern14",
+      "name": "Kern 14",
+      "priceCents": 129000,
+      "attributes": {
+        "display": "14,2″ · 120 Hz",
+        "weightGrams": 1380
+      },
+      "options": [
+        {
+          "key": "ram",
+          "label": "Arbeitsspeicher",
+          "values": [
+            {
+              "value": "16gb",
+              "label": "16 GB"
+            },
+            {
+              "value": "32gb",
+              "label": "32 GB",
+              "priceDeltaCents": 20000
+            }
+          ]
+        },
+        {
+          "key": "keyboard",
+          "label": "Tastatur",
+          "values": [
+            {
+              "value": "de",
+              "label": "QWERTZ"
+            },
+            {
+              "value": "us",
+              "label": "US"
+            }
+          ]
+        },
+        {
+          "key": "ssd",
+          "label": "SSD",
+          "values": [
+            {
+              "value": "1tb",
+              "label": "1 TB"
+            },
+            {
+              "value": "2tb",
+              "label": "2 TB",
+              "priceDeltaCents": 15000
+            },
+            {
+              "value": "4tb",
+              "label": "4 TB",
+              "priceDeltaCents": 40000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "akku",
+      "name": "Akku 72 Wh",
+      "priceCents": 8900
+    },
+    {
+      "slug": "tastatur-deck",
+      "name": "Tastatur-Deck QWERTZ",
+      "priceCents": 6900
+    },
+    {
+      "slug": "luefter",
+      "name": "Lüfter (einer)",
+      "priceCents": 2900
+    },
+    {
+      "slug": "display",
+      "name": "Display 14,2″",
+      "priceCents": 24900
+    }
+  ],
+  "commerce": {
+    "currency": "eur",
+    "shippingCents": 0,
+    "shippingCountries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "buyLabel": "Bestellen"
+  },
+  "page": {
+    "product": "kern14",
+    "sceneLabel": "3D-Explosionsansicht des Laptops Kern 14",
+    "steps": [
+      {
+        "eyebrow": "14-Zoll-Laptop · zum Selbstreparieren",
+        "title": "Aufschrauben ausdrücklich erlaubt.",
+        "text": "Kern 14 ist ein Laptop, den du selbst öffnen darfst. Scroll weiter, dann nehmen wir ihn Teil für Teil auseinander.",
+        "blocks": [
+          {
+            "type": "buy",
+            "jump": {
+              "label": "Konfigurieren",
+              "step": 7
+            }
+          },
+          {
+            "type": "note",
+            "text": "Ersatzteile 10 Jahre lang lieferbar"
+          }
+        ]
+      },
+      {
+        "eyebrow": "Teil 1 von 6 · Display",
+        "title": "Matt, scharf und mit 120 Hz.",
+        "text": "14,2 Zoll mit 2880 × 1800 Pixeln. Die matte Oberfläche spiegelt im Zug nicht, und 500 Nits reichen auch auf dem Balkon.",
+        "blocks": [
+          {
+            "type": "facts",
+            "items": [
+              {
+                "value": "2880 × 1800",
+                "label": "Pixel"
+              },
+              {
+                "value": "120 Hz",
+                "label": "Bildrate"
+              },
+              {
+                "value": "500 nits",
+                "label": "Helligkeit"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "eyebrow": "Teil 2 von 6 · Tastatur",
+        "title": "Tippt sich wie eine richtige Tastatur.",
+        "text": "1,5 mm Hub und Beleuchtung in drei Stufen. Wenn eine Taste bricht, tauschst du das ganze Deck mit fünf Schrauben.",
+        "blocks": [
+          {
+            "type": "facts",
+            "items": [
+              {
+                "value": "1,5 mm",
+                "label": "Tastenhub"
+              },
+              {
+                "value": "5",
+                "label": "Schrauben"
+              },
+              {
+                "value": "QWERTZ",
+                "label": "oder US"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "eyebrow": "Teil 3 von 6 · Akku",
+        "title": "Gesteckt, nicht geklebt.",
+        "text": "72 Wh reichen für einen Arbeitstag. Lässt der Akku nach ein paar Jahren nach, ziehst du den Stecker und setzt einen neuen ein.",
+        "blocks": [
+          {
+            "type": "facts",
+            "items": [
+              {
+                "value": "72 Wh",
+                "label": "Kapazität"
+              },
+              {
+                "value": "6",
+                "label": "Zellen"
+              },
+              {
+                "value": "4",
+                "label": "Schrauben"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "eyebrow": "Teil 4 von 6 · Chip",
+        "title": "Zwölf Kerne, die nicht ins Schwitzen kommen.",
+        "text": "Der Chip sitzt mitten auf dem Mainboard, direkt unter der Heatpipe aus Kupfer. Den Arbeitsspeicher gibt es mit 16 oder 32 GB.",
+        "blocks": [
+          {
+            "type": "facts",
+            "items": [
+              {
+                "value": "12",
+                "label": "Kerne"
+              },
+              {
+                "value": "32 GB",
+                "label": "RAM"
+              },
+              {
+                "value": "28 W",
+                "label": "Dauerleistung"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "eyebrow": "Teil 5 von 6 · Kühlung",
+        "title": "Zwei Lüfter, kaum zu hören.",
+        "text": "Unter Last 22 dB(A), etwa so laut wie Flüstern. Die Lüfter kommen ohne Werkzeug raus, zum Putzen reicht ein Pinsel.",
+        "blocks": [
+          {
+            "type": "facts",
+            "items": [
+              {
+                "value": "2",
+                "label": "Lüfter"
+              },
+              {
+                "value": "22 dB(A)",
+                "label": "unter Last"
+              },
+              {
+                "value": "0",
+                "label": "Werkzeug"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "eyebrow": "Teil 6 von 6 · SSD",
+        "title": "Mehr Platz? Eine Schraube.",
+        "text": "Die SSD ist ein normales M.2-Modul. Du kaufst einfach eine größere und schraubst sie selbst ein.",
+        "blocks": [
+          {
+            "type": "facts",
+            "items": [
+              {
+                "value": "M.2 2280",
+                "label": "Format"
+              },
+              {
+                "value": "4 TB",
+                "label": "maximal"
+              },
+              {
+                "value": "1",
+                "label": "Schraube"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "eyebrow": "Konfigurieren",
+        "title": "Deiner, wie du ihn brauchst.",
+        "blocks": [
+          {
+            "type": "options",
+            "option": "ram"
+          },
+          {
+            "type": "options",
+            "option": "keyboard"
+          },
+          {
+            "type": "options",
+            "option": "ssd"
+          },
+          {
+            "type": "buy"
+          },
+          {
+            "type": "note",
+            "text": "Versandkostenfrei · 30 Tage Rückgabe"
+          }
+        ]
+      },
+      {
+        "eyebrow": "Ersatzteile",
+        "title": "Zehn Jahre Ersatzteile.",
+        "text": "Jedes Teil von dieser Seite gibt es einzeln, mit bebilderter Anleitung.",
+        "blocks": [
+          {
+            "type": "products",
+            "items": [
+              "akku",
+              "tastatur-deck",
+              "luefter",
+              "display"
+            ]
+          }
+        ]
+      }
+    ],
+    "specs": {
+      "title": "Alles auf einen Blick",
+      "items": [
+        {
+          "label": "Display",
+          "value": "14,2″ · 120 Hz"
+        },
+        {
+          "label": "Chip",
+          "value": "12 Kerne"
+        },
+        {
+          "label": "Arbeitsspeicher",
+          "value": "16 oder 32 GB"
+        },
+        {
+          "label": "Akku",
+          "value": "72 Wh"
+        },
+        {
+          "label": "Gewicht",
+          "value": "1,38 kg"
+        },
+        {
+          "label": "Anschlüsse",
+          "value": "2 × USB-C, USB-A, HDMI"
+        }
+      ]
+    },
+    "end": {
+      "title": "Aufschrauben erlaubt.",
+      "text": "Garantie bleibt, auch wenn du selbst repariert hast."
+    },
+    "footer": "Demo-Produktseite. Kern 14 gibt es nicht."
+  },
+  "modules": [
+    "contact",
+    "newsletter"
+  ],
+  "legal": {
+    "impressum": [
+      "Platzhalter: Name, Anschrift, Kontakt des Betreibers.",
+      "Vor dem Livegang ersetzen und prüfen lassen."
+    ],
+    "datenschutz": [
+      "Platzhalter: Datenschutzerklärung.",
+      "Vor dem Livegang ersetzen und prüfen lassen."
+    ]
+  }
+}

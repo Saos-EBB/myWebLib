@@ -4,136 +4,553 @@
   "title": "Kunden-Steckbrief (client.json)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["slug", "tier", "name", "lang", "owner", "meta", "theme", "products", "commerce", "page", "legal"],
+  "required": [
+    "slug",
+    "tier",
+    "name",
+    "lang",
+    "owner",
+    "meta",
+    "theme",
+    "products",
+    "commerce",
+    "page",
+    "legal"
+  ],
   "properties": {
-    "$schema": { "type": "string" },
-    "slug": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,30}$", "description": "Identität: Projektname, DB-Name, Storage-Keys" },
-    "tier": { "enum": ["s2"] },
-    "name": { "type": "string", "minLength": 1 },
-    "lang": { "type": "string", "pattern": "^[a-z]{2}$" },
+    "$schema": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,30}$",
+      "description": "Identität: Projektname, DB-Name, Storage-Keys"
+    },
+    "tier": {
+      "enum": [
+        "s2"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lang": {
+      "type": "string",
+      "pattern": "^[a-z]{2}$"
+    },
     "owner": {
-      "type": "object", "additionalProperties": false, "required": ["legalName", "address", "email"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "legalName",
+        "address",
+        "email"
+      ],
       "description": "Betreiber: Fußzeile der Mails, Antwortadresse, Empfänger von Bestell- und Kontakt-Benachrichtigungen",
       "properties": {
-        "legalName": { "type": "string", "minLength": 1 },
-        "address": { "type": "string", "minLength": 1 },
-        "email": { "type": "string", "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" }
+        "legalName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1
+        },
+        "email": {
+          "type": "string",
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        }
       }
     },
     "meta": {
-      "type": "object", "additionalProperties": false, "required": ["title", "description"],
-      "properties": { "title": { "type": "string" }, "description": { "type": "string" } }
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "description"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
     },
     "theme": {
-      "type": "object", "additionalProperties": false, "required": ["tokens", "fonts"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tokens",
+        "fonts"
+      ],
       "properties": {
         "tokens": {
           "type": "object",
           "description": "Wird zu CSS-Variablen --<name>. Pflicht sind die, die das Skelett benutzt.",
-          "required": ["bg", "tint", "fg", "soft", "muted", "line", "line-strong", "accent", "accent-fg", "radius", "display", "body"],
-          "additionalProperties": { "type": "string", "pattern": "^[^;{}<>]+$" }
+          "required": [
+            "bg",
+            "tint",
+            "fg",
+            "soft",
+            "muted",
+            "line",
+            "line-strong",
+            "accent",
+            "accent-fg",
+            "radius",
+            "display",
+            "body"
+          ],
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[^;{}<>]+$"
+          }
         },
-        "fonts": { "type": "array", "items": { "type": "string", "pattern": "^@fontsource(-variable)?/[a-z0-9-]+(/[a-z0-9-]+\\.css)?$" }, "description": "npm-Imports der Schriften (müssen in clients/<slug>/package.json stehen)" }
+        "fonts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^@fontsource(-variable)?/[a-z0-9-]+(/[a-z0-9-]+\\.css)?$"
+          },
+          "description": "npm-Imports der Schriften (müssen in clients/<slug>/package.json stehen)"
+        }
       }
     },
-    "nav": { "type": "array", "items": { "$ref": "#/definitions/link" } },
-    "products": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/product" } },
+    "nav": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/link"
+      }
+    },
+    "products": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/product"
+      }
+    },
     "commerce": {
-      "type": "object", "additionalProperties": false, "required": ["currency", "shippingCents", "shippingCountries"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency",
+        "shippingCents",
+        "shippingCountries"
+      ],
       "properties": {
-        "currency": { "enum": ["eur"] },
-        "shippingCents": { "type": "integer", "minimum": 0 },
-        "shippingCountries": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[A-Z]{2}$" } },
-        "buyLabel": { "type": "string" }
+        "currency": {
+          "enum": [
+            "eur"
+          ]
+        },
+        "shippingCents": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shippingCountries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          }
+        },
+        "buyLabel": {
+          "type": "string"
+        }
       }
     },
     "page": {
-      "type": "object", "additionalProperties": false, "required": ["product", "steps"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product",
+        "steps"
+      ],
       "properties": {
-        "product": { "type": "string", "description": "slug des Produkts, um das sich die Seite dreht" },
-        "sceneLabel": { "type": "string" },
-        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/step" } },
+        "product": {
+          "type": "string",
+          "description": "slug des Produkts, um das sich die Seite dreht"
+        },
+        "sceneLabel": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/step"
+          }
+        },
         "specs": {
-          "type": "object", "additionalProperties": false, "required": ["title", "items"],
-          "properties": { "title": { "type": "string" }, "items": { "type": "array", "items": { "$ref": "#/definitions/pair" } } }
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "items"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/pair"
+              }
+            }
+          }
         },
         "end": {
-          "type": "object", "additionalProperties": false, "required": ["title"],
-          "properties": { "title": { "type": "string" }, "text": { "type": "string" } }
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
         },
-        "footer": { "type": "string" }
+        "footer": {
+          "type": "string"
+        }
       }
     },
     "modules": {
-      "type": "array", "uniqueItems": true, "items": { "enum": ["contact", "newsletter"] }
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "contact",
+          "newsletter"
+        ]
+      }
     },
     "legal": {
-      "type": "object", "additionalProperties": false, "required": ["impressum", "datenschutz"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "impressum",
+        "datenschutz"
+      ],
       "properties": {
-        "impressum": { "type": "array", "items": { "type": "string" } },
-        "datenschutz": { "type": "array", "items": { "type": "string" } }
+        "impressum": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "datenschutz": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     }
   },
   "definitions": {
     "link": {
-      "type": "object", "additionalProperties": false, "required": ["label", "href"],
-      "properties": { "label": { "type": "string" }, "href": { "type": "string" } }
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "href"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "href": {
+          "type": "string"
+        }
+      }
     },
     "pair": {
-      "type": "object", "additionalProperties": false, "required": ["label", "value"],
-      "properties": { "label": { "type": "string" }, "value": { "type": "string" } }
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "value"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      }
     },
     "product": {
-      "type": "object", "additionalProperties": false, "required": ["slug", "name", "priceCents"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "slug",
+        "name",
+        "priceCents"
+      ],
       "properties": {
-        "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
-        "name": { "type": "string" },
-        "priceCents": { "type": "integer", "minimum": 50 },
-        "attributes": { "type": "object", "description": "freie Produktdaten (JSONB), keine Migration nötig" },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "priceCents": {
+          "type": "integer",
+          "minimum": 50
+        },
+        "attributes": {
+          "type": "object",
+          "description": "freie Produktdaten (JSONB), keine Migration nötig"
+        },
         "options": {
           "type": "array",
           "description": "Varianten-Achsen. Jede Kombination wird eine Variante (SKU).",
           "items": {
-            "type": "object", "additionalProperties": false, "required": ["key", "label", "values"],
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "label",
+              "values"
+            ],
             "properties": {
-              "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
-              "label": { "type": "string" },
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "label": {
+                "type": "string"
+              },
               "values": {
-                "type": "array", "minItems": 1,
+                "type": "array",
+                "minItems": 1,
                 "items": {
-                  "type": "object", "additionalProperties": false, "required": ["value", "label"],
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "value",
+                    "label"
+                  ],
                   "properties": {
-                    "value": { "type": "string", "pattern": "^[a-z0-9-]+$" },
-                    "label": { "type": "string" },
-                    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
-                    "priceDeltaCents": { "type": "integer" }
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]+$"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-fA-F]{6}$"
+                    },
+                    "priceDeltaCents": {
+                      "type": "integer"
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "Text zum Wert (z. B. Sortenbeschreibung), erscheint unter den Optionen"
+                    },
+                    "tokens": {
+                      "type": "object",
+                      "description": "Theme-Tokens, die gelten, solange dieser Wert gewählt ist (z. B. Seitenfarbe je Sorte)",
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^[^;{}<>]+$"
+                      }
+                    }
                   }
                 }
               }
             }
           }
+        },
+        "depositCents": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Pfand pro gekauftem Stück, eigene Zeile an der Kasse"
         }
       }
     },
     "step": {
-      "type": "object", "additionalProperties": false, "required": ["title"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
-        "eyebrow": { "type": "string" },
-        "title": { "type": "string" },
-        "text": { "type": "string" },
-        "blocks": { "type": "array", "items": { "$ref": "#/definitions/block" } }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "eyebrow": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/block"
+          }
+        }
       }
     },
     "block": {
       "oneOf": [
-        { "type": "object", "additionalProperties": false, "required": ["type", "text"], "properties": { "type": { "const": "text" }, "text": { "type": "string" } } },
-        { "type": "object", "additionalProperties": false, "required": ["type", "text"], "properties": { "type": { "const": "note" }, "text": { "type": "string" } } },
-        { "type": "object", "additionalProperties": false, "required": ["type", "items"], "properties": { "type": { "const": "list" }, "items": { "type": "array", "items": { "type": "string" } } } },
-        { "type": "object", "additionalProperties": false, "required": ["type", "items"], "properties": { "type": { "const": "facts" }, "items": { "type": "array", "items": { "$ref": "#/definitions/pair" } } } },
-        { "type": "object", "additionalProperties": false, "required": ["type", "option"], "properties": { "type": { "const": "options" }, "option": { "type": "string" } } },
-        { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "const": "buy" }, "jump": { "type": "object", "additionalProperties": false, "required": ["label", "step"], "properties": { "label": { "type": "string" }, "step": { "type": "integer", "minimum": 0 } } } } }
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "note"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items"
+          ],
+          "properties": {
+            "type": {
+              "const": "list"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items"
+          ],
+          "properties": {
+            "type": {
+              "const": "facts"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/pair"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "option"
+          ],
+          "properties": {
+            "type": {
+              "const": "options"
+            },
+            "option": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "buy"
+            },
+            "jump": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "label",
+                "step"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "step": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items"
+          ],
+          "properties": {
+            "type": {
+              "const": "products"
+            },
+            "title": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
       ]
     }
   }

@@ -9,7 +9,7 @@ Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md).
 |---|---|---|
 | S1 Statisch | Vite + three.js, Inhalte und Tokens aus JSON, nginx | in S2 enthalten (ohne API nutzbar) |
 | **S2 Produktseite** | S1 + Nest-API + Postgres: Gast-Kasse für wenige Produkte mit Varianten, Kontakt, Newsletter, Admin | **[skeletons/s2-product](skeletons/s2-product/AGENTS.md)**, Beispiel `clients/halde` |
-| S2+ | plus Konfigurator oder Bündel (kern, zirbn) | offen |
+| S2+ | plus Konfigurator, Bündel, Pfand, Zubehör | im S2-Skelett, Beispiele `clients/kern`, `clients/zirbn` |
 | S3 Shop | Commerce aus shop00, Next.js | offen |
 | S4 Community | Muster und Module aus YourBrand | offen |
 
