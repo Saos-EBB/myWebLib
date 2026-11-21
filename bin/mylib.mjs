@@ -7,7 +7,7 @@
 //   mylib deploy <slug>                               Betrieb: prüft .env, dann Stack mit Caddy (TLS) und Sicherung
 //   mylib backup <slug>                               sofort sichern (läuft sonst jede Nacht um 3 Uhr)
 //   mylib smoke <slug>                                Smoke-Test gegen den laufenden Stack
-//   mylib admin <slug> <mail>                         nur s3: Inhaberin anlegen (Passwort = ADMIN_PASSWORD aus .env)
+//   mylib admin <slug> <mail>                         s3: Inhaberin anlegen, s4: Owner über /setup (Passwort = ADMIN_PASSWORD aus .env)
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -62,7 +62,35 @@ const TIERS = {
       e.HTTP_PORT !== "80" || e.HTTPS_PORT !== "443" ? "HTTP_PORT=80 und HTTPS_PORT=443" : "",
     ],
   },
+  s4: {
+    dir: "s4-community",
+    files: () => ["deploy/compose.yml"],
+    // Pfade relativ zu deploy/. Eigener Stack pro Kunde (DB, Redis, MinIO), Mandant = clients/<slug>/tenant.json.
+    env: (port) => [
+      `COMPOSE_PROJECT_NAME=${slug}`, `TENANT=${slug}`, `CLIENT_HOST=../../../clients/${slug}`,
+      `DB_NAME=${slug.replace(/-/g, "_")}`, `S3_BUCKET=${slug}-media`, `BRAND_NAME=${clientName()}`,
+      `SITE_ADDRESS=:80`, `HTTP_PORT=${port}`, `HTTPS_PORT=${Number(port) + 1000}`, `PUBLIC_URL=http://localhost:${port}`,
+      `POSTGRES_PASSWORD=${hex(16)}`, `MINIO_ROOT_USER=${slug}`, `MINIO_ROOT_PASSWORD=${hex(16)}`,
+      // EMAIL_SALT und APP_ENCRYPTION_KEY nie ändern, sobald es Konten gibt (Mails gehasht/verschlüsselt)
+      `JWT_SECRET=${hex(32)}`, `EMAIL_SALT=${hex(16)}`, `APP_ENCRYPTION_KEY=${hex(32)}`, `ADMIN_EMAIL=`, `ADMIN_PASSWORD=${hex(12)}`,
+      // YourBrand startet ohne Stripe-Key nicht; lokal reicht ein Platzhalter (Zahlungen scheitern dann, es fließt nichts)
+      `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`, `CONTACT_EMAIL=`,
+      `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`,
+      "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe- (falls Modul payments) und Resend-Keys",
+    ],
+    ready: (e) => {
+      // payments ist in allen YourBrand-Tiers an, außer tenant.json schaltet es ab
+      const t = JSON.parse(readFileSync(join(dir, "tenant.json"), "utf8"));
+      const payments = t.modules?.payments ?? true;
+      return [
+        payments && (!e.STRIPE_SECRET_KEY || e.STRIPE_SECRET_KEY === STRIPE_PLACEHOLDER || !e.STRIPE_PUBLISHABLE_KEY || !e.STRIPE_WEBHOOK_SECRET) ? "Modul payments an: STRIPE_SECRET_KEY (echter Key), STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET" : "",
+        e.HTTP_PORT !== "80" || e.HTTPS_PORT !== "443" ? "HTTP_PORT=80 und HTTPS_PORT=443" : "",
+        !e.ADMIN_EMAIL ? "ADMIN_EMAIL (danach sofort mylib admin: bis es einen Owner gibt, ist /setup offen)" : "",
+      ];
+    },
+  },
 };
+const clientName = () => JSON.parse(readFileSync(join(dir, "client.json"), "utf8")).name ?? slug;
 
 const readEnv = () => Object.fromEntries(readFileSync(envFile, "utf8").split("\n").filter((l) => l.includes("=") && !l.startsWith("#")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
 const tierOf = () => {
@@ -94,13 +122,19 @@ switch (cmd) {
     const c = JSON.parse(readFileSync(join(dir, "client.json"), "utf8"));
     c.slug = slug;
     writeFileSync(join(dir, "client.json"), JSON.stringify(c, null, 2) + "\n");
+    // s4: tenant.json muss zum Ordnernamen passen (YourBrand prüft das beim Start)
+    if (existsSync(join(dir, "tenant.json"))) {
+      const t = JSON.parse(readFileSync(join(dir, "tenant.json"), "utf8"));
+      t.slug = slug;
+      writeFileSync(join(dir, "tenant.json"), JSON.stringify(t, null, 2) + "\n");
+    }
     if (existsSync(join(dir, "package.json"))) {
       const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
       pkg.name = `@clients/${slug}`;
       writeFileSync(join(dir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
     }
     writeEnv();
-    console.log(`Angelegt: clients/${slug} (Vorlage ${flag("from", "halde")}). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo), mylib check ${slug}`);
+    console.log(`Angelegt: clients/${slug} (Vorlage ${flag("from", "halde")}). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo; s4: tenant.json, Logo, client.json → name = brand.name, BRAND_NAME in .env), mylib check ${slug}`);
     break;
   }
   case "env": writeEnv(); break;
@@ -129,9 +163,18 @@ switch (cmd) {
   }
   case "backup": compose(isProd(), "exec", "backup", "sh", "/backup.sh", "once"); break;
   case "admin": {
-    if (tierOf() !== TIERS.s3) die("admin gibt es nur für s3 (s2: ADMIN_PASSWORD in der .env)");
+    if (tierOf() === TIERS.s2) die("admin gibt es nur für s3/s4 (s2: ADMIN_PASSWORD in der .env)");
     const mail = rest[0] || readEnv().ADMIN_EMAIL;
     if (!mail) die("Aufruf: mylib admin <slug> <mail> (oder ADMIN_EMAIL in der .env)");
+    if (tierOf() === TIERS.s4) {
+      // YourBrand hat kein CLI dafür: POST /setup legt den ersten Owner an und ist danach gesperrt
+      const e = readEnv();
+      const r = await fetch(`${e.PUBLIC_URL}/api/v1/setup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: mail, password: e.ADMIN_PASSWORD, nickname: "owner" }) });
+      const body = await r.text();
+      if (!r.ok) die(`Owner anlegen fehlgeschlagen (${r.status}): ${body}`);
+      console.log(`Owner ${mail} angelegt, Login unter ${e.PUBLIC_URL}/login (Passwort = ADMIN_PASSWORD in clients/${slug}/.env)`);
+      break;
+    }
     // Passwort über die Umgebung, nie als Argument (stünde sonst in der Prozessliste)
     process.env.ADMIN_PASSWORD = readEnv().ADMIN_PASSWORD;
     compose(isProd(), "exec", "-T", "-e", "ADMIN_PASSWORD", "backend", "node", "dist/cli/set-admin", mail);
