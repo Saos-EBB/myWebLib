@@ -1,0 +1,109 @@
+# CI: Lib (Typen, Tests, S2-Builds aller S2-Kunden), S2-Smoke mit Postgres, S3-Shop (Jest, Typen, Lint).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lib:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: S2-Frontend für jeden S2-Kunden bauen
+        run: |
+          for f in clients/*/client.json; do
+            jq -e '.tier == "s2"' "$f" > /dev/null || continue
+            d=$(dirname "$f")
+            echo "::group::$d"
+            CLIENT="$d" npm run build -w skeletons/s2-product/web
+            echo "::endgroup::"
+          done
+
+  s2-smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci_test
+          POSTGRES_PASSWORD: ci_test
+          POSTGRES_DB: ci_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CLIENT: clients/halde
+      CLIENT_DIR: ${{ github.workspace }}/clients/halde
+      DATABASE_URL: postgres://ci_test:ci_test@localhost:5432/ci_test
+      PUBLIC_URL: http://localhost:8080
+      WEB_PORT: 8080
+      API_PORT: 3000
+      PORT: 3000
+      PAYMENTS: fake
+      # Nur für diesen Lauf, kein Geheimnis
+      ADMIN_PASSWORD: ci-admin-passwort
+      SESSION_SECRET: ci-session-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run build:packages && npm run build -w skeletons/s2-product/api
+      - run: npm run build -w skeletons/s2-product/web
+      - name: API und Vorschau starten
+        run: |
+          (cd skeletons/s2-product/api && node dist/main.js > /tmp/api.log 2>&1 &)
+          npx vite preview --config .github/ci/s2-preview.config.ts > /tmp/web.log 2>&1 &
+          timeout 60 bash -c 'until curl -sf http://localhost:$WEB_PORT/api/health > /dev/null; do sleep 1; done'
+      - run: node skeletons/s2-product/smoke.mjs "http://localhost:$WEB_PORT"
+      - name: Logs
+        if: failure()
+        run: cat /tmp/api.log /tmp/web.log || true
+
+  s3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            skeletons/s3-shop/backend/package-lock.json
+            skeletons/s3-shop/frontend/package-lock.json
+      - name: Backend
+        working-directory: skeletons/s3-shop/backend
+        run: |
+          npm ci
+          npx jest
+          npm run typecheck
+      - name: Frontend
+        working-directory: skeletons/s3-shop/frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run lint
