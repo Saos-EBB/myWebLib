@@ -1,0 +1,63 @@
+/* Maschenwerk „Mondnacht“ (aus shop00 app/globals.css): Wandbild Ruinenkapelle im Nebel, Spitzbogen, Altsilber.
+   Farben der Seite stehen in site.json (theme.dark/light), hier nur, was Tokens nicht koennen.
+   Vor jedem Selektor "html", damit er die gleichen Selektoren aus globals.css sicher schlaegt.
+   Bilder: aus diesem Ordner, ausgeliefert vom Backend unter /api/v1/site/public/. */
+
+/* Buehne bleibt auch im hellen Modus Nacht */
+html .atmo {
+  --color-background: #0b0e13;
+  --color-on-surface: #ece6da;
+  --color-on-surface-variant: #b4bcc7;
+  --color-primary-fixed-dim: #e9e3d6;
+  --color-on-primary-container: #0b0e13;
+  --color-gold: #c9d2dd;
+  --color-outline-variant: #2a313c;
+  --color-surface-container-low: #131820;
+  background-color: #0b0e13;
+}
+html .atmo-wall {
+  background: #0b0e13 url("/api/v1/site/public/ruinenkapelle.webp") center 42% / cover no-repeat;
+}
+/* Hochkant: nach links ruecken, damit Ruine und Mond im Bild bleiben */
+@media (max-width: 900px) { html .atmo-wall { background-image: url("/api/v1/site/public/ruinenkapelle-1280.webp"); background-position: 32% 42%; } }
+html .atmo-fog { display: block; }
+
+/* Nur die Variablen der Nacht, ohne Hintergrund (Text auf dem Wandbild-Banner) */
+html .atmo-vars {
+  --color-on-surface: #ece6da;
+  --color-on-surface-variant: #c3cad3;
+  --color-primary-fixed-dim: #e9e3d6;
+  --color-gold: #c9d2dd;
+}
+
+/* Gotisches Spitzbogen-Fenster fuer Fotos: Maske skaliert mit der Box (4:5) */
+html .arch {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 125' preserveAspectRatio='none'%3E%3Cpath d='M0 125V48C0 22 28 12 50 0c22 12 50 22 50 48v77z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 125' preserveAspectRatio='none'%3E%3Cpath d='M0 125V48C0 22 28 12 50 0c22 12 50 22 50 48v77z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  border-radius: 0 0 1.25rem 1.25rem;
+}
+
+/* Spitzbogen um das Foto auf "Ueber mich" (theme.arch): passende Maske */
+html .bogen-mask {
+  -webkit-mask: url("/api/v1/site/public/bogen-maske.png") center / 100% 100% no-repeat;
+  mask: url("/api/v1/site/public/bogen-maske.png") center / 100% 100% no-repeat;
+}
+
+/* Logo ist silbern (Mondlicht); auf Pergament abdunkeln */
+html.light .brand-logo { filter: brightness(.3) contrast(1.2); }
+
+/* "Ueber mich": Ausschnitt aus dem Wandbild (Ruine mit Mondfenster), fest hinter dem Inhalt */
+html .about-night {
+  background:
+    linear-gradient(180deg, rgb(11 14 19 / .55) 0%, rgb(11 14 19 / .35) 35%, rgb(11 14 19 / .72) 100%),
+    url("/api/v1/site/public/ruinenkapelle-nah.webp") 43% 45% / cover no-repeat;
+  background-color: #0b0e13; background-repeat: no-repeat;
+}
+@media (max-width: 900px) {
+  html .about-night {
+    background:
+      linear-gradient(180deg, rgb(11 14 19 / .6) 0%, rgb(11 14 19 / .45) 40%, rgb(11 14 19 / .78) 100%),
+      url("/api/v1/site/public/ruinenkapelle-nah-1280.webp") 43% 45% / cover no-repeat;
+    background-color: #0b0e13; background-repeat: no-repeat;
+  }
+}

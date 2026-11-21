@@ -17,7 +17,7 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 
 ## Ablauf neuer Kunde (S3, Shop)
 1. `node bin/mylib.mjs new <slug> --from maschenwerk --port <frei>`
-2. `clients/<slug>/site.json` (Name, Rechtliches, Sprache, Hell/Dunkel), Logo und Favicon ersetzen, `client.json → name` gleich setzen
+2. `clients/<slug>/site.json` (Name, Rechtliches, Sprache, Hell/Dunkel, Design `theme`, Texte `texts`), Logo und Favicon ersetzen, `about.json` und Bilder in `public/`, `client.json → name` gleich setzen. Ohne `theme`/`texts` ist der Shop neutral; Felder: `skeletons/s3-shop/AGENTS.md`
 3. `node bin/mylib.mjs up <slug>`, `mylib admin <slug> <mail>`, `mylib smoke <slug>`. Produkte pflegt die Inhaberin in der Verwaltung.
 
 ## Ablauf neuer Kunde (S4, Community)
