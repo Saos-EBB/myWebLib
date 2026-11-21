@@ -58,3 +58,7 @@ node bin/mylib.mjs new kunde --from halde --port 8081
 Betrieb mit Domain, TLS und Sicherung: `node bin/mylib.mjs deploy <slug>`, Schritte in [skeletons/s2-product/AGENTS.md](skeletons/s2-product/AGENTS.md#betrieb-aus-shop00deploy).
 
 Ohne Docker entwickeln: siehe [skeletons/s2-product/AGENTS.md](skeletons/s2-product/AGENTS.md).
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) bei Push und PR auf `main`: Typen, Tests, S2-Build je S2-Kunde, S2-Smoke (`halde` mit Postgres), S3 Jest/Typen/Lint.
