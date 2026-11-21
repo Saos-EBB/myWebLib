@@ -4,13 +4,22 @@
   "title": "Kunden-Steckbrief (client.json)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["slug", "tier", "name", "lang", "meta", "theme", "products", "commerce", "page", "legal"],
+  "required": ["slug", "tier", "name", "lang", "owner", "meta", "theme", "products", "commerce", "page", "legal"],
   "properties": {
     "$schema": { "type": "string" },
     "slug": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,30}$", "description": "Identität: Projektname, DB-Name, Storage-Keys" },
     "tier": { "enum": ["s2"] },
     "name": { "type": "string", "minLength": 1 },
     "lang": { "type": "string", "pattern": "^[a-z]{2}$" },
+    "owner": {
+      "type": "object", "additionalProperties": false, "required": ["legalName", "address", "email"],
+      "description": "Betreiber: Fußzeile der Mails, Antwortadresse, Empfänger von Bestell- und Kontakt-Benachrichtigungen",
+      "properties": {
+        "legalName": { "type": "string", "minLength": 1 },
+        "address": { "type": "string", "minLength": 1 },
+        "email": { "type": "string", "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" }
+      }
+    },
     "meta": {
       "type": "object", "additionalProperties": false, "required": ["title", "description"],
       "properties": { "title": { "type": "string" }, "description": { "type": "string" } }

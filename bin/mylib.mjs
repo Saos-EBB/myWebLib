@@ -36,7 +36,7 @@ function writeEnv() {
   writeFileSync(envFile, [
     `COMPOSE_PROJECT_NAME=${slug}`, `CLIENT=clients/${slug}`, `DB_NAME=${slug.replace(/-/g, "_")}`, `DB_PASSWORD=${hex(16)}`,
     `WEB_PORT=${port}`, `PUBLIC_URL=http://localhost:${port}`, `PAYMENTS=fake`,
-    `ADMIN_PASSWORD=${hex(12)}`, `SESSION_SECRET=${hex(32)}`, `STRIPE_SECRET_KEY=`, `STRIPE_WEBHOOK_SECRET=`, "",
+    `ADMIN_PASSWORD=${hex(12)}`, `SESSION_SECRET=${hex(32)}`, `STRIPE_SECRET_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`, "",
   ].join("\n"), { mode: 0o600 });
   console.log(`.env angelegt: Admin-Passwort steht in clients/${slug}/.env`);
 }

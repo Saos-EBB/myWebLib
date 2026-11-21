@@ -6,6 +6,8 @@ import { variants } from "./derive";
 
 export class ClientError extends Error {}
 
+export const MAIL_TOKENS = ["bg", "tint", "fg", "muted", "line", "accent", "accent-fg"] as const;
+
 const schema = JSON.parse(readFileSync(join(__dirname, "..", "client.schema.json"), "utf8"));
 const check = new Ajv({ allErrors: true }).compile(schema);
 
@@ -17,6 +19,8 @@ export function validateClient(data: unknown): Client {
   }
   const c = data as unknown as Client;
   const errs: string[] = [];
+  // diese Tokens landen auch in Mails, und Mail-Programme können nur einfache Farben
+  for (const k of MAIL_TOKENS) if (!/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(c.theme.tokens[k])) errs.push(`theme.tokens.${k} muss eine Hex-Farbe sein (wird in Mails benutzt)`);
   const product = c.products.find((p) => p.slug === c.page.product);
   if (!product) errs.push(`page.product "${c.page.product}" gibt es nicht in products`);
   const slugs = new Set<string>();
