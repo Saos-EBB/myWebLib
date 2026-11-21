@@ -1,0 +1,6 @@
+{
+  "$schema": "../../packages/core/client.schema.json",
+  "slug": "maschenwerk",
+  "tier": "s3",
+  "name": "Maschenwerk"
+}

@@ -74,6 +74,12 @@ test("Optionswert-Tokens müssen im Theme existieren", () => {
   assert.throws(() => validateClient(c), /Token "erfunden"/);
 });
 
+test("s3-Kunde braucht nur slug, tier, name", () => {
+  assert.equal(validateClient({ slug: "laden", tier: "s3", name: "Laden" }).slug, "laden");
+  assert.throws(() => validateClient({ slug: "laden", tier: "s3" }), /name/);
+  assert.throws(() => validateClient({ slug: "laden", tier: "s2", name: "Laden" }), /owner/);
+});
+
 test("Preis und Tokens", () => {
   assert.equal(formatPrice(4900).replace(/\s/g, " "), "49 €");
   assert.equal(formatPrice(490).replace(/\s/g, " "), "4,90 €");

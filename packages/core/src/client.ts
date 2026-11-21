@@ -18,6 +18,8 @@ export function validateClient(data: unknown): Client {
     throw new ClientError(`client.json ungültig:\n  ${lines.join("\n  ")}`);
   }
   const c = data as unknown as Client;
+  // s3 (Shop): Inhalte stehen in site.json und der Verwaltung, hier gibt es nichts weiter zu prüfen
+  if ((c as { tier: string }).tier !== "s2") return c;
   const errs: string[] = [];
   // diese Tokens landen auch in Mails, und Mail-Programme können nur einfache Farben
   for (const k of MAIL_TOKENS) if (!/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(c.theme.tokens[k])) errs.push(`theme.tokens.${k} muss eine Hex-Farbe sein (wird in Mails benutzt)`);
