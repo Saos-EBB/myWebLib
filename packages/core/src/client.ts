@@ -17,7 +17,7 @@ export function validateClient(data: unknown): Client {
     const lines = (check.errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message}`);
     throw new ClientError(`client.json ungültig:\n  ${lines.join("\n  ")}`);
   }
-  const c = data as unknown as Client;
+  const c = data as Client;
   // s3 (Shop) / s4 (Community): Inhalte stehen in site.json bzw. tenant.json (prüft das Skelett beim Start), hier nichts weiter
   if ((c as { tier: string }).tier !== "s2") return c;
   const errs: string[] = [];

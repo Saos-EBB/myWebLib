@@ -26,6 +26,10 @@ const dir = join(root, "clients", slug);
 const envFile = join(dir, ".env");
 const hex = (n) => randomBytes(n).toString("hex");
 const STRIPE_PLACEHOLDER = "sk_test_platzhalter_nur_lokal";
+const readJson = (f) => JSON.parse(readFileSync(join(dir, f), "utf8"));
+const writeJson = (f, o) => writeFileSync(join(dir, f), JSON.stringify(o, null, 2) + "\n");
+// Domain statt ":80" = Betrieb
+const isDomain = (a) => Boolean(a) && !a.startsWith(":");
 
 // Pro Stufe: Skelett-Ordner, Compose-Dateien (lokal / Betrieb), .env-Vorlage, Prüfung für den Betrieb.
 // s2: compose.yml lokal, compose.prod.yml kommt für den Betrieb dazu. s3: deploy/compose.yml aus shop00 (immer mit Caddy).
@@ -68,7 +72,7 @@ const TIERS = {
     // Pfade relativ zu deploy/. Eigener Stack pro Kunde (DB, Redis, MinIO), Mandant = clients/<slug>/tenant.json.
     env: (port) => [
       `COMPOSE_PROJECT_NAME=${slug}`, `TENANT=${slug}`, `CLIENT_HOST=../../../clients/${slug}`,
-      `DB_NAME=${slug.replace(/-/g, "_")}`, `S3_BUCKET=${slug}-media`, `BRAND_NAME=${clientName()}`,
+      `DB_NAME=${slug.replace(/-/g, "_")}`, `S3_BUCKET=${slug}-media`, `BRAND_NAME=${readJson("client.json").name ?? slug}`,
       `SITE_ADDRESS=:80`, `HTTP_PORT=${port}`, `HTTPS_PORT=${Number(port) + 1000}`, `PUBLIC_URL=http://localhost:${port}`,
       `POSTGRES_PASSWORD=${hex(16)}`, `MINIO_ROOT_USER=${slug}`, `MINIO_ROOT_PASSWORD=${hex(16)}`,
       // EMAIL_SALT und APP_ENCRYPTION_KEY nie ändern, sobald es Konten gibt (Mails gehasht/verschlüsselt)
@@ -80,7 +84,7 @@ const TIERS = {
     ],
     ready: (e) => {
       // payments ist in allen YourBrand-Tiers an, außer tenant.json schaltet es ab
-      const t = JSON.parse(readFileSync(join(dir, "tenant.json"), "utf8"));
+      const t = readJson("tenant.json");
       const payments = t.modules?.payments ?? true;
       return [
         payments && (!e.STRIPE_SECRET_KEY || e.STRIPE_SECRET_KEY === STRIPE_PLACEHOLDER || !e.STRIPE_PUBLISHABLE_KEY || !e.STRIPE_WEBHOOK_SECRET) ? "Modul payments an: STRIPE_SECRET_KEY (echter Key), STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET" : "",
@@ -90,16 +94,14 @@ const TIERS = {
     },
   },
 };
-const clientName = () => JSON.parse(readFileSync(join(dir, "client.json"), "utf8")).name ?? slug;
-
 const readEnv = () => Object.fromEntries(readFileSync(envFile, "utf8").split("\n").filter((l) => l.includes("=") && !l.startsWith("#")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
 const tierOf = () => {
-  const t = JSON.parse(readFileSync(join(dir, "client.json"), "utf8")).tier;
+  const t = readJson("client.json").tier;
   if (!TIERS[t]) die(`Unbekannte Stufe in client.json: ${t}`);
   return TIERS[t];
 };
-// prod: bei s2 mit compose.prod.yml (Caddy, Sicherung). down/logs/backup nehmen es, sobald SITE_ADDRESS eine Domain ist.
-const isProd = () => Boolean(readEnv().SITE_ADDRESS) && !readEnv().SITE_ADDRESS.startsWith(":");
+// prod: bei s2 mit compose.prod.yml (Caddy, Sicherung). down/logs/backup/admin nehmen es, sobald SITE_ADDRESS eine Domain ist.
+const isProd = () => isDomain(readEnv().SITE_ADDRESS);
 const compose = (prod, ...args) => {
   if (!existsSync(envFile)) die(`${envFile} fehlt (mylib env ${slug} legt sie an)`);
   const t = tierOf();
@@ -119,19 +121,19 @@ switch (cmd) {
     const from = join(root, "clients", flag("from", "halde"));
     if (existsSync(dir)) die(`${dir} gibt es schon`);
     cpSync(from, dir, { recursive: true, filter: (s) => !s.endsWith(".env") && !s.includes("node_modules") && !s.includes("backups") });
-    const c = JSON.parse(readFileSync(join(dir, "client.json"), "utf8"));
+    const c = readJson("client.json");
     c.slug = slug;
-    writeFileSync(join(dir, "client.json"), JSON.stringify(c, null, 2) + "\n");
+    writeJson("client.json", c);
     // s4: tenant.json muss zum Ordnernamen passen (YourBrand prüft das beim Start)
     if (existsSync(join(dir, "tenant.json"))) {
-      const t = JSON.parse(readFileSync(join(dir, "tenant.json"), "utf8"));
+      const t = readJson("tenant.json");
       t.slug = slug;
-      writeFileSync(join(dir, "tenant.json"), JSON.stringify(t, null, 2) + "\n");
+      writeJson("tenant.json", t);
     }
     if (existsSync(join(dir, "package.json"))) {
-      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+      const pkg = readJson("package.json");
       pkg.name = `@clients/${slug}`;
-      writeFileSync(join(dir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
+      writeJson("package.json", pkg);
     }
     writeEnv();
     console.log(`Angelegt: clients/${slug} (Vorlage ${flag("from", "halde")}). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo; s4: tenant.json, Logo, client.json → name = brand.name, BRAND_NAME in .env), mylib check ${slug}`);
@@ -148,9 +150,9 @@ switch (cmd) {
   case "logs": compose(isProd(), "logs", "-f", "--tail", "100"); break;
   case "deploy": {
     const e = readEnv();
-    const domain = e.SITE_ADDRESS && !e.SITE_ADDRESS.startsWith(":") ? e.SITE_ADDRESS : "<Domain>";
+    const domain = isDomain(e.SITE_ADDRESS) ? e.SITE_ADDRESS : "<Domain>";
     const errs = [
-      !e.SITE_ADDRESS || e.SITE_ADDRESS.startsWith(":") ? "SITE_ADDRESS = Domain (z. B. halde.at)" : "",
+      !isDomain(e.SITE_ADDRESS) ? "SITE_ADDRESS = Domain (z. B. halde.at)" : "",
       e.PUBLIC_URL !== `https://${domain}` ? `PUBLIC_URL muss https://${domain} sein` : "",
       !e.RESEND_API_KEY || !e.MAIL_FROM ? "RESEND_API_KEY und MAIL_FROM" : "",
       !e.BACKUP_DIR ? "BACKUP_DIR" : "",
@@ -182,7 +184,7 @@ switch (cmd) {
   }
   case "smoke": {
     const env = readEnv();
-    const r = spawnSync("node", [join(root, "skeletons", tierOf().dir, "smoke.mjs"), env.PUBLIC_URL], { stdio: "inherit", env: { ...process.env, ADMIN_PASSWORD: env.ADMIN_PASSWORD, ADMIN_EMAIL: env.ADMIN_EMAIL ?? "", CLIENT_NAME: JSON.parse(readFileSync(join(dir, "client.json"), "utf8")).name } });
+    const r = spawnSync("node", [join(root, "skeletons", tierOf().dir, "smoke.mjs"), env.PUBLIC_URL], { stdio: "inherit", env: { ...process.env, ADMIN_PASSWORD: env.ADMIN_PASSWORD, ADMIN_EMAIL: env.ADMIN_EMAIL ?? "", CLIENT_NAME: readJson("client.json").name } });
     process.exit(r.status ?? 1);
   }
   default: die(`Unbekannt: ${cmd}`);
