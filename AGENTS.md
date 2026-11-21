@@ -20,9 +20,15 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 2. `clients/<slug>/site.json` (Name, Rechtliches, Sprache, Hell/Dunkel, Design `theme`, Texte `texts`), Logo und Favicon ersetzen, `about.json` und Bilder in `public/`, `client.json → name` gleich setzen. Ohne `theme`/`texts` ist der Shop neutral; Felder: `skeletons/s3-shop/AGENTS.md`
 3. `node bin/mylib.mjs up <slug>`, `mylib admin <slug> <mail>`, `mylib smoke <slug>`. Produkte pflegt die Inhaberin in der Verwaltung.
 
+## Ablauf neuer Kunde (S4, Community)
+1. `node bin/mylib.mjs new <slug> --from kiez --port <frei>`
+2. `clients/<slug>/tenant.json` (Marke, Farben, Layout, Sprachen, Tier, Module, Impressum; Felder in `skeletons/s4-community/docs/tenants.md`), Logo und Favicon, `client.json → name` = `brand.name`
+3. `node bin/mylib.mjs up <slug>`, sofort `mylib admin <slug> <mail>` (bis dahin ist `/setup` offen), `mylib smoke <slug>`
+
 ## Prüfen
 - `npm test` (core, payment), `npm run typecheck`
 - Smoke-Test gegen den laufenden Stack (s. o.)
+- CI (`.github/workflows/ci.yml`) macht dasselbe bei Push/PR auf `main`: lib (typecheck, test, S2-Build je S2-Kunde), s2-smoke (`halde`, Postgres, `vite preview` mit `.github/ci/s2-preview.config.ts`), s3 (Backend `jest` + typecheck, Frontend `tsc` + lint). Neuer S2-Kunde wird automatisch mitgebaut.
 
 ## Arbeitsweise
 Ein Commit pro logischem Schritt, kein Push ohne Ansage.

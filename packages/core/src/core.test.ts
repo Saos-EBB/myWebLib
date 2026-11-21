@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import { loadClient, validateClient, variants, formatPrice, themeCss, MODULES } from "./index";
+import { loadClient, validateClient, variants, formatPrice, themeCss, MODULES, type ShellClient } from "./index";
 
 const halde = () => loadClient(join(__dirname, "..", "..", "..", "clients", "halde"));
 
@@ -78,6 +78,21 @@ test("s3-Kunde braucht nur slug, tier, name", () => {
   assert.equal(validateClient({ slug: "laden", tier: "s3", name: "Laden" }).slug, "laden");
   assert.throws(() => validateClient({ slug: "laden", tier: "s3" }), /name/);
   assert.throws(() => validateClient({ slug: "laden", tier: "s2", name: "Laden" }), /owner/);
+});
+
+test("s4-Kunde braucht nur slug, tier, name; Beispiele passen zu ihrer tenant.json", () => {
+  assert.equal(validateClient({ slug: "verein", tier: "s4", name: "Verein" }).slug, "verein");
+  assert.throws(() => validateClient({ slug: "verein", tier: "s4" }), /name/);
+  assert.throws(() => validateClient({ slug: "verein", tier: "s5", name: "Verein" }), /tier/);
+  for (const slug of ["kiez", "campus-match"]) {
+    const dir = join(__dirname, "..", "..", "..", "clients", slug);
+    const tenant = JSON.parse(readFileSync(join(dir, "tenant.json"), "utf8"));
+    const c = loadClient(dir) as unknown as ShellClient;
+    // smoke vergleicht den Namen aus GET /tenant mit client.json → beide müssen gleich sein
+    assert.equal(c.tier, "s4");
+    assert.equal(c.name, tenant.brand.name);
+    assert.equal(tenant.slug, slug);
+  }
 });
 
 test("Preis und Tokens", () => {
