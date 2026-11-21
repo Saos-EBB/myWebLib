@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { loadClient, validateClient, variants, formatPrice, themeCss } from "./index";
+import { readFileSync } from "node:fs";
+import { loadClient, validateClient, variants, formatPrice, themeCss, MODULES } from "./index";
 
 const halde = () => loadClient(join(__dirname, "..", "..", "..", "clients", "halde"));
 
@@ -46,6 +47,11 @@ test("owner ist Pflicht", () => {
   const c = structuredClone(halde()) as any;
   delete c.owner;
   assert.throws(() => validateClient(c), /owner/);
+});
+
+test("Modulliste passt zum Schema", () => {
+  const schema = JSON.parse(readFileSync(join(__dirname, "..", "client.schema.json"), "utf8"));
+  assert.deepEqual(schema.properties.modules.items.enum, [...MODULES]);
 });
 
 test("Preis und Tokens", () => {
