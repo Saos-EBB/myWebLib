@@ -134,7 +134,7 @@ switch (cmd) {
       writeFileSync(join(dir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
     }
     writeEnv();
-    console.log(`Angelegt: clients/${slug} (Vorlage ${flag("from", "halde")}). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo), mylib check ${slug}`);
+    console.log(`Angelegt: clients/${slug} (Vorlage ${flag("from", "halde")}). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo; s4: tenant.json, Logo, client.json → name = brand.name, BRAND_NAME in .env), mylib check ${slug}`);
     break;
   }
   case "env": writeEnv(); break;

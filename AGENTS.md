@@ -20,6 +20,11 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 2. `clients/<slug>/site.json` (Name, Rechtliches, Sprache, Hell/Dunkel), Logo und Favicon ersetzen, `client.json → name` gleich setzen
 3. `node bin/mylib.mjs up <slug>`, `mylib admin <slug> <mail>`, `mylib smoke <slug>`. Produkte pflegt die Inhaberin in der Verwaltung.
 
+## Ablauf neuer Kunde (S4, Community)
+1. `node bin/mylib.mjs new <slug> --from kiez --port <frei>`
+2. `clients/<slug>/tenant.json` (Marke, Farben, Layout, Sprachen, Tier, Module, Impressum; Felder in `skeletons/s4-community/docs/tenants.md`), Logo und Favicon, `client.json → name` = `brand.name`
+3. `node bin/mylib.mjs up <slug>`, sofort `mylib admin <slug> <mail>` (bis dahin ist `/setup` offen), `mylib smoke <slug>`
+
 ## Prüfen
 - `npm test` (core, payment), `npm run typecheck`
 - Smoke-Test gegen den laufenden Stack (s. o.)
