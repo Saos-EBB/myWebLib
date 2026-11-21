@@ -1,0 +1,20 @@
+{
+  "brand": {
+    "name": "Maschenwerk",
+    "logo": "logo.svg",
+    "favicon": "favicon.png"
+  },
+  "theme": {
+    "default": "dark"
+  },
+  "locale": {
+    "default": "de"
+  },
+  "legal": {
+    "name": "Vorname Nachname",
+    "address": "Musterstraße 1, 12345 Musterstadt",
+    "email": "hallo@example.com",
+    "taxNumber": "12/345/67890",
+    "smallBusiness": true
+  }
+}
