@@ -23,7 +23,7 @@ skeletons/s2-product  web/ (Vite), api/ (Nest), Dockerfile, compose.yml, smoke.m
 skeletons/s3-shop     Kopie von shop00 (Nest + Next.js), deploy/compose.yml, smoke.mjs
 skeletons/s4-community Kopie von YourBrand (Nest + Next.js, PostGIS, MinIO), deploy/compose.yml, smoke.mjs
 clients/<slug>      ein Kunde: s2 = client.json + scene.ts + Schriften; s3 = client.json + site.json (Design, Texte) + Logo, about.json, public/; s4 = client.json + tenant.json + Logo; dazu .env (nicht im Git)
-bin/mylib.mjs       new | env | check | up | down | logs | smoke | deploy | backup | admin (s3)
+bin/mylib.mjs       new | env | check | up | down | logs | smoke | deploy | backup | admin (s3, s4)
 ```
 
 ## Schnellstart
