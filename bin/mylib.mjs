@@ -33,7 +33,19 @@ const isDomain = (a) => Boolean(a) && !a.startsWith(":");
 
 // Pro Stufe: Skelett-Ordner, Compose-Dateien (lokal / Betrieb), .env-Vorlage, Prüfung für den Betrieb.
 // s2: compose.yml lokal, compose.prod.yml kommt für den Betrieb dazu. s3: deploy/compose.yml aus shop00 (immer mit Caddy).
+// s1: Visitenkarte im S2-Skelett, nur nginx (keine API, keine Mails, keine Sicherung), eigener Smoke-Test.
 const TIERS = {
+  s1: {
+    dir: "s2-product",
+    smoke: "smoke.s1.mjs",
+    files: (prod) => ["compose.s1.yml", ...(prod ? ["compose.s1.prod.yml"] : [])],
+    env: (port) => [
+      `COMPOSE_PROJECT_NAME=${slug}`, `CLIENT=clients/${slug}`, `WEB_PORT=${port}`, `PUBLIC_URL=http://localhost:${port}`,
+      "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>",
+      `SITE_ADDRESS=`,
+    ],
+    ready: () => [],
+  },
   s2: {
     dir: "s2-product",
     files: (prod) => ["compose.yml", ...(prod ? ["compose.prod.yml"] : [])],
@@ -113,7 +125,7 @@ const compose = (prod, ...args) => {
 function writeEnv() {
   if (existsSync(envFile)) die(`${envFile} gibt es schon`);
   writeFileSync(envFile, [...tierOf().env(flag("port", "8080")), ""].join("\n"), { mode: 0o600 });
-  console.log(`.env angelegt: Admin-Passwort steht in clients/${slug}/.env`);
+  console.log(tierOf() === TIERS.s1 ? `.env angelegt: clients/${slug}/.env` : `.env angelegt: Admin-Passwort steht in clients/${slug}/.env`);
 }
 
 switch (cmd) {
@@ -150,22 +162,26 @@ switch (cmd) {
   case "logs": compose(isProd(), "logs", "-f", "--tail", "100"); break;
   case "deploy": {
     const e = readEnv();
+    const s1 = tierOf() === TIERS.s1;
     const domain = isDomain(e.SITE_ADDRESS) ? e.SITE_ADDRESS : "<Domain>";
     const errs = [
       !isDomain(e.SITE_ADDRESS) ? "SITE_ADDRESS = Domain (z. B. halde.at)" : "",
       e.PUBLIC_URL !== `https://${domain}` ? `PUBLIC_URL muss https://${domain} sein` : "",
-      !e.RESEND_API_KEY || !e.MAIL_FROM ? "RESEND_API_KEY und MAIL_FROM" : "",
-      !e.BACKUP_DIR ? "BACKUP_DIR" : "",
+      !s1 && (!e.RESEND_API_KEY || !e.MAIL_FROM) ? "RESEND_API_KEY und MAIL_FROM" : "",
+      !s1 && !e.BACKUP_DIR ? "BACKUP_DIR" : "",
       ...tierOf().ready(e),
     ].filter(Boolean);
     if (errs.length) die(`clients/${slug}/.env ist nicht bereit für den Betrieb:\n  ${errs.join("\n  ")}`);
-    if (!e.BACKUP_PASSPHRASE) console.warn("Achtung: BACKUP_PASSPHRASE leer, Sicherungen bleiben unverschlüsselt");
+    if (!s1 && !e.BACKUP_PASSPHRASE) console.warn("Achtung: BACKUP_PASSPHRASE leer, Sicherungen bleiben unverschlüsselt");
     compose(true, "up", "-d", "--build", "--wait");
     break;
   }
-  case "backup": compose(isProd(), "exec", "backup", "sh", "/backup.sh", "once"); break;
+  case "backup":
+    if (tierOf() === TIERS.s1) die("s1 hat keine Daten zu sichern, alles steht in clients/<slug>/ im Git");
+    compose(isProd(), "exec", "backup", "sh", "/backup.sh", "once");
+    break;
   case "admin": {
-    if (tierOf() === TIERS.s2) die("admin gibt es nur für s3/s4 (s2: ADMIN_PASSWORD in der .env)");
+    if (tierOf() === TIERS.s1 || tierOf() === TIERS.s2) die("admin gibt es nur für s3/s4 (s2: ADMIN_PASSWORD in der .env, s1 hat keine Verwaltung)");
     const mail = rest[0] || readEnv().ADMIN_EMAIL;
     if (!mail) die("Aufruf: mylib admin <slug> <mail> (oder ADMIN_EMAIL in der .env)");
     if (tierOf() === TIERS.s4) {
@@ -184,7 +200,7 @@ switch (cmd) {
   }
   case "smoke": {
     const env = readEnv();
-    const r = spawnSync("node", [join(root, "skeletons", tierOf().dir, "smoke.mjs"), env.PUBLIC_URL], { stdio: "inherit", env: { ...process.env, ADMIN_PASSWORD: env.ADMIN_PASSWORD, ADMIN_EMAIL: env.ADMIN_EMAIL ?? "", CLIENT_NAME: readJson("client.json").name } });
+    const r = spawnSync("node", [join(root, "skeletons", tierOf().dir, tierOf().smoke ?? "smoke.mjs"), env.PUBLIC_URL], { stdio: "inherit", env: { ...process.env, ADMIN_PASSWORD: env.ADMIN_PASSWORD, ADMIN_EMAIL: env.ADMIN_EMAIL ?? "", CLIENT_NAME: readJson("client.json").name } });
     process.exit(r.status ?? 1);
   }
   default: die(`Unbekannt: ${cmd}`);
