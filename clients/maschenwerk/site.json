@@ -2,10 +2,91 @@
   "brand": {
     "name": "Maschenwerk",
     "logo": "logo.svg",
-    "favicon": "favicon.png"
+    "favicon": "favicon.png",
+    "description": "Handgehäkelte Tops, Cardigans und Taschen, viele davon Einzelstücke.",
+    "shareImage": "ruinenkapelle-1280.webp"
   },
   "theme": {
-    "default": "dark"
+    "default": "dark",
+    "fonts": {
+      "sans": "figtree",
+      "display": "texturina",
+      "brand": "pirata-one"
+    },
+    "dark": {
+      "--color-background": "#0b0e13",
+      "--color-surface-container-lowest": "#0f1319",
+      "--color-surface-container-low": "#131820",
+      "--color-surface-container": "#1a2029",
+      "--color-surface-container-high": "#222934",
+      "--color-surface-container-highest": "#2c3440",
+      "--color-on-surface": "#ece6da",
+      "--color-on-surface-variant": "#b4bcc7",
+      "--color-primary-fixed-dim": "#e9e3d6",
+      "--color-primary-container": "#2a3340",
+      "--color-on-primary-container": "#0b0e13",
+      "--color-secondary-container": "#222934",
+      "--color-tertiary-fixed-dim": "#9fb8b0",
+      "--color-gold": "#c9d2dd",
+      "--color-outline": "#7d8794",
+      "--color-outline-variant": "#2a313c",
+      "--color-error": "#ffb4ab",
+      "--color-error-container": "#5c1a1f",
+      "--color-star": "#dfe5ee",
+      "--color-nav-badge-glow": "#e9e3d6",
+      "--color-logout": "#e9e3d6",
+      "--color-tint-rose": "#251c22",
+      "--color-tint-sage": "#1a2420",
+      "--color-tint-oat": "#22201c",
+      "--color-tint-lilac": "#1f1d28",
+      "--color-tint-sky": "#18202a"
+    },
+    "light": {
+      "--color-background": "#f3ebe0",
+      "--color-surface-container-lowest": "#fbf6ef",
+      "--color-surface-container-low": "#ece2d4",
+      "--color-surface-container": "#e3d6c5",
+      "--color-surface-container-high": "#d8c8b4",
+      "--color-surface-container-highest": "#cbb9a3",
+      "--color-on-surface": "#2a1d27",
+      "--color-on-surface-variant": "#6b5a63",
+      "--color-primary-fixed-dim": "#8c2f45",
+      "--color-primary-container": "#f0d5d9",
+      "--color-on-primary-container": "#fff6ef",
+      "--color-secondary-container": "#e3d6c5",
+      "--color-tertiary-fixed-dim": "#4f6b52",
+      "--color-gold": "#8a6420",
+      "--color-outline": "#9a8a90",
+      "--color-outline-variant": "#d9cbbb",
+      "--color-error": "#b3261e",
+      "--color-error-container": "#f9dedc",
+      "--color-star": "#a87a22",
+      "--color-nav-badge-glow": "#8c2f45",
+      "--color-logout": "#8c2f45",
+      "--color-tint-rose": "#ead3d3",
+      "--color-tint-sage": "#d6dfd0",
+      "--color-tint-oat": "#e7dac6",
+      "--color-tint-lilac": "#ded3e3",
+      "--color-tint-sky": "#d4dde3"
+    },
+    "css": "mondnacht.css",
+    "frame": {
+      "images": [
+        "rahmen-1-storm.webp",
+        "rahmen-2-razor.webp",
+        "rahmen-3-wing.webp",
+        "rahmen-4-thorn.webp",
+        "rahmen-5-flare.webp"
+      ],
+      "aspect": "712/1000",
+      "inset": "12.6% 17.8%"
+    },
+    "arch": {
+      "image": "bogen.webp",
+      "aspect": "884/1200"
+    },
+    "ornament": "moon",
+    "placeholder": "yarn"
   },
   "locale": {
     "default": "de"
@@ -15,6 +96,56 @@
     "address": "Musterstraße 1, 12345 Musterstadt",
     "email": "hallo@example.com",
     "taxNumber": "12/345/67890",
-    "smallBusiness": true
+    "smallBusiness": true,
+    "reviewed": false,
+    "updated": "28.10.2026",
+    "deliveryDays": "3–5 Werktage",
+    "shipsTo": "Deutschland",
+    "phone": ""
+  },
+  "texts": {
+    "de": {
+      "nav.footerMade": "Von Hand gehäkelt, am liebsten nach Einbruch der Dunkelheit.",
+      "shop.landingEyebrow": "Handgehäkelt · bei Mondlicht",
+      "shop.landingTagline": "Von Hand gehäkelt, am liebsten nach Einbruch der Dunkelheit.",
+      "shop.landingCredit": "Bild: mit KI erzeugt",
+      "shop.heroEyebrow": "Handgehäkelt bei Kerzenschein",
+      "shop.heroTitle": "Kleine Stücke für lange Nächte",
+      "shop.heroText": "Jedes Teil entsteht bei mir zu Hause, Masche für Masche, meistens wenn es draußen schon dunkel ist. Manche gibt es nur einmal, andere häkle ich auf Bestellung für dich.",
+      "shop.heroAbout": "Wer hier häkelt",
+      "shop.availMadeToOrderLead": "Wird nach deiner Bestellung für dich gehäkelt, fertig in ca. {time}.",
+      "shop.availOfferLead": "Dein Wunschstück, nur für dich. Nach der Bestellung gehäkelt, fertig in ca. {time}.",
+      "shop.availMadeToOrder": "Wird nach deiner Bestellung für dich gehäkelt.",
+      "shop.pbIntro": "Handarbeit braucht Zeit. Hier siehst du, wohin dein Geld geht.",
+      "shop.pbLabor": "{h} Stunden Handarbeit",
+      "shop.handmadeNote": "Handgemacht: kleine Unterschiede gehören dazu.",
+      "shop.reqMessagePlaceholder": "z. B. den Cardigan „Rabenfeder“ in Dunkelgrün, etwas länger",
+      "shop.reqSizePlaceholder": "z. B. M oder Brustumfang 88 cm",
+      "legal.agbProductTitle": "§ 5 Handarbeit",
+      "legal.agbProductText": "Jedes Stück ist von Hand gehäkelt. Kleine Abweichungen in Maßen, Farbe und Maschenbild gegenüber den Fotos sind normal und kein Mangel. Stücke „auf Bestellung“ fertige ich nach deiner Bestellung; die Fertigungszeit steht am Artikel.",
+      "legal.withdrawalExample": "z. B. nach deinen Maßen gehäkelt"
+    },
+    "en": {
+      "nav.footerMade": "Crocheted by hand, preferably after dark.",
+      "shop.landingEyebrow": "Hand-crocheted · by moonlight",
+      "shop.landingTagline": "Crocheted by hand, preferably after dark.",
+      "shop.landingCredit": "Image: AI-generated",
+      "shop.heroEyebrow": "Crocheted by candlelight",
+      "shop.heroTitle": "Small pieces for long nights",
+      "shop.heroText": "Every piece is made at my place, stitch by stitch, usually after dark. Some exist only once, others I crochet to order for you.",
+      "shop.heroAbout": "Who makes these",
+      "shop.availMadeToOrderLead": "Crocheted for you after you order, ready in about {time}.",
+      "shop.availOfferLead": "Your custom piece, just for you. Crocheted after you order, ready in about {time}.",
+      "shop.availMadeToOrder": "Crocheted for you after you order.",
+      "shop.pbIntro": "Handmade takes time. Here is where your money goes.",
+      "shop.pbLabor": "{h} hours of handwork",
+      "shop.handmadeNote": "Handmade: small differences are part of it.",
+      "shop.reqMessagePlaceholder": "e.g. the cardigan in dark green, a bit longer",
+      "shop.reqSizePlaceholder": "e.g. M or chest 88 cm"
+    }
+  },
+  "documents": {
+    "thanks": "Danke, dass du kleine Läden unterstützt.",
+    "packingNote": "Jedes Stück ist von Hand gehäkelt, kleine Unterschiede gehören dazu. Pflege: am liebsten von Hand in lauwarmem Wasser waschen, nicht auswringen, liegend trocknen. Stimmt etwas nicht? Schreib mir über den Link in deiner Bestellmail oder an {email}."
   }
 }
