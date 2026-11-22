@@ -34,6 +34,8 @@ export function validateClient(data: unknown): Client {
   const product = c.products.find((p) => p.slug === c.page.product);
   if (!product) errs.push(`page.product "${c.page.product}" gibt es nicht in products`);
   const slugs = new Set<string>();
+  // SKUs über alle Produkte eindeutig (Produkt "a-b" und "a" mit Wert "b" ergäben beide "a-b"); "-pfand" vergibt der Shop für Pfand-Zeilen
+  const skus = new Set<string>();
   for (const p of c.products) {
     if (slugs.has(p.slug)) errs.push(`Produkt-slug doppelt: ${p.slug}`);
     slugs.add(p.slug);
@@ -44,7 +46,12 @@ export function validateClient(data: unknown): Client {
       if (new Set(o.values.map((v) => v.value)).size !== o.values.length) errs.push(`${p.slug}.${o.key}: Wert doppelt`);
       for (const v of o.values) for (const k of Object.keys(v.tokens ?? {})) if (!(k in c.theme.tokens)) errs.push(`${p.slug}.${o.key}.${v.value}: Token "${k}" gibt es nicht in theme.tokens`);
     }
-    for (const v of variants(p)) if (v.priceCents < 50) errs.push(`${v.sku}: Preis unter 0,50 €`);
+    for (const v of variants(p)) {
+      if (v.priceCents < 50) errs.push(`${v.sku}: Preis unter 0,50 €`);
+      if (skus.has(v.sku)) errs.push(`SKU doppelt: ${v.sku}`);
+      if (v.sku.endsWith("-pfand")) errs.push(`${v.sku}: SKU darf nicht auf "-pfand" enden (reserviert für Pfand-Zeilen)`);
+      skus.add(v.sku);
+    }
   }
   c.page.steps.forEach((s, i) => {
     for (const b of s.blocks ?? []) {

@@ -85,6 +85,9 @@
         "tokens": {
           "type": "object",
           "description": "Wird zu CSS-Variablen --<name>. Pflicht sind die, die das Skelett benutzt.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
           "required": [
             "bg",
             "tint",
@@ -264,7 +267,8 @@
           "type": "string"
         },
         "href": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^(#|/|https?://|mailto:|tel:)"
         }
       }
     },

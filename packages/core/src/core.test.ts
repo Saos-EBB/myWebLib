@@ -37,6 +37,24 @@ test("Schema greift (CSS-Injection im Token)", () => {
   assert.throws(() => validateClient(c), /tokens/);
 });
 
+test("Token-Namen und Link-Ziele sind eingeschränkt", () => {
+  const c = structuredClone(halde()) as any;
+  c.theme.tokens["x:1;}body{"] = "red";
+  assert.throws(() => validateClient(c), /property name/);
+  const l = structuredClone(halde()) as any;
+  l.nav = [{ label: "x", href: "javascript:alert(1)" }];
+  assert.throws(() => validateClient(l), /href/);
+});
+
+test("SKUs eindeutig, -pfand reserviert", () => {
+  const c = structuredClone(halde()) as any;
+  c.products.push({ ...c.products[0], slug: "halde-fjord", options: [] });
+  assert.throws(() => validateClient(c), /SKU doppelt: halde-fjord/);
+  const p = structuredClone(halde()) as any;
+  p.products[0].options[0].values[0].value = "pfand";
+  assert.throws(() => validateClient(p), /halde-pfand: SKU darf nicht/);
+});
+
 test("Mail-Tokens müssen Hex sein", () => {
   const c = structuredClone(halde()) as any;
   c.theme.tokens.accent = "color-mix(in srgb, red 50%, blue)";
