@@ -31,10 +31,11 @@ const readJson = (f) => JSON.parse(readFileSync(join(dir, f), "utf8"));
 const writeJson = (f, o) => writeFileSync(join(dir, f), JSON.stringify(o, null, 2) + "\n");
 // Domain statt ":80" = Betrieb
 const isDomain = (a) => Boolean(a) && !a.startsWith(":");
-// Port landet in der .env und in Compose, also nur Ziffern
-const port = () => {
+// Port landet in der .env und in Compose, also nur Ziffern. s3/s4: HTTPS_PORT = Port + 1000, muss gültig bleiben.
+const port = (tier) => {
   const p = flag("port", "8080");
-  if (!/^\d{2,5}$/.test(p ?? "") || Number(p) < 1 || Number(p) > 65535) die("--port: Zahl von 1 bis 65535");
+  const max = tier === "s3" || tier === "s4" ? 64535 : 65535;
+  if (!/^\d{2,5}$/.test(p ?? "") || Number(p) < 1 || Number(p) > max) die(`--port: Zahl von 1 bis ${max}${max < 65535 ? " (HTTPS_PORT = Port + 1000)" : ""}`);
   return p;
 };
 // Testschlüssel nur mit ausdrücklichem STRIPE_TEST_MODE=true (s3), sonst würden echte Bestellungen nie bezahlt
@@ -79,6 +80,8 @@ const TIERS = {
       `POSTGRES_PASSWORD=${hex(16)}`, `JWT_SECRET=${hex(32)}`, `APP_ENCRYPTION_KEY=${hex(32)}`, `ADMIN_EMAIL=`, `ADMIN_PASSWORD=${hex(12)}`,
       // shop00 startet ohne Stripe-Key nicht; lokal reicht ein Platzhalter (Checkout endet dann mit 503, es fließt nichts)
       `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`,
+      // Backend lehnt sk_test_ in Produktion ab (Platzhalter ausgenommen); true nur für bewussten Probebetrieb mit Testkeys
+      `STRIPE_TEST_MODE=false`,
       `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`,
       "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe- und Resend-Keys",
     ],
@@ -138,7 +141,7 @@ const compose = (prod, ...args) => {
 
 function writeEnv() {
   if (existsSync(envFile)) die(`${envFile} gibt es schon`);
-  const lines = tierOf().env(port());
+  const lines = tierOf().env(port(readJson("client.json").tier));
   // ein Zeilenumbruch im Wert (z. B. name aus client.json) würde weitere Variablen einschleusen
   const bad = lines.find((l) => /[\r\n]/.test(l));
   if (bad) die(`.env: Zeilenumbruch im Wert nicht erlaubt: ${JSON.stringify(bad)}`);
@@ -152,7 +155,7 @@ switch (cmd) {
     if (!SLUG.test(fromSlug ?? "") || !existsSync(join(root, "clients", fromSlug, "client.json"))) die("--from: slug eines Kunden mit client.json (z. B. halde)");
     const from = join(root, "clients", fromSlug);
     if (existsSync(dir)) die(`${dir} gibt es schon`);
-    port(); // vor dem Kopieren prüfen, sonst bleibt ein halber Kundenordner liegen
+    port(JSON.parse(readFileSync(join(from, "client.json"), "utf8")).tier); // vor dem Kopieren prüfen, sonst bleibt ein halber Kundenordner liegen
     // Pfad relativ zur Vorlage prüfen (nicht absolut, sonst greift z. B. ein "backups" irgendwo im Repo-Pfad)
     const skip = (s) => relative(from, s).split(sep).some((p) => p === "backups" || p === "node_modules" || p === ".env" || p.startsWith(".env."));
     cpSync(from, dir, { recursive: true, filter: (s) => !skip(s) });
