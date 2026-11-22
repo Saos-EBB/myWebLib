@@ -9,7 +9,7 @@
 //   mylib smoke <slug>                                Smoke-Test gegen den laufenden Stack
 //   mylib admin <slug> <mail>                         s3: Inhaberin anlegen, s4: Owner über /setup (Passwort = ADMIN_PASSWORD aus .env)
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -19,8 +19,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const [cmd, slug, ...rest] = process.argv.slice(2);
 const flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : d; };
 const die = (m) => { console.error(m); process.exit(1); };
+const SLUG = /^[a-z][a-z0-9-]{1,30}$/;
 if (!cmd || !slug) die("Aufruf: mylib <new|env|check|up|down|logs|deploy|backup|smoke|admin> <slug>");
-if (!/^[a-z][a-z0-9-]{1,30}$/.test(slug)) die("slug: Kleinbuchstaben, Ziffern, Bindestrich");
+if (!SLUG.test(slug)) die("slug: Kleinbuchstaben, Ziffern, Bindestrich");
 
 const dir = join(root, "clients", slug);
 const envFile = join(dir, ".env");
@@ -30,6 +31,14 @@ const readJson = (f) => JSON.parse(readFileSync(join(dir, f), "utf8"));
 const writeJson = (f, o) => writeFileSync(join(dir, f), JSON.stringify(o, null, 2) + "\n");
 // Domain statt ":80" = Betrieb
 const isDomain = (a) => Boolean(a) && !a.startsWith(":");
+// Port landet in der .env und in Compose, also nur Ziffern
+const port = () => {
+  const p = flag("port", "8080");
+  if (!/^\d{2,5}$/.test(p ?? "") || Number(p) < 1 || Number(p) > 65535) die("--port: Zahl von 1 bis 65535");
+  return p;
+};
+// Testschlüssel nur mit ausdrücklichem STRIPE_TEST_MODE=true (s3), sonst würden echte Bestellungen nie bezahlt
+const stripeTest = (e) => e.STRIPE_TEST_MODE !== "true" && [e.STRIPE_SECRET_KEY, e.STRIPE_PUBLISHABLE_KEY].some((k) => /^(sk|pk)_test_/.test(k ?? ""));
 
 // Pro Stufe: Skelett-Ordner, Compose-Dateien (lokal / Betrieb), .env-Vorlage, Prüfung für den Betrieb.
 // s2: compose.yml lokal, compose.prod.yml kommt für den Betrieb dazu. s3: deploy/compose.yml aus shop00 (immer mit Caddy).
@@ -75,6 +84,7 @@ const TIERS = {
     ],
     ready: (e) => [
       !e.STRIPE_SECRET_KEY || e.STRIPE_SECRET_KEY === STRIPE_PLACEHOLDER || !e.STRIPE_PUBLISHABLE_KEY || !e.STRIPE_WEBHOOK_SECRET ? "STRIPE_SECRET_KEY (echter Key, nicht der Platzhalter), STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET" : "",
+      stripeTest(e) ? "Stripe-Testschlüssel (sk_test_/pk_test_) im Betrieb: Live-Keys eintragen oder bewusst STRIPE_TEST_MODE=true" : "",
       e.HTTP_PORT !== "80" || e.HTTPS_PORT !== "443" ? "HTTP_PORT=80 und HTTPS_PORT=443" : "",
     ],
   },
@@ -102,6 +112,8 @@ const TIERS = {
       const payments = t.modules?.payments ?? true;
       return [
         payments && (!e.STRIPE_SECRET_KEY || e.STRIPE_SECRET_KEY === STRIPE_PLACEHOLDER || !e.STRIPE_PUBLISHABLE_KEY || !e.STRIPE_WEBHOOK_SECRET) ? "Modul payments an: STRIPE_SECRET_KEY (echter Key), STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET" : "",
+        // YourBrand kennt keinen Testmodus, also im Betrieb nur Live-Keys
+        payments && /^sk_test_/.test(e.STRIPE_SECRET_KEY ?? "") ? "Modul payments an: STRIPE_SECRET_KEY ist ein Testschlüssel (sk_test_), für den Betrieb den Live-Key eintragen" : "",
         e.HTTP_PORT !== "80" || e.HTTPS_PORT !== "443" ? "HTTP_PORT=80 und HTTPS_PORT=443" : "",
         !e.ADMIN_EMAIL ? "ADMIN_EMAIL (danach mylib admin, /setup braucht SETUP_TOKEN aus der .env)" : "",
       ];
@@ -126,15 +138,24 @@ const compose = (prod, ...args) => {
 
 function writeEnv() {
   if (existsSync(envFile)) die(`${envFile} gibt es schon`);
-  writeFileSync(envFile, [...tierOf().env(flag("port", "8080")), ""].join("\n"), { mode: 0o600 });
+  const lines = tierOf().env(port());
+  // ein Zeilenumbruch im Wert (z. B. name aus client.json) würde weitere Variablen einschleusen
+  const bad = lines.find((l) => /[\r\n]/.test(l));
+  if (bad) die(`.env: Zeilenumbruch im Wert nicht erlaubt: ${JSON.stringify(bad)}`);
+  writeFileSync(envFile, [...lines, ""].join("\n"), { mode: 0o600 });
   console.log(tierOf() === TIERS.s1 ? `.env angelegt: clients/${slug}/.env` : `.env angelegt: Admin-Passwort steht in clients/${slug}/.env`);
 }
 
 switch (cmd) {
   case "new": {
-    const from = join(root, "clients", flag("from", "halde"));
+    const fromSlug = flag("from", "halde");
+    if (!SLUG.test(fromSlug ?? "") || !existsSync(join(root, "clients", fromSlug, "client.json"))) die("--from: slug eines Kunden mit client.json (z. B. halde)");
+    const from = join(root, "clients", fromSlug);
     if (existsSync(dir)) die(`${dir} gibt es schon`);
-    cpSync(from, dir, { recursive: true, filter: (s) => !s.endsWith(".env") && !s.includes("node_modules") && !s.includes("backups") });
+    port(); // vor dem Kopieren prüfen, sonst bleibt ein halber Kundenordner liegen
+    // Pfad relativ zur Vorlage prüfen (nicht absolut, sonst greift z. B. ein "backups" irgendwo im Repo-Pfad)
+    const skip = (s) => relative(from, s).split(sep).some((p) => p === "backups" || p === "node_modules" || p === ".env" || p.startsWith(".env."));
+    cpSync(from, dir, { recursive: true, filter: (s) => !skip(s) });
     const c = readJson("client.json");
     c.slug = slug;
     writeJson("client.json", c);
@@ -150,7 +171,7 @@ switch (cmd) {
       writeJson("package.json", pkg);
     }
     writeEnv();
-    console.log(`Angelegt: clients/${slug} (Vorlage ${flag("from", "halde")}). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo; s4: tenant.json, Logo, client.json → name = brand.name, BRAND_NAME in .env), mylib check ${slug}`);
+    console.log(`Angelegt: clients/${slug} (Vorlage ${fromSlug}). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo; s4: tenant.json, Logo, client.json → name = brand.name, BRAND_NAME in .env), mylib check ${slug}`);
     break;
   }
   case "env": writeEnv(); break;
