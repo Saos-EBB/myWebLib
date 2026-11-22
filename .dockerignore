@@ -1,4 +1,9 @@
 **/node_modules
 **/dist
-**/.env
 .git
+# S2-Build (context: Repo-Root, COPY . .): Geheimnisse und Sicherungen aller Kunden bleiben draußen
+**/.env*
+!**/.env.example
+**/backups
+**/*.dump*
+**/*.gpg
