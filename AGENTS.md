@@ -29,7 +29,7 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 ## Ablauf neuer Kunde (S4, Community)
 1. `node bin/mylib.mjs new <slug> --from kiez --port <frei>`
 2. `clients/<slug>/tenant.json` (Marke, Farben, Layout, Sprachen, Tier, Module, Impressum; Felder in `skeletons/s4-community/docs/tenants.md`), Logo und Favicon, `client.json → name` = `brand.name`
-3. `node bin/mylib.mjs up <slug>`, sofort `mylib admin <slug> <mail>` (bis dahin ist `/setup` offen), `mylib smoke <slug>`
+3. `node bin/mylib.mjs up <slug>`, sofort `mylib admin <slug> <mail>` (`/setup` verlangt `SETUP_TOKEN` aus der `.env`, `mylib admin` schickt ihn mit), `mylib smoke <slug>`
 
 ## Prüfen
 - `npm test` (core, payment), `npm run typecheck`

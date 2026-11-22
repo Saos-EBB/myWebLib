@@ -47,7 +47,7 @@ Danach im Browser `http://localhost:<port>` öffnen.
 | s1 | nichts weiter. Admin, Sicherung und API gibt es nicht. |
 | s2 | Verwaltung unter `/admin.html`, das Passwort ist `ADMIN_PASSWORD` in der `.env`. Zahlungen laufen lokal über die Testkasse (`PAYMENTS=fake`). |
 | s3 | `mylib admin <slug> <mail>` legt die Inhaberin an, Login unter `/login` |
-| s4 | **sofort** `mylib admin <slug>` ausführen, sonst ist `/setup` für jeden offen. Mails ohne Resend-Key stehen im Backend-Log (`mylib logs`). |
+| s4 | `mylib admin <slug>` legt den Owner an. `/setup` verlangt den `SETUP_TOKEN` aus der `.env` (Header `x-setup-token`, im Web-Formular als Feld). Mails ohne Resend-Key stehen im Backend-Log (`mylib logs`). |
 
 Alle Befehle (die Liste steht auch oben in `bin/mylib.mjs`):
 

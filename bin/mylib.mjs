@@ -89,6 +89,8 @@ const TIERS = {
       `POSTGRES_PASSWORD=${hex(16)}`, `MINIO_ROOT_USER=${slug}`, `MINIO_ROOT_PASSWORD=${hex(16)}`,
       // EMAIL_SALT und APP_ENCRYPTION_KEY nie ändern, sobald es Konten gibt (Mails gehasht/verschlüsselt)
       `JWT_SECRET=${hex(32)}`, `EMAIL_SALT=${hex(16)}`, `APP_ENCRYPTION_KEY=${hex(32)}`, `ADMIN_EMAIL=`, `ADMIN_PASSWORD=${hex(12)}`,
+      // POST /setup verlangt diesen Token (Header x-setup-token), sonst könnte jeder vor mylib admin Owner werden
+      `SETUP_TOKEN=${hex(32)}`,
       // YourBrand startet ohne Stripe-Key nicht; lokal reicht ein Platzhalter (Zahlungen scheitern dann, es fließt nichts)
       `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`, `CONTACT_EMAIL=`,
       `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`,
@@ -101,7 +103,7 @@ const TIERS = {
       return [
         payments && (!e.STRIPE_SECRET_KEY || e.STRIPE_SECRET_KEY === STRIPE_PLACEHOLDER || !e.STRIPE_PUBLISHABLE_KEY || !e.STRIPE_WEBHOOK_SECRET) ? "Modul payments an: STRIPE_SECRET_KEY (echter Key), STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET" : "",
         e.HTTP_PORT !== "80" || e.HTTPS_PORT !== "443" ? "HTTP_PORT=80 und HTTPS_PORT=443" : "",
-        !e.ADMIN_EMAIL ? "ADMIN_EMAIL (danach sofort mylib admin: bis es einen Owner gibt, ist /setup offen)" : "",
+        !e.ADMIN_EMAIL ? "ADMIN_EMAIL (danach mylib admin, /setup braucht SETUP_TOKEN aus der .env)" : "",
       ];
     },
   },
@@ -187,7 +189,8 @@ switch (cmd) {
     if (tierOf() === TIERS.s4) {
       // YourBrand hat kein CLI dafür: POST /setup legt den ersten Owner an und ist danach gesperrt
       const e = readEnv();
-      const r = await fetch(`${e.PUBLIC_URL}/api/v1/setup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: mail, password: e.ADMIN_PASSWORD, nickname: "owner" }) });
+      if (!e.SETUP_TOKEN) die(`SETUP_TOKEN fehlt in clients/${slug}/.env (hex 32 Byte eintragen, dann mylib up)`);
+      const r = await fetch(`${e.PUBLIC_URL}/api/v1/setup`, { method: "POST", headers: { "content-type": "application/json", "x-setup-token": e.SETUP_TOKEN }, body: JSON.stringify({ email: mail, password: e.ADMIN_PASSWORD, nickname: "owner" }) });
       const body = await r.text();
       if (!r.ok) die(`Owner anlegen fehlgeschlagen (${r.status}): ${body}`);
       console.log(`Owner ${mail} angelegt, Login unter ${e.PUBLIC_URL}/login (Passwort = ADMIN_PASSWORD in clients/${slug}/.env)`);
