@@ -19,11 +19,12 @@
     },
     "tier": {
       "enum": [
+        "s1",
         "s2",
         "s3",
         "s4"
       ],
-      "description": "s2 = Produktseite (alles hier), s3 = Shop (Inhalte in site.json und der Verwaltung), s4 = Community (Inhalte in tenant.json und der App); bei s3/s4 hier nur Identität"
+      "description": "s1 = Visitenkarte (statisch, ohne Kasse und API), s2 = Produktseite (alles hier), s3 = Shop (Inhalte in site.json und der Verwaltung), s4 = Community (Inhalte in tenant.json und der App); bei s3/s4 hier nur Identität"
     },
     "name": {
       "type": "string",
@@ -84,6 +85,9 @@
         "tokens": {
           "type": "object",
           "description": "Wird zu CSS-Variablen --<name>. Pflicht sind die, die das Skelett benutzt.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
           "required": [
             "bg",
             "tint",
@@ -161,7 +165,6 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "product",
         "steps"
       ],
       "properties": {
@@ -264,7 +267,8 @@
           "type": "string"
         },
         "href": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^(#|/|https?://|mailto:|tel:)"
         }
       }
     },
@@ -566,12 +570,60 @@
       "commerce",
       "page",
       "legal"
-    ]
+    ],
+    "properties": {
+      "page": {
+        "type": "object",
+        "required": [
+          "product"
+        ]
+      }
+    }
   },
   "else": {
-    "required": [
-      "name"
-    ],
-    "description": "s3/s4: nur slug, tier, name; der Rest steht in clients/<slug>/site.json (s3, Format shop00) bzw. tenant.json (s4, Format YourBrand)"
+    "if": {
+      "properties": {
+        "tier": {
+          "const": "s1"
+        }
+      }
+    },
+    "then": {
+      "required": [
+        "name",
+        "lang",
+        "owner",
+        "meta",
+        "theme",
+        "page",
+        "legal"
+      ],
+      "description": "s1: wie s2, aber ohne products, commerce, modules und page.product (keine API dahinter)",
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "products"
+            ]
+          },
+          {
+            "required": [
+              "commerce"
+            ]
+          },
+          {
+            "required": [
+              "modules"
+            ]
+          }
+        ]
+      }
+    },
+    "else": {
+      "required": [
+        "name"
+      ],
+      "description": "s3/s4: nur slug, tier, name; der Rest steht in clients/<slug>/site.json (s3, Format shop00) bzw. tenant.json (s4, Format YourBrand)"
+    }
   }
 }

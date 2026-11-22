@@ -43,6 +43,11 @@ export interface Client {
   modules?: Module[];
   legal: { impressum: string[]; datenschutz: string[] };
 }
+// s1: Visitenkarte, gleiche Seite wie s2, aber ohne Produkte, Kasse und Module (keine API dahinter)
+export interface StaticClient extends Omit<Client, "tier" | "products" | "commerce" | "modules" | "page"> {
+  tier: "s1";
+  page: Omit<Client["page"], "product">;
+}
 export interface Variant {
   sku: string;
   product: string;

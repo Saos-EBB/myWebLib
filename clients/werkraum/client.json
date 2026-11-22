@@ -1,0 +1,89 @@
+{
+  "$schema": "../../packages/core/client.schema.json",
+  "slug": "werkraum",
+  "tier": "s1",
+  "name": "Werkraum",
+  "lang": "de",
+  "owner": {
+    "legalName": "Platzhalter: Name des Betreibers",
+    "address": "Platzhalter: Straße 1\n1010 Wien",
+    "email": "hallo@werkraum.example"
+  },
+  "meta": {
+    "title": "Werkraum · Tischlerei für Einzelstücke",
+    "description": "Werkraum baut Möbel aus heimischem Holz, einzeln und auf Maß. Schreib uns, was du brauchst."
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#f1ece4",
+      "tint": "#e7e0d4",
+      "fg": "#221d18",
+      "soft": "#4a423a",
+      "muted": "#7a7066",
+      "line": "#ddd4c6",
+      "line-strong": "#b0a493",
+      "accent": "#8a5a2b",
+      "accent-fg": "#fbf7f1",
+      "radius": "4px",
+      "display": "\"Gloock\", Georgia, serif",
+      "body": "\"Hanken Grotesk Variable\", system-ui, sans-serif"
+    },
+    "fonts": [
+      "@fontsource/gloock/latin.css",
+      "@fontsource-variable/hanken-grotesk"
+    ]
+  },
+  "nav": [
+    { "label": "Werkstatt", "href": "#step-0" },
+    { "label": "So arbeiten wir", "href": "#step-1" },
+    { "label": "Kontakt", "href": "#details" }
+  ],
+  "page": {
+    "sceneLabel": "3D-Ansicht eines Hockers aus Eiche",
+    "steps": [
+      {
+        "eyebrow": "Tischlerei · Wien",
+        "title": "Möbel, die bleiben.",
+        "text": "Wir bauen Einzelstücke aus heimischem Holz: Tische, Hocker, Regale. Auf Maß und so, dass du sie in zwanzig Jahren noch hast.",
+        "blocks": [{ "type": "note", "text": "Termine nach Vereinbarung" }]
+      },
+      {
+        "title": "So arbeiten wir",
+        "blocks": [
+          { "type": "list", "items": ["Du erzählst, was du brauchst", "Wir zeichnen und rechnen", "Wir bauen, du holst ab"] }
+        ]
+      },
+      {
+        "title": "Holz aus der Gegend",
+        "text": "Eiche, Esche und Nuss aus Sägewerken im Umkreis von 100 km. Geölt statt lackiert.",
+        "blocks": [
+          { "type": "facts", "items": [{ "value": "100 km", "label": "Herkunft des Holzes" }, { "value": "Öl", "label": "statt Lack" }] }
+        ]
+      }
+    ],
+    "specs": {
+      "title": "Kontakt",
+      "items": [
+        { "label": "E-Mail", "value": "hallo@werkraum.example" },
+        { "label": "Telefon", "value": "Platzhalter" },
+        { "label": "Werkstatt", "value": "Platzhalter: Straße 1, 1010 Wien" },
+        { "label": "Zeiten", "value": "Mo–Fr nach Vereinbarung" }
+      ]
+    },
+    "end": {
+      "title": "Schreib uns.",
+      "text": "Eine Skizze oder ein Foto reicht für den Anfang."
+    },
+    "footer": "Demo-Visitenkarte. Werkraum gibt es nicht."
+  },
+  "legal": {
+    "impressum": [
+      "Platzhalter: Name, Anschrift, Kontakt des Betreibers.",
+      "Vor dem Livegang ersetzen und prüfen lassen."
+    ],
+    "datenschutz": [
+      "Platzhalter: Datenschutzerklärung.",
+      "Vor dem Livegang ersetzen und prüfen lassen."
+    ]
+  }
+}

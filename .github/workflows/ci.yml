@@ -1,4 +1,4 @@
-# CI: Lib (Typen, Tests, S2-Builds aller S2-Kunden), S2-Smoke mit Postgres, S3-Shop (Jest, Typen, Lint).
+# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), S2-Smoke mit Postgres, S3-Shop (Jest, Typen, Lint).
 name: CI
 
 on:
@@ -18,8 +18,8 @@ jobs:
   lib:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -27,10 +27,10 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - name: S2-Frontend für jeden S2-Kunden bauen
+      - name: S2-Frontend für jeden S1- und S2-Kunden bauen
         run: |
           for f in clients/*/client.json; do
-            jq -e '.tier == "s2"' "$f" > /dev/null || continue
+            jq -e '.tier == "s1" or .tier == "s2"' "$f" > /dev/null || continue
             d=$(dirname "$f")
             echo "::group::$d"
             CLIENT="$d" npm run build -w skeletons/s2-product/web
@@ -41,14 +41,14 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.16-trixie
         env:
           POSTGRES_USER: ci_test
           POSTGRES_PASSWORD: ci_test
           POSTGRES_DB: ci_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U ci_test"
+          --health-cmd "pg_isready -h 127.0.0.1 -U ci_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -65,8 +65,8 @@ jobs:
       ADMIN_PASSWORD: ci-admin-passwort
       SESSION_SECRET: ci-session-secret-0123456789abcdef
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -87,8 +87,8 @@ jobs:
   s3:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm

@@ -1,13 +1,13 @@
 # myLib
 
 Bibliothek aus Skeletten und Modulen für Webseiten, Shops und Webapps. Ziel: Kundenseite in einem Durchgang erzeugen, ein Tag Debugging, nach 2–3 Tagen live.
-Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md).
+Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md). Starten und zurechtfinden: [docs/einstieg.md](docs/einstieg.md).
 
 ## Stufen
 
 | Stufe | Inhalt | Stand |
 |---|---|---|
-| S1 Statisch | Vite + three.js, Inhalte und Tokens aus JSON, nginx | in S2 enthalten (ohne API nutzbar) |
+| **S1 Visitenkarte** | Vite + three.js, Inhalte und Tokens aus JSON, nur nginx (keine Kasse, keine API, keine DB) | im S2-Skelett als `tier: "s1"` ([Abschnitt S1](skeletons/s2-product/AGENTS.md#s1-visitenkarte-tier-s1-beispiel-clientswerkraum)), Beispiel `clients/werkraum` |
 | **S2 Produktseite** | S1 + Nest-API + Postgres: Gast-Kasse für wenige Produkte mit Varianten, Kontakt, Newsletter, Admin | **[skeletons/s2-product](skeletons/s2-product/AGENTS.md)**, Beispiel `clients/halde` |
 | S2+ | plus Konfigurator, Bündel, Pfand, Zubehör | im S2-Skelett, Beispiele `clients/kern`, `clients/zirbn` |
 | **S3 Shop** | Commerce aus shop00, Next.js, Verwaltung, Rechnungen | **[skeletons/s3-shop](skeletons/s3-shop/AGENTS.md)**, Beispiel `clients/maschenwerk` (Design und Texte in `site.json`, Skelett neutral) |
@@ -22,7 +22,7 @@ packages/mail       Mail-Rahmen im Kunden-Theme, Resend, Log-Mailer
 skeletons/s2-product  web/ (Vite), api/ (Nest), Dockerfile, compose.yml, smoke.mjs
 skeletons/s3-shop     Kopie von shop00 (Nest + Next.js), deploy/compose.yml, smoke.mjs
 skeletons/s4-community Kopie von YourBrand (Nest + Next.js, PostGIS, MinIO), deploy/compose.yml, smoke.mjs
-clients/<slug>      ein Kunde: s2 = client.json + scene.ts + Schriften; s3 = client.json + site.json (Design, Texte) + Logo, about.json, public/; s4 = client.json + tenant.json + Logo; dazu .env (nicht im Git)
+clients/<slug>      ein Kunde: s1/s2 = client.json + scene.ts + Schriften; s3 = client.json + site.json (Design, Texte) + Logo, about.json, public/; s4 = client.json + tenant.json + Logo; dazu .env (nicht im Git)
 bin/mylib.mjs       new | env | check | up | down | logs | smoke | deploy | backup | admin (s3, s4)
 ```
 
@@ -62,4 +62,4 @@ Ohne Docker entwickeln: siehe [skeletons/s2-product/AGENTS.md](skeletons/s2-prod
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) bei Push und PR auf `main`: Typen, Tests, S2-Build je S2-Kunde, S2-Smoke (`halde` mit Postgres), S3 Jest/Typen/Lint.
+GitHub Actions (`.github/workflows/ci.yml`) bei Push und PR auf `main`: Typen, Tests, S2-Build je S1- und S2-Kunde, S2-Smoke (`halde` mit Postgres), S3 Jest/Typen/Lint.

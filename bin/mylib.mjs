@@ -9,7 +9,7 @@
 //   mylib smoke <slug>                                Smoke-Test gegen den laufenden Stack
 //   mylib admin <slug> <mail>                         s3: Inhaberin anlegen, s4: Owner über /setup (Passwort = ADMIN_PASSWORD aus .env)
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -19,17 +19,43 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const [cmd, slug, ...rest] = process.argv.slice(2);
 const flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : d; };
 const die = (m) => { console.error(m); process.exit(1); };
+const SLUG = /^[a-z][a-z0-9-]{1,30}$/;
 if (!cmd || !slug) die("Aufruf: mylib <new|env|check|up|down|logs|deploy|backup|smoke|admin> <slug>");
-if (!/^[a-z][a-z0-9-]{1,30}$/.test(slug)) die("slug: Kleinbuchstaben, Ziffern, Bindestrich");
+if (!SLUG.test(slug)) die("slug: Kleinbuchstaben, Ziffern, Bindestrich");
 
 const dir = join(root, "clients", slug);
 const envFile = join(dir, ".env");
 const hex = (n) => randomBytes(n).toString("hex");
 const STRIPE_PLACEHOLDER = "sk_test_platzhalter_nur_lokal";
+const readJson = (f) => JSON.parse(readFileSync(join(dir, f), "utf8"));
+const writeJson = (f, o) => writeFileSync(join(dir, f), JSON.stringify(o, null, 2) + "\n");
+// Domain statt ":80" = Betrieb
+const isDomain = (a) => Boolean(a) && !a.startsWith(":");
+// Port landet in der .env und in Compose, also nur Ziffern. s3/s4: HTTPS_PORT = Port + 1000, muss gültig bleiben.
+const port = (tier) => {
+  const p = flag("port", "8080");
+  const max = tier === "s3" || tier === "s4" ? 64535 : 65535;
+  if (!/^\d{2,5}$/.test(p ?? "") || Number(p) < 1 || Number(p) > max) die(`--port: Zahl von 1 bis ${max}${max < 65535 ? " (HTTPS_PORT = Port + 1000)" : ""}`);
+  return p;
+};
+// Testschlüssel nur mit ausdrücklichem STRIPE_TEST_MODE=true (s3), sonst würden echte Bestellungen nie bezahlt
+const stripeTest = (e) => e.STRIPE_TEST_MODE !== "true" && [e.STRIPE_SECRET_KEY, e.STRIPE_PUBLISHABLE_KEY].some((k) => /^(sk|pk)_test_/.test(k ?? ""));
 
 // Pro Stufe: Skelett-Ordner, Compose-Dateien (lokal / Betrieb), .env-Vorlage, Prüfung für den Betrieb.
 // s2: compose.yml lokal, compose.prod.yml kommt für den Betrieb dazu. s3: deploy/compose.yml aus shop00 (immer mit Caddy).
+// s1: Visitenkarte im S2-Skelett, nur nginx (keine API, keine Mails, keine Sicherung), eigener Smoke-Test.
 const TIERS = {
+  s1: {
+    dir: "s2-product",
+    smoke: "smoke.s1.mjs",
+    files: (prod) => ["compose.s1.yml", ...(prod ? ["compose.s1.prod.yml"] : [])],
+    env: (port) => [
+      `COMPOSE_PROJECT_NAME=${slug}`, `CLIENT=clients/${slug}`, `WEB_PORT=${port}`, `PUBLIC_URL=http://localhost:${port}`,
+      "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>",
+      `SITE_ADDRESS=`,
+    ],
+    ready: () => [],
+  },
   s2: {
     dir: "s2-product",
     files: (prod) => ["compose.yml", ...(prod ? ["compose.prod.yml"] : [])],
@@ -54,11 +80,14 @@ const TIERS = {
       `POSTGRES_PASSWORD=${hex(16)}`, `JWT_SECRET=${hex(32)}`, `APP_ENCRYPTION_KEY=${hex(32)}`, `ADMIN_EMAIL=`, `ADMIN_PASSWORD=${hex(12)}`,
       // shop00 startet ohne Stripe-Key nicht; lokal reicht ein Platzhalter (Checkout endet dann mit 503, es fließt nichts)
       `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`,
+      // Backend lehnt sk_test_ in Produktion ab (Platzhalter ausgenommen); true nur für bewussten Probebetrieb mit Testkeys
+      `STRIPE_TEST_MODE=false`,
       `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`,
       "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe- und Resend-Keys",
     ],
     ready: (e) => [
       !e.STRIPE_SECRET_KEY || e.STRIPE_SECRET_KEY === STRIPE_PLACEHOLDER || !e.STRIPE_PUBLISHABLE_KEY || !e.STRIPE_WEBHOOK_SECRET ? "STRIPE_SECRET_KEY (echter Key, nicht der Platzhalter), STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET" : "",
+      stripeTest(e) ? "Stripe-Testschlüssel (sk_test_/pk_test_) im Betrieb: Live-Keys eintragen oder bewusst STRIPE_TEST_MODE=true" : "",
       e.HTTP_PORT !== "80" || e.HTTPS_PORT !== "443" ? "HTTP_PORT=80 und HTTPS_PORT=443" : "",
     ],
   },
@@ -68,11 +97,13 @@ const TIERS = {
     // Pfade relativ zu deploy/. Eigener Stack pro Kunde (DB, Redis, MinIO), Mandant = clients/<slug>/tenant.json.
     env: (port) => [
       `COMPOSE_PROJECT_NAME=${slug}`, `TENANT=${slug}`, `CLIENT_HOST=../../../clients/${slug}`,
-      `DB_NAME=${slug.replace(/-/g, "_")}`, `S3_BUCKET=${slug}-media`, `BRAND_NAME=${clientName()}`,
+      `DB_NAME=${slug.replace(/-/g, "_")}`, `S3_BUCKET=${slug}-media`, `BRAND_NAME=${readJson("client.json").name ?? slug}`,
       `SITE_ADDRESS=:80`, `HTTP_PORT=${port}`, `HTTPS_PORT=${Number(port) + 1000}`, `PUBLIC_URL=http://localhost:${port}`,
       `POSTGRES_PASSWORD=${hex(16)}`, `MINIO_ROOT_USER=${slug}`, `MINIO_ROOT_PASSWORD=${hex(16)}`,
       // EMAIL_SALT und APP_ENCRYPTION_KEY nie ändern, sobald es Konten gibt (Mails gehasht/verschlüsselt)
       `JWT_SECRET=${hex(32)}`, `EMAIL_SALT=${hex(16)}`, `APP_ENCRYPTION_KEY=${hex(32)}`, `ADMIN_EMAIL=`, `ADMIN_PASSWORD=${hex(12)}`,
+      // POST /setup verlangt diesen Token (Header x-setup-token), sonst könnte jeder vor mylib admin Owner werden
+      `SETUP_TOKEN=${hex(32)}`,
       // YourBrand startet ohne Stripe-Key nicht; lokal reicht ein Platzhalter (Zahlungen scheitern dann, es fließt nichts)
       `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`, `CONTACT_EMAIL=`,
       `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`,
@@ -80,26 +111,26 @@ const TIERS = {
     ],
     ready: (e) => {
       // payments ist in allen YourBrand-Tiers an, außer tenant.json schaltet es ab
-      const t = JSON.parse(readFileSync(join(dir, "tenant.json"), "utf8"));
+      const t = readJson("tenant.json");
       const payments = t.modules?.payments ?? true;
       return [
         payments && (!e.STRIPE_SECRET_KEY || e.STRIPE_SECRET_KEY === STRIPE_PLACEHOLDER || !e.STRIPE_PUBLISHABLE_KEY || !e.STRIPE_WEBHOOK_SECRET) ? "Modul payments an: STRIPE_SECRET_KEY (echter Key), STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET" : "",
+        // YourBrand kennt keinen Testmodus, also im Betrieb nur Live-Keys
+        payments && /^sk_test_/.test(e.STRIPE_SECRET_KEY ?? "") ? "Modul payments an: STRIPE_SECRET_KEY ist ein Testschlüssel (sk_test_), für den Betrieb den Live-Key eintragen" : "",
         e.HTTP_PORT !== "80" || e.HTTPS_PORT !== "443" ? "HTTP_PORT=80 und HTTPS_PORT=443" : "",
-        !e.ADMIN_EMAIL ? "ADMIN_EMAIL (danach sofort mylib admin: bis es einen Owner gibt, ist /setup offen)" : "",
+        !e.ADMIN_EMAIL ? "ADMIN_EMAIL (danach mylib admin, /setup braucht SETUP_TOKEN aus der .env)" : "",
       ];
     },
   },
 };
-const clientName = () => JSON.parse(readFileSync(join(dir, "client.json"), "utf8")).name ?? slug;
-
 const readEnv = () => Object.fromEntries(readFileSync(envFile, "utf8").split("\n").filter((l) => l.includes("=") && !l.startsWith("#")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
 const tierOf = () => {
-  const t = JSON.parse(readFileSync(join(dir, "client.json"), "utf8")).tier;
+  const t = readJson("client.json").tier;
   if (!TIERS[t]) die(`Unbekannte Stufe in client.json: ${t}`);
   return TIERS[t];
 };
-// prod: bei s2 mit compose.prod.yml (Caddy, Sicherung). down/logs/backup nehmen es, sobald SITE_ADDRESS eine Domain ist.
-const isProd = () => Boolean(readEnv().SITE_ADDRESS) && !readEnv().SITE_ADDRESS.startsWith(":");
+// prod: bei s2 mit compose.prod.yml (Caddy, Sicherung). down/logs/backup/admin nehmen es, sobald SITE_ADDRESS eine Domain ist.
+const isProd = () => isDomain(readEnv().SITE_ADDRESS);
 const compose = (prod, ...args) => {
   if (!existsSync(envFile)) die(`${envFile} fehlt (mylib env ${slug} legt sie an)`);
   const t = tierOf();
@@ -110,31 +141,40 @@ const compose = (prod, ...args) => {
 
 function writeEnv() {
   if (existsSync(envFile)) die(`${envFile} gibt es schon`);
-  writeFileSync(envFile, [...tierOf().env(flag("port", "8080")), ""].join("\n"), { mode: 0o600 });
-  console.log(`.env angelegt: Admin-Passwort steht in clients/${slug}/.env`);
+  const lines = tierOf().env(port(readJson("client.json").tier));
+  // ein Zeilenumbruch im Wert (z. B. name aus client.json) würde weitere Variablen einschleusen
+  const bad = lines.find((l) => /[\r\n]/.test(l));
+  if (bad) die(`.env: Zeilenumbruch im Wert nicht erlaubt: ${JSON.stringify(bad)}`);
+  writeFileSync(envFile, [...lines, ""].join("\n"), { mode: 0o600 });
+  console.log(tierOf() === TIERS.s1 ? `.env angelegt: clients/${slug}/.env` : `.env angelegt: Admin-Passwort steht in clients/${slug}/.env`);
 }
 
 switch (cmd) {
   case "new": {
-    const from = join(root, "clients", flag("from", "halde"));
+    const fromSlug = flag("from", "halde");
+    if (!SLUG.test(fromSlug ?? "") || !existsSync(join(root, "clients", fromSlug, "client.json"))) die("--from: slug eines Kunden mit client.json (z. B. halde)");
+    const from = join(root, "clients", fromSlug);
     if (existsSync(dir)) die(`${dir} gibt es schon`);
-    cpSync(from, dir, { recursive: true, filter: (s) => !s.endsWith(".env") && !s.includes("node_modules") && !s.includes("backups") });
-    const c = JSON.parse(readFileSync(join(dir, "client.json"), "utf8"));
+    port(JSON.parse(readFileSync(join(from, "client.json"), "utf8")).tier); // vor dem Kopieren prüfen, sonst bleibt ein halber Kundenordner liegen
+    // Pfad relativ zur Vorlage prüfen (nicht absolut, sonst greift z. B. ein "backups" irgendwo im Repo-Pfad)
+    const skip = (s) => relative(from, s).split(sep).some((p) => p === "backups" || p === "node_modules" || p === ".env" || p.startsWith(".env."));
+    cpSync(from, dir, { recursive: true, filter: (s) => !skip(s) });
+    const c = readJson("client.json");
     c.slug = slug;
-    writeFileSync(join(dir, "client.json"), JSON.stringify(c, null, 2) + "\n");
+    writeJson("client.json", c);
     // s4: tenant.json muss zum Ordnernamen passen (YourBrand prüft das beim Start)
     if (existsSync(join(dir, "tenant.json"))) {
-      const t = JSON.parse(readFileSync(join(dir, "tenant.json"), "utf8"));
+      const t = readJson("tenant.json");
       t.slug = slug;
-      writeFileSync(join(dir, "tenant.json"), JSON.stringify(t, null, 2) + "\n");
+      writeJson("tenant.json", t);
     }
     if (existsSync(join(dir, "package.json"))) {
-      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+      const pkg = readJson("package.json");
       pkg.name = `@clients/${slug}`;
-      writeFileSync(join(dir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
+      writeJson("package.json", pkg);
     }
     writeEnv();
-    console.log(`Angelegt: clients/${slug} (Vorlage ${flag("from", "halde")}). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo; s4: tenant.json, Logo, client.json → name = brand.name, BRAND_NAME in .env), mylib check ${slug}`);
+    console.log(`Angelegt: clients/${slug} (Vorlage ${fromSlug}). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo; s4: tenant.json, Logo, client.json → name = brand.name, BRAND_NAME in .env), mylib check ${slug}`);
     break;
   }
   case "env": writeEnv(); break;
@@ -148,28 +188,33 @@ switch (cmd) {
   case "logs": compose(isProd(), "logs", "-f", "--tail", "100"); break;
   case "deploy": {
     const e = readEnv();
-    const domain = e.SITE_ADDRESS && !e.SITE_ADDRESS.startsWith(":") ? e.SITE_ADDRESS : "<Domain>";
+    const s1 = tierOf() === TIERS.s1;
+    const domain = isDomain(e.SITE_ADDRESS) ? e.SITE_ADDRESS : "<Domain>";
     const errs = [
-      !e.SITE_ADDRESS || e.SITE_ADDRESS.startsWith(":") ? "SITE_ADDRESS = Domain (z. B. halde.at)" : "",
+      !isDomain(e.SITE_ADDRESS) ? "SITE_ADDRESS = Domain (z. B. halde.at)" : "",
       e.PUBLIC_URL !== `https://${domain}` ? `PUBLIC_URL muss https://${domain} sein` : "",
-      !e.RESEND_API_KEY || !e.MAIL_FROM ? "RESEND_API_KEY und MAIL_FROM" : "",
-      !e.BACKUP_DIR ? "BACKUP_DIR" : "",
+      !s1 && (!e.RESEND_API_KEY || !e.MAIL_FROM) ? "RESEND_API_KEY und MAIL_FROM" : "",
+      !s1 && !e.BACKUP_DIR ? "BACKUP_DIR" : "",
       ...tierOf().ready(e),
     ].filter(Boolean);
     if (errs.length) die(`clients/${slug}/.env ist nicht bereit für den Betrieb:\n  ${errs.join("\n  ")}`);
-    if (!e.BACKUP_PASSPHRASE) console.warn("Achtung: BACKUP_PASSPHRASE leer, Sicherungen bleiben unverschlüsselt");
+    if (!s1 && !e.BACKUP_PASSPHRASE) console.warn("Achtung: BACKUP_PASSPHRASE leer, Sicherungen bleiben unverschlüsselt");
     compose(true, "up", "-d", "--build", "--wait");
     break;
   }
-  case "backup": compose(isProd(), "exec", "backup", "sh", "/backup.sh", "once"); break;
+  case "backup":
+    if (tierOf() === TIERS.s1) die("s1 hat keine Daten zu sichern, alles steht in clients/<slug>/ im Git");
+    compose(isProd(), "exec", "backup", "sh", "/backup.sh", "once");
+    break;
   case "admin": {
-    if (tierOf() === TIERS.s2) die("admin gibt es nur für s3/s4 (s2: ADMIN_PASSWORD in der .env)");
+    if (tierOf() === TIERS.s1 || tierOf() === TIERS.s2) die("admin gibt es nur für s3/s4 (s2: ADMIN_PASSWORD in der .env, s1 hat keine Verwaltung)");
     const mail = rest[0] || readEnv().ADMIN_EMAIL;
     if (!mail) die("Aufruf: mylib admin <slug> <mail> (oder ADMIN_EMAIL in der .env)");
     if (tierOf() === TIERS.s4) {
       // YourBrand hat kein CLI dafür: POST /setup legt den ersten Owner an und ist danach gesperrt
       const e = readEnv();
-      const r = await fetch(`${e.PUBLIC_URL}/api/v1/setup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: mail, password: e.ADMIN_PASSWORD, nickname: "owner" }) });
+      if (!e.SETUP_TOKEN) die(`SETUP_TOKEN fehlt in clients/${slug}/.env (hex 32 Byte eintragen, dann mylib up)`);
+      const r = await fetch(`${e.PUBLIC_URL}/api/v1/setup`, { method: "POST", headers: { "content-type": "application/json", "x-setup-token": e.SETUP_TOKEN }, body: JSON.stringify({ email: mail, password: e.ADMIN_PASSWORD, nickname: "owner" }) });
       const body = await r.text();
       if (!r.ok) die(`Owner anlegen fehlgeschlagen (${r.status}): ${body}`);
       console.log(`Owner ${mail} angelegt, Login unter ${e.PUBLIC_URL}/login (Passwort = ADMIN_PASSWORD in clients/${slug}/.env)`);
@@ -182,7 +227,7 @@ switch (cmd) {
   }
   case "smoke": {
     const env = readEnv();
-    const r = spawnSync("node", [join(root, "skeletons", tierOf().dir, "smoke.mjs"), env.PUBLIC_URL], { stdio: "inherit", env: { ...process.env, ADMIN_PASSWORD: env.ADMIN_PASSWORD, ADMIN_EMAIL: env.ADMIN_EMAIL ?? "", CLIENT_NAME: JSON.parse(readFileSync(join(dir, "client.json"), "utf8")).name } });
+    const r = spawnSync("node", [join(root, "skeletons", tierOf().dir, tierOf().smoke ?? "smoke.mjs"), env.PUBLIC_URL], { stdio: "inherit", env: { ...process.env, ADMIN_PASSWORD: env.ADMIN_PASSWORD, ADMIN_EMAIL: env.ADMIN_EMAIL ?? "", CLIENT_NAME: readJson("client.json").name } });
     process.exit(r.status ?? 1);
   }
   default: die(`Unbekannt: ${cmd}`);

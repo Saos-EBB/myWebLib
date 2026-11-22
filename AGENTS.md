@@ -9,6 +9,12 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 4. **Identität an einer Stelle:** slug in `client.json`; Ports, DB-Name, Secrets in `clients/<slug>/.env` (von `mylib env` erzeugt, nicht im Git).
 5. **Quell-Repos** (kevdev-casual, shop00, YourBrand) werden nicht verändert, nur daraus kopiert. Herkunft im Dateikommentar nennen.
 
+## Ablauf neuer Kunde (S1, Visitenkarte ohne Kasse)
+1. `node bin/mylib.mjs new <slug> --from werkraum --port <frei>`
+2. `client.json` füllen (wie S2 ohne Produkte, Kasse, Module; Felder in `skeletons/s2-product/AGENTS.md`, Abschnitt S1), `node bin/mylib.mjs check <slug>`
+3. `scene.ts` und Schriften wie bei S2, dann `npm install`
+4. `node bin/mylib.mjs up <slug>` und `node bin/mylib.mjs smoke <slug>`. Betrieb: `mylib deploy <slug>` (nur Domain nötig)
+
 ## Ablauf neuer Kunde (S2)
 1. `node bin/mylib.mjs new <slug> --from halde --port <frei>`
 2. `client.json` mit den Kundeninfos füllen, `node bin/mylib.mjs check <slug>`
@@ -23,12 +29,12 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 ## Ablauf neuer Kunde (S4, Community)
 1. `node bin/mylib.mjs new <slug> --from kiez --port <frei>`
 2. `clients/<slug>/tenant.json` (Marke, Farben, Layout, Sprachen, Tier, Module, Impressum; Felder in `skeletons/s4-community/docs/tenants.md`), Logo und Favicon, `client.json → name` = `brand.name`
-3. `node bin/mylib.mjs up <slug>`, sofort `mylib admin <slug> <mail>` (bis dahin ist `/setup` offen), `mylib smoke <slug>`
+3. `node bin/mylib.mjs up <slug>`, sofort `mylib admin <slug> <mail>` (`/setup` verlangt `SETUP_TOKEN` aus der `.env`, `mylib admin` schickt ihn mit), `mylib smoke <slug>`
 
 ## Prüfen
 - `npm test` (core, payment), `npm run typecheck`
 - Smoke-Test gegen den laufenden Stack (s. o.)
-- CI (`.github/workflows/ci.yml`) macht dasselbe bei Push/PR auf `main`: lib (typecheck, test, S2-Build je S2-Kunde), s2-smoke (`halde`, Postgres, `vite preview` mit `.github/ci/s2-preview.config.ts`), s3 (Backend `jest` + typecheck, Frontend `tsc` + lint). Neuer S2-Kunde wird automatisch mitgebaut.
+- CI (`.github/workflows/ci.yml`) macht dasselbe bei Push/PR auf `main`: lib (typecheck, test, S2-Build je S1- und S2-Kunde), s2-smoke (`halde`, Postgres, `vite preview` mit `.github/ci/s2-preview.config.ts`), s3 (Backend `jest` + typecheck, Frontend `tsc` + lint). Neuer S1- oder S2-Kunde wird automatisch mitgebaut.
 
 ## Arbeitsweise
 Ein Commit pro logischem Schritt, kein Push ohne Ansage.

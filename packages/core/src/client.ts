@@ -7,6 +7,7 @@ import { variants } from "./derive";
 export class ClientError extends Error {}
 
 export const MAIL_TOKENS = ["bg", "tint", "fg", "muted", "line", "accent", "accent-fg"] as const;
+const STATIC_BLOCKS: string[] = ["text", "note", "list", "facts"];
 
 const schema = JSON.parse(readFileSync(join(__dirname, "..", "client.schema.json"), "utf8"));
 const check = new Ajv({ allErrors: true }).compile(schema);
@@ -17,15 +18,24 @@ export function validateClient(data: unknown): Client {
     const lines = (check.errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message}`);
     throw new ClientError(`client.json ungültig:\n  ${lines.join("\n  ")}`);
   }
-  const c = data as unknown as Client;
+  const c = data as Client;
+  const tier = (c as { tier: string }).tier;
+  // s1: ohne API gibt es nichts zu kaufen, also nur Inhalts-Blöcke
+  if (tier === "s1") {
+    const bad = c.page.steps.flatMap((s, i) => (s.blocks ?? []).filter((b) => !STATIC_BLOCKS.includes(b.type)).map((b) => `steps[${i}]: Block "${b.type}" gibt es bei s1 nicht (nur ${STATIC_BLOCKS.join(", ")})`));
+    if (bad.length) throw new ClientError(`client.json ungültig:\n  ${bad.join("\n  ")}`);
+    return c;
+  }
   // s3 (Shop) / s4 (Community): Inhalte stehen in site.json bzw. tenant.json (prüft das Skelett beim Start), hier nichts weiter
-  if ((c as { tier: string }).tier !== "s2") return c;
+  if (tier !== "s2") return c;
   const errs: string[] = [];
   // diese Tokens landen auch in Mails, und Mail-Programme können nur einfache Farben
   for (const k of MAIL_TOKENS) if (!/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(c.theme.tokens[k])) errs.push(`theme.tokens.${k} muss eine Hex-Farbe sein (wird in Mails benutzt)`);
   const product = c.products.find((p) => p.slug === c.page.product);
   if (!product) errs.push(`page.product "${c.page.product}" gibt es nicht in products`);
   const slugs = new Set<string>();
+  // SKUs über alle Produkte eindeutig (Produkt "a-b" und "a" mit Wert "b" ergäben beide "a-b"); "-pfand" vergibt der Shop für Pfand-Zeilen
+  const skus = new Set<string>();
   for (const p of c.products) {
     if (slugs.has(p.slug)) errs.push(`Produkt-slug doppelt: ${p.slug}`);
     slugs.add(p.slug);
@@ -36,7 +46,12 @@ export function validateClient(data: unknown): Client {
       if (new Set(o.values.map((v) => v.value)).size !== o.values.length) errs.push(`${p.slug}.${o.key}: Wert doppelt`);
       for (const v of o.values) for (const k of Object.keys(v.tokens ?? {})) if (!(k in c.theme.tokens)) errs.push(`${p.slug}.${o.key}.${v.value}: Token "${k}" gibt es nicht in theme.tokens`);
     }
-    for (const v of variants(p)) if (v.priceCents < 50) errs.push(`${v.sku}: Preis unter 0,50 €`);
+    for (const v of variants(p)) {
+      if (v.priceCents < 50) errs.push(`${v.sku}: Preis unter 0,50 €`);
+      if (skus.has(v.sku)) errs.push(`SKU doppelt: ${v.sku}`);
+      if (v.sku.endsWith("-pfand")) errs.push(`${v.sku}: SKU darf nicht auf "-pfand" enden (reserviert für Pfand-Zeilen)`);
+      skus.add(v.sku);
+    }
   }
   c.page.steps.forEach((s, i) => {
     for (const b of s.blocks ?? []) {
