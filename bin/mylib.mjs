@@ -156,13 +156,14 @@ const tierOf = () => {
 };
 // prod: bei s2 mit compose.prod.yml (Caddy, Sicherung). down/logs/backup/admin nehmen es, sobald SITE_ADDRESS eine Domain ist.
 const isProd = () => isDomain(readEnv().SITE_ADDRESS);
-const compose = (prod, ...args) => {
+const composeRun = (prod, ...args) => {
   if (!existsSync(envFile)) die(`${envFile} fehlt (mylib env ${slug} legt sie an)`);
   const t = tierOf();
   const files = t.files(prod).flatMap((f) => ["-f", join(root, "skeletons", t.dir, f)]);
   const r = spawnSync("docker", ["compose", ...files, "--env-file", envFile, ...args], { stdio: "inherit" });
-  process.exit(r.status ?? 1);
+  return r.status ?? 1;
 };
+const compose = (prod, ...args) => process.exit(composeRun(prod, ...args));
 
 function writeEnv() {
   if (existsSync(envFile)) die(`${envFile} gibt es schon`);
@@ -264,7 +265,8 @@ switch (cmd) {
     }
     // Passwort über die Umgebung, nie als Argument (stünde sonst in der Prozessliste)
     process.env.ADMIN_PASSWORD = readEnv().ADMIN_PASSWORD;
-    compose(isProd(), "exec", "-T", "-e", "ADMIN_PASSWORD", "backend", "node", "dist/cli/set-admin", mail);
+    const st = composeRun(isProd(), "exec", "-T", "-e", "ADMIN_PASSWORD", "backend", "node", "dist/cli/set-admin", mail);
+    if (st !== 0) process.exit(st);
     setEnv("ADMIN_EMAIL", mail);
     break;
   }
