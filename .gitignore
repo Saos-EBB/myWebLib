@@ -4,3 +4,4 @@ dist/
 .env
 clients/*/.env
 clients/*/backups/
+clients/*/.runtime/

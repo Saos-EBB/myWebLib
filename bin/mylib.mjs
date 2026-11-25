@@ -8,7 +8,7 @@
 //   mylib backup <slug>                               sofort sichern (läuft sonst jede Nacht um 3 Uhr)
 //   mylib smoke <slug>                                Smoke-Test gegen den laufenden Stack
 //   mylib admin <slug> <mail>                         s3: Inhaberin anlegen, s4: Owner über /setup (Passwort = ADMIN_PASSWORD aus .env)
-import { chmodSync, cpSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -38,6 +38,21 @@ const setEnv = (key, value) => {
   else { if (lines.at(-1) === "") lines.pop(); lines.push(`${key}=${value}`, ""); }
   writeFileSync(envFile, lines.join("\n"), { mode });
   chmodSync(envFile, mode);
+};
+// s4: das Backend liest aus dem Mandantenordner nur tenant.json, Logo, Favicon (Namen stehen in tenant.json) und seed/.
+// Gemountet wird deshalb nicht clients/<slug>/ (mit .env, backups, ...), sondern eine Kopie davon in clients/<slug>/.runtime/.
+const stageTenant = () => {
+  if (tierOf() !== TIERS.s4) return;
+  const out = join(dir, ".runtime");
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const t = readJson("tenant.json");
+  for (const f of ["tenant.json", t.brand?.logo, t.brand?.favicon].filter(Boolean)) {
+    if (!/^[\w.-]+$/.test(f)) die(`tenant.json: Dateiname ohne Pfad erwartet: ${f}`);
+    if (!existsSync(join(dir, f))) die(`clients/${slug}/${f} fehlt (steht in tenant.json)`);
+    cpSync(join(dir, f), join(out, f));
+  }
+  if (existsSync(join(dir, "seed"))) cpSync(join(dir, "seed"), join(out, "seed"), { recursive: true });
 };
 // Domain statt ":80" = Betrieb
 const isDomain = (a) => Boolean(a) && !a.startsWith(":");
@@ -167,7 +182,7 @@ switch (cmd) {
     if (existsSync(dir)) die(`${dir} gibt es schon`);
     port(JSON.parse(readFileSync(join(from, "client.json"), "utf8")).tier); // vor dem Kopieren prüfen, sonst bleibt ein halber Kundenordner liegen
     // Pfad relativ zur Vorlage prüfen (nicht absolut, sonst greift z. B. ein "backups" irgendwo im Repo-Pfad)
-    const skip = (s) => relative(from, s).split(sep).some((p) => p === "backups" || p === "node_modules" || p === ".env" || p.startsWith(".env."));
+    const skip = (s) => relative(from, s).split(sep).some((p) => p === "backups" || p === ".runtime" || p === "node_modules" || p === ".env" || p.startsWith(".env."));
     cpSync(from, dir, { recursive: true, filter: (s) => !skip(s) });
     const c = readJson("client.json");
     c.slug = slug;
@@ -203,6 +218,7 @@ switch (cmd) {
       const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
       if (!lock.packages?.[`clients/${slug}`]) die(`@clients/${slug} fehlt in package-lock.json (npm ci im Docker-Build würde scheitern). Im Repo-Root: npm install --package-lock-only --ignore-scripts, Lockfile mit committen.`);
     }
+    stageTenant();
     compose(false, "up", "-d", "--build", "--wait");
     break;
   }
@@ -223,6 +239,7 @@ switch (cmd) {
     if (!s1 && !e.BACKUP_PASSPHRASE) console.warn("Achtung: BACKUP_PASSPHRASE leer, Sicherungen bleiben unverschlüsselt");
     // s3/s4: ein Compose-File für lokal und Betrieb, Caddy lauscht lokal nur auf 127.0.0.1 (s2 trennt das per compose.prod.yml)
     process.env.BIND_ADDR = "0.0.0.0";
+    stageTenant();
     compose(true, "up", "-d", "--build", "--wait");
     break;
   }
