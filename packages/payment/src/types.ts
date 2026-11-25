@@ -13,7 +13,7 @@ export interface CreateCheckoutInput {
 export interface CheckoutSession { sessionId: string; url: string }
 export interface Billing { email: string; name: string | null; address: string | null }
 export type PaymentEvent =
-  | { type: "paid"; orderId: string; sessionId: string; amountCents: number; billing: Billing }
+  | { type: "paid"; orderId: string; sessionId: string; amountCents: number; currency: string; billing: Billing }
   | { type: "expired"; orderId: string; sessionId: string };
 
 export interface PaymentGateway {

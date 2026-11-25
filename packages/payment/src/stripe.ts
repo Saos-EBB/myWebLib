@@ -47,7 +47,7 @@ export class StripeGateway implements PaymentGateway {
     const a = s.collected_information?.shipping_details?.address ?? d?.address;
     const address = a ? [a.line1, a.line2, [a.postal_code, a.city].filter(Boolean).join(" "), a.country].filter((x) => x && String(x).trim()).join("\n") : null;
     return {
-      type: "paid", orderId, sessionId: s.id, amountCents: s.amount_total ?? 0,
+      type: "paid", orderId, sessionId: s.id, amountCents: s.amount_total ?? 0, currency: s.currency ?? "",
       billing: { email: d?.email ?? "", name: s.collected_information?.shipping_details?.name ?? d?.name ?? null, address },
     };
   }

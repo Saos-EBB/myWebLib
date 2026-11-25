@@ -29,7 +29,7 @@ export class FakeGateway implements PaymentGateway {
     if (!s) return null;
     this.sessions.delete(sessionId);
     return {
-      event: { type: "paid", orderId: s.input.orderId, sessionId, amountCents: s.amountCents, billing },
+      event: { type: "paid", orderId: s.input.orderId, sessionId, amountCents: s.amountCents, currency: s.input.currency, billing },
       successUrl: s.input.successUrl,
     };
   }
