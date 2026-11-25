@@ -211,6 +211,8 @@ switch (cmd) {
     ].filter(Boolean);
     if (errs.length) die(`clients/${slug}/.env ist nicht bereit für den Betrieb:\n  ${errs.join("\n  ")}`);
     if (!s1 && !e.BACKUP_PASSPHRASE) console.warn("Achtung: BACKUP_PASSPHRASE leer, Sicherungen bleiben unverschlüsselt");
+    // s3/s4: ein Compose-File für lokal und Betrieb, Caddy lauscht lokal nur auf 127.0.0.1 (s2 trennt das per compose.prod.yml)
+    process.env.BIND_ADDR = "0.0.0.0";
     compose(true, "up", "-d", "--build", "--wait");
     break;
   }
