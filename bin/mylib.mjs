@@ -8,7 +8,7 @@
 //   mylib backup <slug>                               sofort sichern (läuft sonst jede Nacht um 3 Uhr)
 //   mylib smoke <slug>                                Smoke-Test gegen den laufenden Stack
 //   mylib admin <slug> <mail>                         s3: Inhaberin anlegen, s4: Owner über /setup (Passwort = ADMIN_PASSWORD aus .env)
-import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -29,6 +29,16 @@ const hex = (n) => randomBytes(n).toString("hex");
 const STRIPE_PLACEHOLDER = "sk_test_platzhalter_nur_lokal";
 const readJson = (f) => JSON.parse(readFileSync(join(dir, f), "utf8"));
 const writeJson = (f, o) => writeFileSync(join(dir, f), JSON.stringify(o, null, 2) + "\n");
+// Einzelnen Wert in der .env setzen (Zeile ersetzen oder anhängen), Datei-Rechte bleiben erhalten
+const setEnv = (key, value) => {
+  const mode = statSync(envFile).mode & 0o777;
+  const lines = readFileSync(envFile, "utf8").split("\n");
+  const i = lines.findIndex((l) => l.startsWith(`${key}=`));
+  if (i >= 0) lines[i] = `${key}=${value}`;
+  else { if (lines.at(-1) === "") lines.pop(); lines.push(`${key}=${value}`, ""); }
+  writeFileSync(envFile, lines.join("\n"), { mode });
+  chmodSync(envFile, mode);
+};
 // Domain statt ":80" = Betrieb
 const isDomain = (a) => Boolean(a) && !a.startsWith(":");
 // Port landet in der .env und in Compose, also nur Ziffern. s3/s4: HTTPS_PORT = Port + 1000, muss gültig bleiben.
@@ -231,16 +241,19 @@ switch (cmd) {
       const r = await fetch(`${e.PUBLIC_URL}/api/v1/setup`, { method: "POST", headers: { "content-type": "application/json", "x-setup-token": e.SETUP_TOKEN }, body: JSON.stringify({ email: mail, password: e.ADMIN_PASSWORD, nickname: "owner" }) });
       const body = await r.text();
       if (!r.ok) die(`Owner anlegen fehlgeschlagen (${r.status}): ${body}`);
+      setEnv("ADMIN_EMAIL", mail);
       console.log(`Owner ${mail} angelegt, Login unter ${e.PUBLIC_URL}/login (Passwort = ADMIN_PASSWORD in clients/${slug}/.env)`);
       break;
     }
     // Passwort über die Umgebung, nie als Argument (stünde sonst in der Prozessliste)
     process.env.ADMIN_PASSWORD = readEnv().ADMIN_PASSWORD;
     compose(isProd(), "exec", "-T", "-e", "ADMIN_PASSWORD", "backend", "node", "dist/cli/set-admin", mail);
+    setEnv("ADMIN_EMAIL", mail);
     break;
   }
   case "smoke": {
     const env = readEnv();
+    if ((tierOf() === TIERS.s3 || tierOf() === TIERS.s4) && !env.ADMIN_EMAIL) console.warn(`\n!!! WARNUNG: ADMIN_EMAIL fehlt in clients/${slug}/.env, der Admin-Login wird NICHT getestet. Erst: mylib admin ${slug} <mail>\n`);
     const r = spawnSync("node", [join(root, "skeletons", tierOf().dir, tierOf().smoke ?? "smoke.mjs"), env.PUBLIC_URL], { stdio: "inherit", env: { ...process.env, ADMIN_PASSWORD: env.ADMIN_PASSWORD, ADMIN_EMAIL: env.ADMIN_EMAIL ?? "", CLIENT_NAME: readJson("client.json").name } });
     process.exit(r.status ?? 1);
   }
