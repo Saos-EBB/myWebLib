@@ -174,7 +174,12 @@ switch (cmd) {
       writeJson("package.json", pkg);
     }
     writeEnv();
-    console.log(`Angelegt: clients/${slug} (Vorlage ${fromSlug}). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo; s4: tenant.json, Logo, client.json → name = brand.name, BRAND_NAME in .env), mylib check ${slug}`);
+    // Der Workspace muss im Root-Lockfile stehen, sonst scheitert `npm ci` im Docker-Build und in der CI
+    if (existsSync(join(dir, "package.json"))) {
+      const r = spawnSync("npm", ["install", "--package-lock-only", "--ignore-scripts"], { cwd: root, stdio: "inherit" });
+      if (r.status !== 0) console.warn("Achtung: Lockfile konnte nicht aktualisiert werden, bitte im Repo-Root `npm install --package-lock-only --ignore-scripts` ausführen");
+    }
+    console.log(`Angelegt: clients/${slug} (Vorlage ${fromSlug}). package-lock.json wurde aktualisiert und muss mit committet werden (Docker-Build und CI nutzen npm ci). Als Nächstes: Steckbrief anpassen (s2: client.json, scene.ts; s3: site.json, Logo; s4: tenant.json, Logo, client.json → name = brand.name, BRAND_NAME in .env), mylib check ${slug}`);
     break;
   }
   case "env": writeEnv(); break;
@@ -183,7 +188,14 @@ switch (cmd) {
     try { loadClient(dir); console.log("client.json ok"); } catch (e) { die(e.message); }
     break;
   }
-  case "up": compose(false, "up", "-d", "--build", "--wait"); break;
+  case "up": {
+    if (existsSync(join(dir, "package.json")) && existsSync(join(root, "package-lock.json"))) {
+      const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
+      if (!lock.packages?.[`clients/${slug}`]) die(`@clients/${slug} fehlt in package-lock.json (npm ci im Docker-Build würde scheitern). Im Repo-Root: npm install --package-lock-only --ignore-scripts, Lockfile mit committen.`);
+    }
+    compose(false, "up", "-d", "--build", "--wait");
+    break;
+  }
   case "down": compose(isProd(), "down"); break;
   case "logs": compose(isProd(), "logs", "-f", "--tail", "100"); break;
   case "deploy": {
