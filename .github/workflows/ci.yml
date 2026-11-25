@@ -108,3 +108,34 @@ jobs:
           npx tsc --noEmit
           npm run lint
           npm test
+
+  s4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            skeletons/s4-community/backend/package-lock.json
+            skeletons/s4-community/frontend/package-lock.json
+      - name: Backend (Tests + Typecheck)
+        working-directory: skeletons/s4-community/backend
+        run: |
+          npm ci
+          npx jest
+          npx tsc --noEmit -p tsconfig.build.json
+      - name: Frontend (Typecheck)
+        working-directory: skeletons/s4-community/frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+      - name: Backend-Lint (Bericht, nicht blockierend)
+        continue-on-error: true
+        working-directory: skeletons/s4-community/backend
+        run: npx eslint .
+      - name: Frontend-Lint (Bericht, nicht blockierend)
+        continue-on-error: true
+        working-directory: skeletons/s4-community/frontend
+        run: npm run lint
