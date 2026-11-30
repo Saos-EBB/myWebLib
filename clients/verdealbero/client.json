@@ -51,7 +51,22 @@
     }
   ],
   "page": {
-    "sceneLabel": "3D-Ansicht einer Pizza auf der Holzschaufel",
+    "stage": {
+      "images": [
+        {
+          "src": "buehne/1.webp",
+          "alt": "Pizza in Stücken mit Tomaten, Oliven und Kräutern"
+        },
+        {
+          "src": "buehne/2.webp",
+          "alt": "Holzofen mit Feuer"
+        },
+        {
+          "src": "buehne/3.webp",
+          "alt": "Gedeckter Tisch mit Antipasti und Basilikum"
+        }
+      ]
+    },
     "steps": [
       {
         "eyebrow": "Pizzeria",
@@ -60,40 +75,21 @@
         "blocks": [
           {
             "type": "note",
-            "text": "Platzhalter: Öffnungszeiten und Ort"
+            "text": "Nur Barzahlung. Keine 200- und 500-Euro-Scheine."
           }
         ]
       },
       {
         "title": "Frisch aus dem Ofen",
-        "text": "Platzhalter: ein, zwei Sätze zum Teig, zum Ofen, zur Küche.",
-        "blocks": [
-          {
-            "type": "facts",
-            "items": [
-              {
-                "value": "11",
-                "label": "Kategorien auf der Karte"
-              },
-              {
-                "value": "Ø 30/40",
-                "label": "Pizza in zwei Größen (Platzhalter)"
-              }
-            ]
-          }
-        ]
+        "text": "Platzhalter: ein, zwei Sätze zum Teig, zum Ofen, zur Küche."
       },
       {
         "title": "Komm vorbei",
         "text": "Platzhalter: Tisch reservieren per Telefon, Abholung, Parken.",
         "blocks": [
           {
-            "type": "list",
-            "items": [
-              "Karte ansehen",
-              "Anrufen und reservieren",
-              "Vorbeikommen"
-            ]
+            "type": "note",
+            "text": "Platzhalter: Öffnungszeiten"
           }
         ]
       }
@@ -105,7 +101,7 @@
         "eyebrow": "Speisekarte",
         "title": "Unsere Karte",
         "text": "Platzhalter: Gerichte und Preise sind Beispiele und noch nicht von der Pizzeria übernommen.",
-        "note": "Platzhalter: Allergen-Kennzeichnung laut Aushang im Lokal. Alle Preise in Euro inkl. MwSt.",
+        "note": "Platzhalter: Allergen-Kennzeichnung laut Aushang im Lokal. Alle Preise in Euro inkl. MwSt. Nur Barzahlung. Keine 200- und 500-Euro-Scheine.",
         "categories": [
           {
             "title": "Vorspeisen",
@@ -339,30 +335,31 @@
         "images": [
           {
             "src": "galerie/1.webp",
-            "alt": "Platzhalter-Foto 1",
-            "caption": "Platzhalter: Gastraum"
+            "alt": "Pizza mit Prosciutto",
+            "caption": "Pizza Prosciutto"
           },
           {
             "src": "galerie/2.webp",
-            "alt": "Platzhalter-Foto 2",
-            "caption": "Platzhalter: Pizza"
+            "alt": "Bruschetta mit Tomaten und Basilikum",
+            "caption": "Bruschetta"
           },
           {
             "src": "galerie/3.webp",
-            "alt": "Platzhalter-Foto 3",
-            "caption": "Platzhalter: Ofen"
+            "alt": "Pizza mit Pilzen und Käse auf dem Holzbrett",
+            "caption": "Pizza Funghi"
           },
           {
             "src": "galerie/4.webp",
-            "alt": "Platzhalter-Foto 4",
-            "caption": "Platzhalter: Pasta"
+            "alt": "Pasta alla Norma mit Melanzani",
+            "caption": "Pasta alla Norma"
           },
           {
             "src": "galerie/5.webp",
-            "alt": "Platzhalter-Foto 5",
-            "caption": "Platzhalter: Terrasse"
+            "alt": "Tiramisu im Glas",
+            "caption": "Tiramisu"
           }
-        ]
+        ],
+        "text": "Platzhalter: Beispielfotos (CC0), bis eigene Fotos der Pizzeria da sind."
       }
     ],
     "specs": {
@@ -375,6 +372,10 @@
         {
           "label": "Adresse",
           "value": "Platzhalter: Straße 1, 0000 Ort"
+        },
+        {
+          "label": "Zahlung",
+          "value": "Nur bar, keine 200- und 500-€-Scheine"
         },
         {
           "label": "Mo–Fr",
