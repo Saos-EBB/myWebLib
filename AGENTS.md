@@ -12,7 +12,7 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 ## Ablauf neuer Kunde (S1, Visitenkarte ohne Kasse)
 1. `node bin/mylib.mjs new <slug> --from werkraum --port <frei>`
 2. `client.json` füllen (wie S2 ohne Produkte, Kasse, Module; Felder in `skeletons/s2-product/AGENTS.md`, Abschnitt S1), `node bin/mylib.mjs check <slug>`
-3. `scene.ts` und Schriften wie bei S2, dann `npm install`
+3. `scene.ts` (3D) oder `page.stage` (Fotos, dann `scene.ts` löschen) und Schriften wie bei S2, dann `npm install`
 4. `node bin/mylib.mjs up <slug>` und `node bin/mylib.mjs smoke <slug>`. Betrieb: `mylib deploy <slug>` (nur Domain nötig)
 
 ## Ablauf neuer Kunde (S2)

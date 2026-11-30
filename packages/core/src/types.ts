@@ -45,6 +45,8 @@ export interface Client {
   page: {
     product: string;
     sceneLabel?: string;
+    // Fotos statt 3D-Szene: Bild i gehört zu Schritt i (danach bleibt das letzte), Dateien in clients/<slug>/public/
+    stage?: { images: { src: string; alt: string }[] };
     steps: Step[];
     sections?: Section[];
     specs?: { title: string; items: Pair[] };

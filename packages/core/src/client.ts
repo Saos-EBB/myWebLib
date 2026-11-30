@@ -50,6 +50,8 @@ export function validateClient(data: unknown): Client {
   // s3 (Shop) / s4 (Community): Inhalte stehen in site.json bzw. tenant.json (prüft das Skelett beim Start), hier nichts weiter
   if (tier !== "s2") return c;
   const errs: string[] = sectionErrors(c);
+  // s2 zeigt Varianten in der 3D-Szene, Fotos statt Szene nur bei s1
+  if (c.page.stage) errs.push("page.stage (Fotos statt Szene) gibt es nur bei s1");
   // diese Tokens landen auch in Mails, und Mail-Programme können nur einfache Farben
   for (const k of MAIL_TOKENS) if (!/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(c.theme.tokens[k])) errs.push(`theme.tokens.${k} muss eine Hex-Farbe sein (wird in Mails benutzt)`);
   const product = c.products.find((p) => p.slug === c.page.product);
@@ -89,8 +91,12 @@ export function validateClient(data: unknown): Client {
 export function loadClient(dir: string): Client {
   const file = join(resolve(dir), "client.json");
   const c = validateClient(JSON.parse(readFileSync(file, "utf8")));
-  // Galerie-Bilder liegen in clients/<slug>/public/ (Vite kopiert den Ordner beim Build)
-  const missing = (c.page?.sections ?? []).flatMap((s, i) => s.type === "gallery" ? s.images.filter((im) => !existsSync(join(resolve(dir), "public", im.src))).map((im) => `sections[${i}]: Bild public/${im.src} fehlt`) : []);
+  // Bühnen- und Galerie-Bilder liegen in clients/<slug>/public/ (Vite kopiert den Ordner beim Build)
+  const pics = [
+    ...(c.page?.stage?.images ?? []).map((im) => ["stage", im.src]),
+    ...(c.page?.sections ?? []).flatMap((s, i) => s.type === "gallery" ? s.images.map((im) => [`sections[${i}]`, im.src]) : []),
+  ];
+  const missing = pics.filter(([, src]) => !existsSync(join(resolve(dir), "public", src))).map(([where, src]) => `${where}: Bild public/${src} fehlt`);
   if (missing.length) throw new ClientError(`client.json ungültig:\n  ${missing.join("\n  ")}`);
   return c;
 }

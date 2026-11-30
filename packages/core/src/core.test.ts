@@ -132,6 +132,20 @@ test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/"
   assert.throws(() => validateClient(gal), /src/);
 });
 
+test("Bühne mit Fotos statt Szene: nur s1, Bilder müssen da sein", () => {
+  const base = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
+  base.page.stage = { images: [{ src: "hero.webp", alt: "Pizza" }] };
+  const dir = mkdtempSync(join(tmpdir(), "mylib-"));
+  writeFileSync(join(dir, "client.json"), JSON.stringify(base));
+  assert.throws(() => loadClient(dir), /stage: Bild public\/hero.webp fehlt/);
+  mkdirSync(join(dir, "public"));
+  writeFileSync(join(dir, "public", "hero.webp"), "");
+  assert.equal(loadClient(dir).page.stage?.images.length, 1);
+  const s2 = structuredClone(halde()) as any;
+  s2.page.stage = base.page.stage;
+  assert.throws(() => validateClient(s2), /page.stage .* nur bei s1/);
+});
+
 test("s2 braucht weiter page.product", () => {
   const c = structuredClone(halde()) as unknown as { page: { product?: string } };
   delete c.page.product;
