@@ -1,0 +1,10 @@
+{
+  "name": "@clients/verdealbero",
+  "private": true,
+  "description": "Kunde verdealbero (s1, Visitenkarte Pizzeria): Steckbrief, Szene, Schriften. Kein Skelett-Code.",
+  "dependencies": {
+    "@fontsource-variable/fraunces": "5.3.0",
+    "@fontsource-variable/manrope": "5.3.0",
+    "three": "0.186.1"
+  }
+}

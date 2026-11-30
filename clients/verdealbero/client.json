@@ -1,0 +1,405 @@
+{
+  "$schema": "../../packages/core/client.schema.json",
+  "slug": "verdealbero",
+  "tier": "s1",
+  "name": "Verde Albero",
+  "lang": "de",
+  "owner": {
+    "legalName": "Platzhalter: Inhaber der Pizzeria Verde Albero",
+    "address": "Platzhalter: Straße 1\n0000 Ort",
+    "email": "platzhalter@verdealbero.example"
+  },
+  "meta": {
+    "title": "Verde Albero · Pizzeria",
+    "description": "Pizzeria Verde Albero: Pizza, Pasta und Grillgerichte in familiärer Atmosphäre. Speisekarte, Fotos und Öffnungszeiten."
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#f6f0e6",
+      "tint": "#ece3d3",
+      "fg": "#1f2a1f",
+      "soft": "#3f4a3c",
+      "muted": "#6f7566",
+      "line": "#e0d6c4",
+      "line-strong": "#b9ad97",
+      "accent": "#2f5d3a",
+      "accent-fg": "#f8f3ea",
+      "radius": "14px",
+      "eyebrow": "#b0412b",
+      "display-weight": "600",
+      "display-tracking": "-.02em",
+      "display": "\"Fraunces Variable\", Georgia, serif",
+      "body": "\"Manrope Variable\", system-ui, sans-serif"
+    },
+    "fonts": [
+      "@fontsource-variable/fraunces",
+      "@fontsource-variable/manrope"
+    ]
+  },
+  "nav": [
+    {
+      "label": "Speisekarte",
+      "href": "#karte"
+    },
+    {
+      "label": "Galerie",
+      "href": "#galerie"
+    },
+    {
+      "label": "Kontakt",
+      "href": "#details"
+    }
+  ],
+  "page": {
+    "sceneLabel": "3D-Ansicht einer Pizza auf der Holzschaufel",
+    "steps": [
+      {
+        "eyebrow": "Pizzeria",
+        "title": "Willkommen bei Verde Albero.",
+        "text": "Pizza aus dem Ofen, Pasta, Gegrilltes und Fisch, in familiärer Atmosphäre.",
+        "blocks": [
+          {
+            "type": "note",
+            "text": "Platzhalter: Öffnungszeiten und Ort"
+          }
+        ]
+      },
+      {
+        "title": "Frisch aus dem Ofen",
+        "text": "Platzhalter: ein, zwei Sätze zum Teig, zum Ofen, zur Küche.",
+        "blocks": [
+          {
+            "type": "facts",
+            "items": [
+              {
+                "value": "11",
+                "label": "Kategorien auf der Karte"
+              },
+              {
+                "value": "Ø 30/40",
+                "label": "Pizza in zwei Größen (Platzhalter)"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Komm vorbei",
+        "text": "Platzhalter: Tisch reservieren per Telefon, Abholung, Parken.",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Karte ansehen",
+              "Anrufen und reservieren",
+              "Vorbeikommen"
+            ]
+          }
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "menu",
+        "id": "karte",
+        "eyebrow": "Speisekarte",
+        "title": "Unsere Karte",
+        "text": "Platzhalter: Gerichte und Preise sind Beispiele und noch nicht von der Pizzeria übernommen.",
+        "note": "Platzhalter: Allergen-Kennzeichnung laut Aushang im Lokal. Alle Preise in Euro inkl. MwSt.",
+        "categories": [
+          {
+            "title": "Vorspeisen",
+            "items": [
+              {
+                "name": "Bruschetta",
+                "text": "Geröstetes Brot, Tomaten, Knoblauch, Basilikum",
+                "priceCents": 650,
+                "tags": [
+                  "vegetarisch"
+                ]
+              },
+              {
+                "name": "Vitello tonnato",
+                "text": "Kalbfleisch, Thunfischsauce, Kapern",
+                "priceCents": 1250
+              },
+              {
+                "name": "Antipasto misto",
+                "text": "Gemischte Vorspeisen vom Haus",
+                "priceCents": 1390
+              }
+            ]
+          },
+          {
+            "title": "Suppen & Salate",
+            "items": [
+              {
+                "name": "Minestrone",
+                "text": "Gemüsesuppe",
+                "priceCents": 590,
+                "tags": [
+                  "vegetarisch"
+                ]
+              },
+              {
+                "name": "Insalata mista",
+                "text": "Gemischter Salat",
+                "priceCents": 650,
+                "tags": [
+                  "vegan"
+                ]
+              },
+              {
+                "name": "Insalata Verde Albero",
+                "text": "Blattsalat, Rucola, Parmesan, Balsamico",
+                "priceCents": 1090
+              }
+            ]
+          },
+          {
+            "title": "Pizza",
+            "columns": [
+              "Ø 30",
+              "Ø 40"
+            ],
+            "items": [
+              {
+                "name": "Margherita",
+                "text": "Tomaten, Mozzarella, Basilikum",
+                "priceCents": [
+                  950,
+                  1290
+                ],
+                "tags": [
+                  "vegetarisch"
+                ]
+              },
+              {
+                "name": "Salami",
+                "text": "Tomaten, Mozzarella, Salami",
+                "priceCents": [
+                  1090,
+                  1450
+                ]
+              },
+              {
+                "name": "Prosciutto e funghi",
+                "text": "Tomaten, Mozzarella, Schinken, Champignons",
+                "priceCents": [
+                  1150,
+                  1490
+                ]
+              },
+              {
+                "name": "Quattro stagioni",
+                "text": "Schinken, Champignons, Artischocken, Oliven",
+                "priceCents": [
+                  1250,
+                  1590
+                ]
+              },
+              {
+                "name": "Diavola",
+                "text": "Scharfe Salami, Pfefferoni",
+                "priceCents": [
+                  1190,
+                  1550
+                ],
+                "tags": [
+                  "scharf"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Burger",
+            "items": [
+              {
+                "name": "Classic Burger",
+                "text": "Rindfleisch, Salat, Tomate, Zwiebel, Pommes",
+                "priceCents": 1390
+              }
+            ]
+          },
+          {
+            "title": "Pasta",
+            "items": [
+              {
+                "name": "Spaghetti aglio, olio e peperoncino",
+                "priceCents": 990,
+                "tags": [
+                  "vegan"
+                ]
+              },
+              {
+                "name": "Penne all'arrabbiata",
+                "priceCents": 1050,
+                "tags": [
+                  "scharf"
+                ]
+              },
+              {
+                "name": "Spaghetti carbonara",
+                "priceCents": 1250
+              }
+            ]
+          },
+          {
+            "title": "Teigwaren",
+            "items": [
+              {
+                "name": "Lasagne al forno",
+                "priceCents": 1290
+              },
+              {
+                "name": "Tortellini panna e prosciutto",
+                "priceCents": 1250
+              }
+            ]
+          },
+          {
+            "title": "Gemischte Platten",
+            "items": [
+              {
+                "name": "Grillplatte für 2",
+                "text": "Gemischtes vom Grill, Beilagen",
+                "priceCents": 3490
+              }
+            ]
+          },
+          {
+            "title": "Grillgerichte",
+            "items": [
+              {
+                "name": "Rumpsteak",
+                "text": "Mit Kräuterbutter und Beilage",
+                "priceCents": 2490
+              },
+              {
+                "name": "Hühnerbrust vom Grill",
+                "priceCents": 1690
+              }
+            ]
+          },
+          {
+            "title": "Fischgerichte & Fornos",
+            "items": [
+              {
+                "name": "Calamari fritti",
+                "priceCents": 1590
+              },
+              {
+                "name": "Lachsfilet",
+                "text": "Mit Gemüse und Kartoffeln",
+                "priceCents": 2190
+              }
+            ]
+          },
+          {
+            "title": "Desserts & Kaffees",
+            "items": [
+              {
+                "name": "Tiramisu",
+                "priceCents": 590
+              },
+              {
+                "name": "Panna cotta",
+                "priceCents": 550
+              },
+              {
+                "name": "Espresso",
+                "priceCents": 280
+              }
+            ]
+          },
+          {
+            "title": "Getränke",
+            "items": [
+              {
+                "name": "Mineral 0,5 l",
+                "priceCents": 390
+              },
+              {
+                "name": "Hauswein 1/8 l",
+                "priceCents": 350
+              },
+              {
+                "name": "Bier 0,5 l",
+                "priceCents": 480
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "gallery",
+        "id": "galerie",
+        "eyebrow": "Galerie",
+        "title": "Bei uns",
+        "images": [
+          {
+            "src": "galerie/1.webp",
+            "alt": "Platzhalter-Foto 1",
+            "caption": "Platzhalter: Gastraum"
+          },
+          {
+            "src": "galerie/2.webp",
+            "alt": "Platzhalter-Foto 2",
+            "caption": "Platzhalter: Pizza"
+          },
+          {
+            "src": "galerie/3.webp",
+            "alt": "Platzhalter-Foto 3",
+            "caption": "Platzhalter: Ofen"
+          },
+          {
+            "src": "galerie/4.webp",
+            "alt": "Platzhalter-Foto 4",
+            "caption": "Platzhalter: Pasta"
+          },
+          {
+            "src": "galerie/5.webp",
+            "alt": "Platzhalter-Foto 5",
+            "caption": "Platzhalter: Terrasse"
+          }
+        ]
+      }
+    ],
+    "specs": {
+      "title": "Kontakt & Zeiten",
+      "items": [
+        {
+          "label": "Telefon",
+          "value": "Platzhalter"
+        },
+        {
+          "label": "Adresse",
+          "value": "Platzhalter: Straße 1, 0000 Ort"
+        },
+        {
+          "label": "Mo–Fr",
+          "value": "Platzhalter"
+        },
+        {
+          "label": "Sa, So, Feiertag",
+          "value": "Platzhalter"
+        }
+      ]
+    },
+    "end": {
+      "title": "Wir freuen uns auf dich.",
+      "text": "Platzhalter: Reservierung unter Telefonnummer."
+    },
+    "footer": "© Pizzeria Verde Albero."
+  },
+  "legal": {
+    "impressum": [
+      "Platzhalter: Name, Anschrift, Kontakt, UID des Betreibers (§ 5 ECG, § 25 MedienG).",
+      "Vor dem Livegang ersetzen und prüfen lassen."
+    ],
+    "datenschutz": [
+      "Platzhalter: Datenschutzerklärung. Die Seite setzt keine Cookies und lädt nichts von fremden Servern.",
+      "Vor dem Livegang ersetzen und prüfen lassen."
+    ]
+  }
+}
