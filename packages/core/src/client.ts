@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import Ajv from "ajv";
-import type { Client } from "./types";
+import type { Client, Section } from "./types";
 import { variants } from "./derive";
 
 export class ClientError extends Error {}
@@ -11,6 +11,26 @@ const STATIC_BLOCKS: string[] = ["text", "note", "list", "facts"];
 
 const schema = JSON.parse(readFileSync(join(__dirname, "..", "client.schema.json"), "utf8"));
 const check = new Ajv({ allErrors: true }).compile(schema);
+
+// Anker-ID eines Abschnitts (für nav), Standard wie bei den Schritten
+export const sectionId = (s: Section, i: number) => s.id ?? `section-${i}`;
+
+// Abschnitte (s1 und s2): Preisspalten passen, Anker eindeutig
+function sectionErrors(c: Client): string[] {
+  const errs: string[] = [];
+  const ids = new Set(c.page.steps.map((s, i) => s.id ?? `step-${i}`));
+  (c.page.sections ?? []).forEach((s, i) => {
+    const id = sectionId(s, i);
+    if (ids.has(id)) errs.push(`sections[${i}]: id "${id}" gibt es schon`);
+    ids.add(id);
+    if (s.type !== "menu") return;
+    s.categories.forEach((k, j) => k.items.forEach((it) => {
+      const cols = k.columns?.length ?? 0;
+      if (Array.isArray(it.priceCents) && it.priceCents.length !== cols) errs.push(`sections[${i}].categories[${j}] "${it.name}": ${it.priceCents.length} Preise, aber ${cols} Spalten (columns)`);
+    }));
+  });
+  return errs;
+}
 
 // Schema + Querverweise prüfen. Wirft ClientError mit allen Funden auf einmal.
 export function validateClient(data: unknown): Client {
@@ -23,12 +43,13 @@ export function validateClient(data: unknown): Client {
   // s1: ohne API gibt es nichts zu kaufen, also nur Inhalts-Blöcke
   if (tier === "s1") {
     const bad = c.page.steps.flatMap((s, i) => (s.blocks ?? []).filter((b) => !STATIC_BLOCKS.includes(b.type)).map((b) => `steps[${i}]: Block "${b.type}" gibt es bei s1 nicht (nur ${STATIC_BLOCKS.join(", ")})`));
+    bad.push(...sectionErrors(c));
     if (bad.length) throw new ClientError(`client.json ungültig:\n  ${bad.join("\n  ")}`);
     return c;
   }
   // s3 (Shop) / s4 (Community): Inhalte stehen in site.json bzw. tenant.json (prüft das Skelett beim Start), hier nichts weiter
   if (tier !== "s2") return c;
-  const errs: string[] = [];
+  const errs: string[] = sectionErrors(c);
   // diese Tokens landen auch in Mails, und Mail-Programme können nur einfache Farben
   for (const k of MAIL_TOKENS) if (!/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(c.theme.tokens[k])) errs.push(`theme.tokens.${k} muss eine Hex-Farbe sein (wird in Mails benutzt)`);
   const product = c.products.find((p) => p.slug === c.page.product);
@@ -67,5 +88,9 @@ export function validateClient(data: unknown): Client {
 // dir = Ordner mit client.json (clients/<slug>)
 export function loadClient(dir: string): Client {
   const file = join(resolve(dir), "client.json");
-  return validateClient(JSON.parse(readFileSync(file, "utf8")));
+  const c = validateClient(JSON.parse(readFileSync(file, "utf8")));
+  // Galerie-Bilder liegen in clients/<slug>/public/ (Vite kopiert den Ordner beim Build)
+  const missing = (c.page?.sections ?? []).flatMap((s, i) => s.type === "gallery" ? s.images.filter((im) => !existsSync(join(resolve(dir), "public", im.src))).map((im) => `sections[${i}]: Bild public/${im.src} fehlt`) : []);
+  if (missing.length) throw new ClientError(`client.json ungültig:\n  ${missing.join("\n  ")}`);
+  return c;
 }

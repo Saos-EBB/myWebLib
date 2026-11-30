@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { loadClient, validateClient, variants, formatPrice, themeCss, MODULES, type ShellClient } from "./index";
 
 const halde = () => loadClient(join(__dirname, "..", "..", "..", "clients", "halde"));
@@ -101,6 +102,34 @@ test("s1: werkraum ist gültig, ohne Kasse und Module", () => {
   const buy = structuredClone(base);
   buy.page.steps[0].blocks = [{ type: "buy" }];
   assert.throws(() => validateClient(buy), /Block "buy" gibt es bei s1 nicht/);
+});
+
+test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/", () => {
+  const base = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
+  const menu = { type: "menu", id: "karte", title: "Karte", categories: [{ title: "Pizza", columns: ["klein", "groß"], items: [{ name: "Margherita", priceCents: [900, 1200], tags: ["vegetarisch"] }, { name: "Brot", priceCents: 400 }] }] };
+  const ok = structuredClone(base);
+  ok.page.sections = [menu];
+  assert.equal(validateClient(ok).page.sections?.length, 1);
+  const cols = structuredClone(ok);
+  cols.page.sections[0].categories[0].items[0].priceCents = [900];
+  assert.throws(() => validateClient(cols), /1 Preise, aber 2 Spalten/);
+  const dup = structuredClone(ok);
+  dup.page.sections[0].id = "step-0";
+  assert.throws(() => validateClient(dup), /id "step-0" gibt es schon/);
+  const s1buy = structuredClone(ok);
+  s1buy.page.sections.push({ type: "buy" });
+  assert.throws(() => validateClient(s1buy));
+  // Pfad aus dem Kunden-Ordner hinaus und fehlende Datei
+  const dir = mkdtempSync(join(tmpdir(), "mylib-"));
+  const gal = structuredClone(base);
+  gal.page.sections = [{ type: "gallery", title: "Galerie", images: [{ src: "galerie/1.webp", alt: "Ofen" }] }];
+  writeFileSync(join(dir, "client.json"), JSON.stringify(gal));
+  assert.throws(() => loadClient(dir), /public\/galerie\/1.webp fehlt/);
+  mkdirSync(join(dir, "public", "galerie"), { recursive: true });
+  writeFileSync(join(dir, "public", "galerie", "1.webp"), "");
+  assert.equal(loadClient(dir).slug, "werkraum");
+  gal.page.sections[0].images[0].src = "../client.json";
+  assert.throws(() => validateClient(gal), /src/);
 });
 
 test("s2 braucht weiter page.product", () => {

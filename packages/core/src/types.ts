@@ -16,6 +16,16 @@ export type Block =
   | { type: "buy"; jump?: { label: string; step: number } }
   | { type: "products"; title?: string; items: string[] };
 export interface Step { id?: string; eyebrow?: string; title: string; text?: string; blocks?: Block[] }
+// Abschnitte unter der Story, volle Breite (zu groß für ein Story-Panel)
+export interface MenuItem { name: string; text?: string; priceCents?: number | number[]; tags?: string[] }
+// columns: Preisspalten (z. B. Größen); priceCents als Liste muss dann gleich lang sein
+export interface MenuCategory { title: string; text?: string; columns?: string[]; items: MenuItem[] }
+export interface GalleryImage { src: string; alt: string; caption?: string }
+interface SectionHead { id?: string; eyebrow?: string; title: string; text?: string }
+export type Section =
+  | (SectionHead & { type: "menu"; note?: string; categories: MenuCategory[] })
+  // src: Datei in clients/<slug>/public/ (wird beim Build mitkopiert)
+  | (SectionHead & { type: "gallery"; images: GalleryImage[] });
 // Abschaltbare Module (Liste wie in YourBrand tenant.types.ts). Muss zum enum in client.schema.json passen (Test).
 export const MODULES = ["contact", "newsletter"] as const;
 export type Module = (typeof MODULES)[number];
@@ -36,6 +46,7 @@ export interface Client {
     product: string;
     sceneLabel?: string;
     steps: Step[];
+    sections?: Section[];
     specs?: { title: string; items: Pair[] };
     end?: { title: string; text?: string };
     footer?: string;
