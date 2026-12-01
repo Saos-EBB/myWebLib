@@ -17,13 +17,15 @@ export type Block =
   | { type: "products"; title?: string; items: string[] };
 export interface Step { id?: string; eyebrow?: string; title: string; text?: string; blocks?: Block[] }
 // Abschnitte unter der Story, volle Breite (zu groß für ein Story-Panel)
-export interface MenuItem { name: string; text?: string; priceCents?: number | number[]; tags?: string[] }
+// allergens: Codes aus der Legende des Abschnitts; fehlt das Feld, ist es unbekannt (Filter blendet das Gericht dann aus), [] = keine
+export interface MenuItem { name: string; text?: string; priceCents?: number | number[]; tags?: string[]; allergens?: string[] }
 // columns: Preisspalten (z. B. Größen); priceCents als Liste muss dann gleich lang sein
 export interface MenuCategory { title: string; text?: string; columns?: string[]; items: MenuItem[] }
 export interface GalleryImage { src: string; alt: string; caption?: string }
 interface SectionHead { id?: string; eyebrow?: string; title: string; text?: string }
 export type Section =
-  | (SectionHead & { type: "menu"; note?: string; categories: MenuCategory[] })
+  // allergens: Legende (z. B. AT-Codes A–R), schaltet den Allergen-Filter ein
+  | (SectionHead & { type: "menu"; note?: string; allergens?: { code: string; label: string }[]; categories: MenuCategory[] })
   // src: Datei in clients/<slug>/public/ (wird beim Build mitkopiert)
   | (SectionHead & { type: "gallery"; images: GalleryImage[] });
 // Abschaltbare Module (Liste wie in YourBrand tenant.types.ts). Muss zum enum in client.schema.json passen (Test).
@@ -45,7 +47,7 @@ export interface Client {
   page: {
     product: string;
     sceneLabel?: string;
-    // Fotos statt 3D-Szene: Bild i gehört zu Schritt i (danach bleibt das letzte), Dateien in clients/<slug>/public/
+    // Fotos statt 3D-Szene: fester Kopf (genau ein Schritt) mit Fotos, die im Rahmen durchwechseln; Dateien in clients/<slug>/public/
     stage?: { images: { src: string; alt: string }[] };
     steps: Step[];
     sections?: Section[];

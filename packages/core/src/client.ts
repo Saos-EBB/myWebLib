@@ -18,14 +18,19 @@ export const sectionId = (s: Section, i: number) => s.id ?? `section-${i}`;
 // Abschnitte (s1 und s2): Preisspalten passen, Anker eindeutig
 function sectionErrors(c: Client): string[] {
   const errs: string[] = [];
+  // Fotos statt Szene: fester Kopf, weitere Schritte würden nicht angezeigt
+  if (c.page.stage && c.page.steps.length !== 1) errs.push(`page.stage: genau ein Schritt (der Kopf), nicht ${c.page.steps.length}`);
   const ids = new Set(c.page.steps.map((s, i) => s.id ?? `step-${i}`));
   (c.page.sections ?? []).forEach((s, i) => {
     const id = sectionId(s, i);
     if (ids.has(id)) errs.push(`sections[${i}]: id "${id}" gibt es schon`);
     ids.add(id);
     if (s.type !== "menu") return;
+    const codes = new Set((s.allergens ?? []).map((a) => a.code));
+    if (codes.size !== (s.allergens ?? []).length) errs.push(`sections[${i}]: Allergen-Code doppelt`);
     s.categories.forEach((k, j) => k.items.forEach((it) => {
       const cols = k.columns?.length ?? 0;
+      for (const a of it.allergens ?? []) if (!codes.has(a)) errs.push(`sections[${i}].categories[${j}] "${it.name}": Allergen "${a}" fehlt in allergens (Legende)`);
       if (Array.isArray(it.priceCents) && it.priceCents.length !== cols) errs.push(`sections[${i}].categories[${j}] "${it.name}": ${it.priceCents.length} Preise, aber ${cols} Spalten (columns)`);
     }));
   });

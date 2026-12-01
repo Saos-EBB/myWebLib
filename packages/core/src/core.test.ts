@@ -116,6 +116,13 @@ test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/"
   const dup = structuredClone(ok);
   dup.page.sections[0].id = "step-0";
   assert.throws(() => validateClient(dup), /id "step-0" gibt es schon/);
+  const al = structuredClone(ok);
+  al.page.sections[0].categories[0].items[0].allergens = ["A", "G"];
+  assert.throws(() => validateClient(al), /Allergen "A" fehlt/);
+  al.page.sections[0].allergens = [{ code: "A", label: "Gluten" }, { code: "G", label: "Milch" }];
+  assert.equal(validateClient(al).slug, "werkraum");
+  al.page.sections[0].allergens.push({ code: "A", label: "doppelt" });
+  assert.throws(() => validateClient(al), /Allergen-Code doppelt/);
   const s1buy = structuredClone(ok);
   s1buy.page.sections.push({ type: "buy" });
   assert.throws(() => validateClient(s1buy));
@@ -135,12 +142,15 @@ test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/"
 test("Bühne mit Fotos statt Szene: nur s1, Bilder müssen da sein", () => {
   const base = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
   base.page.stage = { images: [{ src: "hero.webp", alt: "Pizza" }] };
+  base.page.steps = base.page.steps.slice(0, 1);
   const dir = mkdtempSync(join(tmpdir(), "mylib-"));
   writeFileSync(join(dir, "client.json"), JSON.stringify(base));
   assert.throws(() => loadClient(dir), /stage: Bild public\/hero.webp fehlt/);
   mkdirSync(join(dir, "public"));
   writeFileSync(join(dir, "public", "hero.webp"), "");
   assert.equal(loadClient(dir).page.stage?.images.length, 1);
+  base.page.steps.push({ title: "zweiter" });
+  assert.throws(() => validateClient(base), /genau ein Schritt/);
   const s2 = structuredClone(halde()) as any;
   s2.page.stage = base.page.stage;
   assert.throws(() => validateClient(s2), /page.stage .* nur bei s1/);
