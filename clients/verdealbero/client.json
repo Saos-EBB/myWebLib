@@ -78,20 +78,6 @@
             "text": "Nur Barzahlung. Keine 200- und 500-Euro-Scheine."
           }
         ]
-      },
-      {
-        "title": "Frisch aus dem Ofen",
-        "text": "Platzhalter: ein, zwei Sätze zum Teig, zum Ofen, zur Küche."
-      },
-      {
-        "title": "Komm vorbei",
-        "text": "Platzhalter: Tisch reservieren per Telefon, Abholung, Parken.",
-        "blocks": [
-          {
-            "type": "note",
-            "text": "Platzhalter: Öffnungszeiten"
-          }
-        ]
       }
     ],
     "sections": [
@@ -101,7 +87,65 @@
         "eyebrow": "Speisekarte",
         "title": "Unsere Karte",
         "text": "Platzhalter: Gerichte und Preise sind Beispiele und noch nicht von der Pizzeria übernommen.",
-        "note": "Platzhalter: Allergen-Kennzeichnung laut Aushang im Lokal. Alle Preise in Euro inkl. MwSt. Nur Barzahlung. Keine 200- und 500-Euro-Scheine.",
+        "note": "Platzhalter: Allergene laut Aushang im Lokal, ohne Gewähr. Bei Unverträglichkeiten bitte nachfragen. Alle Preise in Euro inkl. MwSt. Nur Barzahlung, keine 200- und 500-Euro-Scheine.",
+        "allergens": [
+          {
+            "code": "A",
+            "label": "Gluten"
+          },
+          {
+            "code": "B",
+            "label": "Krebstiere"
+          },
+          {
+            "code": "C",
+            "label": "Ei"
+          },
+          {
+            "code": "D",
+            "label": "Fisch"
+          },
+          {
+            "code": "E",
+            "label": "Erdnuss"
+          },
+          {
+            "code": "F",
+            "label": "Soja"
+          },
+          {
+            "code": "G",
+            "label": "Milch"
+          },
+          {
+            "code": "H",
+            "label": "Schalenfrüchte"
+          },
+          {
+            "code": "L",
+            "label": "Sellerie"
+          },
+          {
+            "code": "M",
+            "label": "Senf"
+          },
+          {
+            "code": "N",
+            "label": "Sesam"
+          },
+          {
+            "code": "O",
+            "label": "Sulfite"
+          },
+          {
+            "code": "P",
+            "label": "Lupinen"
+          },
+          {
+            "code": "R",
+            "label": "Weichtiere"
+          }
+        ],
         "categories": [
           {
             "title": "Vorspeisen",
@@ -112,17 +156,31 @@
                 "priceCents": 650,
                 "tags": [
                   "vegetarisch"
+                ],
+                "allergens": [
+                  "A"
                 ]
               },
               {
                 "name": "Vitello tonnato",
                 "text": "Kalbfleisch, Thunfischsauce, Kapern",
-                "priceCents": 1250
+                "priceCents": 1250,
+                "allergens": [
+                  "C",
+                  "D",
+                  "M"
+                ]
               },
               {
                 "name": "Antipasto misto",
                 "text": "Gemischte Vorspeisen vom Haus",
-                "priceCents": 1390
+                "priceCents": 1390,
+                "allergens": [
+                  "A",
+                  "D",
+                  "G",
+                  "O"
+                ]
               }
             ]
           },
@@ -135,6 +193,10 @@
                 "priceCents": 590,
                 "tags": [
                   "vegetarisch"
+                ],
+                "allergens": [
+                  "A",
+                  "L"
                 ]
               },
               {
@@ -143,12 +205,20 @@
                 "priceCents": 650,
                 "tags": [
                   "vegan"
-                ]
+                ],
+                "allergens": []
               },
               {
                 "name": "Insalata Verde Albero",
                 "text": "Blattsalat, Rucola, Parmesan, Balsamico",
-                "priceCents": 1090
+                "priceCents": 1090,
+                "allergens": [
+                  "G",
+                  "O"
+                ],
+                "tags": [
+                  "vegetarisch"
+                ]
               }
             ]
           },
@@ -168,6 +238,10 @@
                 ],
                 "tags": [
                   "vegetarisch"
+                ],
+                "allergens": [
+                  "A",
+                  "G"
                 ]
               },
               {
@@ -176,6 +250,10 @@
                 "priceCents": [
                   1090,
                   1450
+                ],
+                "allergens": [
+                  "A",
+                  "G"
                 ]
               },
               {
@@ -184,6 +262,10 @@
                 "priceCents": [
                   1150,
                   1490
+                ],
+                "allergens": [
+                  "A",
+                  "G"
                 ]
               },
               {
@@ -192,6 +274,10 @@
                 "priceCents": [
                   1250,
                   1590
+                ],
+                "allergens": [
+                  "A",
+                  "G"
                 ]
               },
               {
@@ -203,6 +289,10 @@
                 ],
                 "tags": [
                   "scharf"
+                ],
+                "allergens": [
+                  "A",
+                  "G"
                 ]
               }
             ]
@@ -213,7 +303,14 @@
               {
                 "name": "Classic Burger",
                 "text": "Rindfleisch, Salat, Tomate, Zwiebel, Pommes",
-                "priceCents": 1390
+                "priceCents": 1390,
+                "allergens": [
+                  "A",
+                  "C",
+                  "G",
+                  "M",
+                  "N"
+                ]
               }
             ]
           },
@@ -225,18 +322,30 @@
                 "priceCents": 990,
                 "tags": [
                   "vegan"
+                ],
+                "allergens": [
+                  "A"
                 ]
               },
               {
                 "name": "Penne all'arrabbiata",
                 "priceCents": 1050,
                 "tags": [
+                  "vegetarisch",
                   "scharf"
+                ],
+                "allergens": [
+                  "A"
                 ]
               },
               {
                 "name": "Spaghetti carbonara",
-                "priceCents": 1250
+                "priceCents": 1250,
+                "allergens": [
+                  "A",
+                  "C",
+                  "G"
+                ]
               }
             ]
           },
@@ -245,11 +354,22 @@
             "items": [
               {
                 "name": "Lasagne al forno",
-                "priceCents": 1290
+                "priceCents": 1290,
+                "allergens": [
+                  "A",
+                  "C",
+                  "G",
+                  "L"
+                ]
               },
               {
                 "name": "Tortellini panna e prosciutto",
-                "priceCents": 1250
+                "priceCents": 1250,
+                "allergens": [
+                  "A",
+                  "C",
+                  "G"
+                ]
               }
             ]
           },
@@ -259,7 +379,11 @@
               {
                 "name": "Grillplatte für 2",
                 "text": "Gemischtes vom Grill, Beilagen",
-                "priceCents": 3490
+                "priceCents": 3490,
+                "allergens": [
+                  "L",
+                  "M"
+                ]
               }
             ]
           },
@@ -269,11 +393,15 @@
               {
                 "name": "Rumpsteak",
                 "text": "Mit Kräuterbutter und Beilage",
-                "priceCents": 2490
+                "priceCents": 2490,
+                "allergens": [
+                  "G"
+                ]
               },
               {
                 "name": "Hühnerbrust vom Grill",
-                "priceCents": 1690
+                "priceCents": 1690,
+                "allergens": []
               }
             ]
           },
@@ -282,12 +410,21 @@
             "items": [
               {
                 "name": "Calamari fritti",
-                "priceCents": 1590
+                "priceCents": 1590,
+                "allergens": [
+                  "A",
+                  "C",
+                  "R"
+                ]
               },
               {
                 "name": "Lachsfilet",
                 "text": "Mit Gemüse und Kartoffeln",
-                "priceCents": 2190
+                "priceCents": 2190,
+                "allergens": [
+                  "D",
+                  "G"
+                ]
               }
             ]
           },
@@ -296,15 +433,30 @@
             "items": [
               {
                 "name": "Tiramisu",
-                "priceCents": 590
+                "priceCents": 590,
+                "allergens": [
+                  "A",
+                  "C",
+                  "G"
+                ],
+                "tags": [
+                  "vegetarisch"
+                ]
               },
               {
                 "name": "Panna cotta",
-                "priceCents": 550
+                "priceCents": 550,
+                "allergens": [
+                  "G"
+                ],
+                "tags": [
+                  "vegetarisch"
+                ]
               },
               {
                 "name": "Espresso",
-                "priceCents": 280
+                "priceCents": 280,
+                "allergens": []
               }
             ]
           },
@@ -313,15 +465,22 @@
             "items": [
               {
                 "name": "Mineral 0,5 l",
-                "priceCents": 390
+                "priceCents": 390,
+                "allergens": []
               },
               {
                 "name": "Hauswein 1/8 l",
-                "priceCents": 350
+                "priceCents": 350,
+                "allergens": [
+                  "O"
+                ]
               },
               {
                 "name": "Bier 0,5 l",
-                "priceCents": 480
+                "priceCents": 480,
+                "allergens": [
+                  "A"
+                ]
               }
             ]
           }
