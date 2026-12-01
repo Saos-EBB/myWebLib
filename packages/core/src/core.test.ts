@@ -151,6 +151,14 @@ test("Bühne mit Fotos statt Szene: nur s1, Bilder müssen da sein", () => {
   assert.equal(loadClient(dir).page.stage?.images.length, 1);
   base.page.steps.push({ title: "zweiter" });
   assert.throws(() => validateClient(base), /genau ein Schritt/);
+  base.page.steps = base.page.steps.slice(0, 1);
+  base.brand = { logo: "logo.svg", favicon: "logo.svg" };
+  base.page.bars = "sticky";
+  writeFileSync(join(dir, "client.json"), JSON.stringify(base));
+  assert.throws(() => loadClient(dir), /brand.logo: Bild public\/logo.svg fehlt/);
+  writeFileSync(join(dir, "public", "logo.svg"), "<svg/>");
+  assert.equal(loadClient(dir).page.bars, "sticky");
+  assert.throws(() => validateClient({ ...base, page: { ...base.page, bars: "fixed" } }), /bars/);
   const s2 = structuredClone(halde()) as any;
   s2.page.stage = base.page.stage;
   assert.throws(() => validateClient(s2), /page.stage .* nur bei s1/);

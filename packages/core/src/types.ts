@@ -22,7 +22,8 @@ export interface MenuItem { name: string; text?: string; priceCents?: number | n
 // columns: Preisspalten (z. B. Größen); priceCents als Liste muss dann gleich lang sein
 export interface MenuCategory { title: string; text?: string; columns?: string[]; items: MenuItem[] }
 export interface GalleryImage { src: string; alt: string; caption?: string }
-interface SectionHead { id?: string; eyebrow?: string; title: string; text?: string }
+// tone "tint": Abschnitt als farbiges Band (Rhythmus auf langen Seiten)
+interface SectionHead { id?: string; eyebrow?: string; title: string; text?: string; tone?: "tint" }
 export type Section =
   // allergens: Legende (z. B. AT-Codes A–R), schaltet den Allergen-Filter ein
   | (SectionHead & { type: "menu"; note?: string; allergens?: { code: string; label: string }[]; categories: MenuCategory[] })
@@ -42,6 +43,8 @@ export interface Client {
   meta: { title: string; description: string };
   theme: { tokens: Record<string, string>; fonts: string[] };
   nav?: { label: string; href: string }[];
+  // Logo vor dem Namen im Header, Favicon; Dateien in clients/<slug>/public/
+  brand?: { logo?: string; favicon?: string };
   products: Product[];
   commerce: { currency: "eur"; shippingCents: number; shippingCountries: string[]; buyLabel?: string };
   page: {
@@ -51,6 +54,10 @@ export interface Client {
     stage?: { images: { src: string; alt: string }[] };
     steps: Step[];
     sections?: Section[];
+    // "sticky": Header und Footer kleben, immer sichtbar (Muster aus kev.dev/me, Reusable kopf-und-fussleiste-klebend)
+    bars?: "sticky";
+    // Schmuckbild (z. B. Logo-Motiv) aus clients/<slug>/public/: groß und blass im Kopf, klein vor den Abschnitts-Überschriften
+    decor?: { image: string };
     specs?: { title: string; items: Pair[] };
     end?: { title: string; text?: string };
     footer?: string;

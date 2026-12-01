@@ -96,9 +96,11 @@ export function validateClient(data: unknown): Client {
 export function loadClient(dir: string): Client {
   const file = join(resolve(dir), "client.json");
   const c = validateClient(JSON.parse(readFileSync(file, "utf8")));
-  // Bühnen- und Galerie-Bilder liegen in clients/<slug>/public/ (Vite kopiert den Ordner beim Build)
+  // Logo, Favicon, Bühnen- und Galerie-Bilder liegen in clients/<slug>/public/ (Vite kopiert den Ordner beim Build)
   const pics = [
+    ...Object.entries(c.brand ?? {}).map(([k, src]) => [`brand.${k}`, src]),
     ...(c.page?.stage?.images ?? []).map((im) => ["stage", im.src]),
+    ...(c.page?.decor ? [["page.decor", c.page.decor.image]] : []),
     ...(c.page?.sections ?? []).flatMap((s, i) => s.type === "gallery" ? s.images.map((im) => [`sections[${i}]`, im.src]) : []),
   ];
   const missing = pics.filter(([, src]) => !existsSync(join(resolve(dir), "public", src))).map(([where, src]) => `${where}: Bild public/${src} fehlt`);
