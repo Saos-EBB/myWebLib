@@ -19,6 +19,8 @@ Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md). Starten und zurechtfin
 packages/core       Steckbrief-Schema (client.schema.json), Prüfung, Varianten, Theme-Tokens → CSS
 packages/payment    Zahlung: Interface, Stripe Checkout, Testkasse (fake)
 packages/mail       Mail-Rahmen im Kunden-Theme, Resend, Log-Mailer
+packages/web-kit    Browser-Helfer (DE/EN-Umschalter, Reveal, Scroll, Medienschutz), nur Quelltext
+packages/face-dots  Foto → ausgeschnittenes Gesicht → Federpunkte/ASCII, nur Quelltext
 skeletons/s2-product  web/ (Vite), api/ (Nest), Dockerfile, compose.yml, smoke.mjs
 skeletons/s3-shop     Kopie von shop00 (Nest + Next.js), deploy/compose.yml, smoke.mjs
 skeletons/s4-community Kopie von YourBrand (Nest + Next.js, PostGIS, MinIO), deploy/compose.yml, smoke.mjs
