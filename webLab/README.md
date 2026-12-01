@@ -2,6 +2,8 @@
 
 Was kev.dev gelernt hat und was mehrere Seiten gemeinsam nutzen. Zum Kopieren in Kundenseiten oder neue Seiten, nicht als Abhängigkeit zwischen Repos.
 
+**Vor jeder neuen Seite: [`checkliste.md`](checkliste.md) abarbeiten.**
+
 ## Module
 
 | Ordner | Inhalt | Aus |
