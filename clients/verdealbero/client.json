@@ -29,7 +29,9 @@
       "display-weight": "600",
       "display-tracking": "-.02em",
       "display": "\"Fraunces Variable\", Georgia, serif",
-      "body": "\"Manrope Variable\", system-ui, sans-serif"
+      "body": "\"Manrope Variable\", system-ui, sans-serif",
+      "glow-a": "#dfe9d3",
+      "glow-b": "#f3d9c9"
     },
     "fonts": [
       "@fontsource-variable/fraunces",
@@ -50,6 +52,10 @@
       "href": "#details"
     }
   ],
+  "brand": {
+    "logo": "baum.svg",
+    "favicon": "baum.svg"
+  },
   "page": {
     "stage": {
       "images": [
@@ -87,6 +93,7 @@
         "eyebrow": "Speisekarte",
         "title": "Unsere Karte",
         "text": "Platzhalter: Gerichte und Preise sind Beispiele und noch nicht von der Pizzeria übernommen.",
+        "tone": "tint",
         "note": "Platzhalter: Allergene laut Aushang im Lokal, ohne Gewähr. Bei Unverträglichkeiten bitte nachfragen. Alle Preise in Euro inkl. MwSt. Nur Barzahlung, keine 200- und 500-Euro-Scheine.",
         "allergens": [
           {
@@ -550,7 +557,11 @@
       "title": "Wir freuen uns auf dich.",
       "text": "Platzhalter: Reservierung unter Telefonnummer."
     },
-    "footer": "© Pizzeria Verde Albero."
+    "bars": "sticky",
+    "decor": {
+      "image": "baum.svg"
+    },
+    "footer": "© Pizzeria Verde Albero · Nur Barzahlung"
   },
   "legal": {
     "impressum": [
