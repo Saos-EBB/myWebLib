@@ -139,6 +139,19 @@ test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/"
   assert.throws(() => validateClient(gal), /src/);
 });
 
+test("meta.image: Datei muss da sein, kein Pfad aus public/ heraus", () => {
+  const c = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
+  const dir = mkdtempSync(join(tmpdir(), "mylib-meta-"));
+  c.meta.image = "teilen.png";
+  writeFileSync(join(dir, "client.json"), JSON.stringify(c));
+  assert.throws(() => loadClient(dir), /meta\.image: Bild public\/teilen.png fehlt/);
+  mkdirSync(join(dir, "public"), { recursive: true });
+  writeFileSync(join(dir, "public", "teilen.png"), "");
+  assert.equal(loadClient(dir).meta.image, "teilen.png");
+  c.meta.image = "../client.json";
+  assert.throws(() => validateClient(c), /image/);
+});
+
 test("Bühne mit Fotos statt Szene: nur s1, Bilder müssen da sein", () => {
   const base = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
   base.page.stage = { images: [{ src: "hero.webp", alt: "Pizza" }] };

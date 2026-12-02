@@ -40,7 +40,7 @@ export interface Client {
   name: string;
   lang: string;
   owner: { legalName: string; address: string; email: string };
-  meta: { title: string; description: string };
+  meta: { title: string; description: string; image?: string }; // image: Vorschaubild beim Teilen, Datei in public/
   theme: { tokens: Record<string, string>; fonts: string[] };
   nav?: { label: string; href: string }[];
   // Logo vor dem Namen im Header, Favicon; Dateien in clients/<slug>/public/
