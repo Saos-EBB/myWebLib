@@ -71,6 +71,11 @@
         },
         "description": {
           "type": "string"
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^([a-z0-9][a-z0-9_-]*/)*[a-z0-9][a-z0-9._-]*\\.(jpe?g|png|webp)$",
+          "description": "Vorschaubild beim Teilen (og:image), Datei in clients/<slug>/public/, ideal 1200 × 630 px. Ohne: erstes Foto aus page.stage"
         }
       }
     },

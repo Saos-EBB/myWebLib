@@ -101,6 +101,7 @@ export function loadClient(dir: string): Client {
     ...Object.entries(c.brand ?? {}).map(([k, src]) => [`brand.${k}`, src]),
     ...(c.page?.stage?.images ?? []).map((im) => ["stage", im.src]),
     ...(c.page?.decor ? [["page.decor", c.page.decor.image]] : []),
+    ...(c.meta?.image ? [["meta.image", c.meta.image]] : []),
     ...(c.page?.sections ?? []).flatMap((s, i) => s.type === "gallery" ? s.images.map((im) => [`sections[${i}]`, im.src]) : []),
   ];
   const missing = pics.filter(([, src]) => !existsSync(join(resolve(dir), "public", src))).map(([where, src]) => `${where}: Bild public/${src} fehlt`);
