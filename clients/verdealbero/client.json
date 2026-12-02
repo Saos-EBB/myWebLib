@@ -536,10 +536,6 @@
           "value": "Platzhalter"
         },
         {
-          "label": "Adresse",
-          "value": "Platzhalter: Straße 1, 0000 Ort"
-        },
-        {
           "label": "Zahlung",
           "value": "Nur bar, keine 200- und 500-€-Scheine"
         },
@@ -572,5 +568,15 @@
       "Platzhalter: Datenschutzerklärung. Die Seite setzt keine Cookies und lädt nichts von fremden Servern.",
       "Vor dem Livegang ersetzen und prüfen lassen."
     ]
+  },
+  "business": {
+    "type": "Restaurant",
+    "address": {
+      "street": "Straße 1",
+      "postalCode": "0000",
+      "city": "Ort",
+      "country": "AT"
+    },
+    "servesCuisine": "Pizza, Pasta, Grill"
   }
 }
