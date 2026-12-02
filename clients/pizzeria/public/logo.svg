@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Vorlage pizzeria: Platzhalter-Logo (Pizzastück). Beim Kunden durch eigenes Logo ersetzen. -->
+  <path d="M10 14c14-6 30-6 44 0L32 58z" fill="#e9b563"/>
+  <path d="M14.5 19.5c11.5-4.5 23.5-4.5 35 0L32 52z" fill="#c8432b"/>
+  <path d="M10 14c14-6 30-6 44 0l-2.2 5.2c-12.6-5.2-27-5.2-39.6 0z" fill="#c98a45"/>
+  <circle cx="26" cy="26" r="4" fill="#f4e6c4"/>
+  <circle cx="38" cy="25" r="3.5" fill="#f4e6c4"/>
+  <circle cx="32" cy="38" r="3.2" fill="#f4e6c4"/>
+  <circle cx="33" cy="29" r="2.6" fill="#7a1f17"/>
+  <path d="M24 34l3 1.6-1 2.4-3-1z" fill="#2f6b34"/>
+</svg>

@@ -1,0 +1,72 @@
+/* Herkunft: kev-me pages/me/tokens.css (Namensschema und Look-Mechanismus), neutrale Platzhalterwerte.
+   Komponenten benutzen NUR die semantischen Namen unten, nie einen Hex-Wert.
+   <html data-look="…"> wählt einen Look; ohne Angabe gilt "hell". Looks vor dem ersten Paint setzen
+   (kleines Inline-Skript im <head> oder in ein Modul ziehen, siehe checkliste.md Punkt 4 zur CSP).
+
+   PFLICHTFELD Kontrast (WCAG, Kontrastverhältnis gegen --bg): bei jedem Look nachrechnen und eintragen.
+   Text und Akzent müssen >= 4.5 sein, damit der Akzent auch Text tragen darf; --on-accent gegen --accent >= 4.5.
+              text   soft   accent  glow   on-accent/accent
+     hell     16.2   7.0    5.8     5.8    6.2
+     dunkel   15.9   7.9    7.7     7.7    7.7
+
+   Breakpoints (CSS kann keine Variablen in @media; darum hier dokumentiert und in JS als Konstante spiegeln):
+     --bp-narrow   600px   Handy: eine Spalte
+     --bp-lite     900px   schmale Tablets: flaches Layout ohne gepinnte Szenen (LITE, siehe README Muster "LITE-Modus")
+     --bp-wide    1200px   Desktop: volle Szenen
+   JS: export const BP = { narrow: 600, lite: 900, wide: 1200 } as const;  // bei Änderung beide Stellen anpassen
+   CSS: @media (max-width: 900px) { … }                                     // der Wert steht hier fest */
+
+:root {
+  /* Schrift */
+  --font-display: system-ui, sans-serif;
+  --font-body: system-ui, sans-serif;
+  --fs-body: clamp(15px, 0.9rem + 0.2vw, 17px);
+  --fs-small: 12px;
+  --fs-h2: clamp(28px, 4.5vw, 56px);
+  --fs-h1: clamp(44px, 9vw, 128px);
+
+  /* Abstand */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 16px;
+  --s4: 24px;
+  --s5: 40px;
+  --s6: 64px;
+  --s7: 104px;
+  --gutter: max(16px, 4vw);
+  --max: 72rem; /* maximale Inhaltsbreite */
+
+  /* Linien */
+  --line: color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+/* hell (Standard) */
+:root,
+:root[data-look="hell"] {
+  --bg: #f7f7f5;
+  --text: #1a1a1a;
+  --text-soft: #555555;
+  --accent: #0b5cc7;
+  --glow: #0b5cc7; /* Hervorhebung/Leuchten; muss auf --bg lesbar bleiben */
+  --on-accent: #ffffff; /* Text auf --accent */
+}
+
+/* dunkel */
+:root[data-look="dunkel"] {
+  --bg: #121212;
+  --text: #ececec;
+  --text-soft: #a8a8a8;
+  --accent: #6aa8ff;
+  --glow: #6aa8ff;
+  --on-accent: #121212;
+}
+
+/* Grundregel „weniger Bewegung“: alles Bewegte steht im Endzustand. Zusätzlich im JS `calm` (web-kit) abfragen. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

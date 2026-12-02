@@ -1,0 +1,9 @@
+{
+  "name": "@clients/pizzeria",
+  "private": true,
+  "description": "Vorlage pizzeria (s1, Restaurant-Visitenkarte: fester Kopf mit Fotos, Speisekarte mit Filtern, Galerie, klebende Leisten). Kein Skelett-Code.",
+  "dependencies": {
+    "@fontsource-variable/fraunces": "5.3.0",
+    "@fontsource-variable/manrope": "5.3.0"
+  }
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Verde Albero: grüner Baum (Logo und Favicon), Farben aus theme.tokens (accent #2f5d3a) -->
+  <path d="M28.6 38h6.8l1.6 20h-10z" fill="#6b4a2b"/>
+  <path d="M32 47l-6.5-7M32 44l6-6" stroke="#6b4a2b" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+  <circle cx="32" cy="21" r="15" fill="#2f5d3a"/>
+  <circle cx="19" cy="30" r="11" fill="#3e7646"/>
+  <circle cx="45" cy="30" r="11" fill="#3e7646"/>
+  <circle cx="32" cy="34" r="10.5" fill="#2f5d3a"/>
+  <circle cx="26" cy="16" r="5.5" fill="#5e9a57"/>
+  <circle cx="15.5" cy="27" r="3.6" fill="#5e9a57"/>
+</svg>

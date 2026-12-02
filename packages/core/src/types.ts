@@ -16,6 +16,19 @@ export type Block =
   | { type: "buy"; jump?: { label: string; step: number } }
   | { type: "products"; title?: string; items: string[] };
 export interface Step { id?: string; eyebrow?: string; title: string; text?: string; blocks?: Block[] }
+// Abschnitte unter der Story, volle Breite (zu groß für ein Story-Panel)
+// allergens: Codes aus der Legende des Abschnitts; fehlt das Feld, ist es unbekannt (Filter blendet das Gericht dann aus), [] = keine
+export interface MenuItem { name: string; text?: string; priceCents?: number | number[]; tags?: string[]; allergens?: string[] }
+// columns: Preisspalten (z. B. Größen); priceCents als Liste muss dann gleich lang sein
+export interface MenuCategory { title: string; text?: string; columns?: string[]; items: MenuItem[] }
+export interface GalleryImage { src: string; alt: string; caption?: string }
+// tone "tint": Abschnitt als farbiges Band (Rhythmus auf langen Seiten)
+interface SectionHead { id?: string; eyebrow?: string; title: string; text?: string; tone?: "tint" }
+export type Section =
+  // allergens: Legende (z. B. AT-Codes A–R), schaltet den Allergen-Filter ein
+  | (SectionHead & { type: "menu"; note?: string; allergens?: { code: string; label: string }[]; categories: MenuCategory[] })
+  // src: Datei in clients/<slug>/public/ (wird beim Build mitkopiert)
+  | (SectionHead & { type: "gallery"; images: GalleryImage[] });
 // Abschaltbare Module (Liste wie in YourBrand tenant.types.ts). Muss zum enum in client.schema.json passen (Test).
 export const MODULES = ["contact", "newsletter"] as const;
 export type Module = (typeof MODULES)[number];
@@ -30,12 +43,21 @@ export interface Client {
   meta: { title: string; description: string };
   theme: { tokens: Record<string, string>; fonts: string[] };
   nav?: { label: string; href: string }[];
+  // Logo vor dem Namen im Header, Favicon; Dateien in clients/<slug>/public/
+  brand?: { logo?: string; favicon?: string };
   products: Product[];
   commerce: { currency: "eur"; shippingCents: number; shippingCountries: string[]; buyLabel?: string };
   page: {
     product: string;
     sceneLabel?: string;
+    // Fotos statt 3D-Szene: fester Kopf (genau ein Schritt) mit Fotos, die im Rahmen durchwechseln; Dateien in clients/<slug>/public/
+    stage?: { images: { src: string; alt: string }[] };
     steps: Step[];
+    sections?: Section[];
+    // "sticky": Header und Footer kleben, immer sichtbar (Muster aus kev.dev/me, Reusable kopf-und-fussleiste-klebend)
+    bars?: "sticky";
+    // Schmuckbild (z. B. Logo-Motiv) aus clients/<slug>/public/: groß und blass im Kopf, klein vor den Abschnitts-Überschriften
+    decor?: { image: string };
     specs?: { title: string; items: Pair[] };
     end?: { title: string; text?: string };
     footer?: string;

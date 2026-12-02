@@ -7,12 +7,13 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 2. **Skelett-Code ist tabu für Kundenwünsche.** Kein Kundenname, keine Kundenfarbe, kein Kundentext in `skeletons/` oder `packages/`. Fehlt etwas, wird das Skelett allgemein erweitert (neuer Block-Typ, neues Token), nie für einen Kunden verbogen.
 3. **Design nur über Tokens** (`theme.tokens` → CSS-Variablen) und Block-Typen. Logik nicht anfassen.
 4. **Identität an einer Stelle:** slug in `client.json`; Ports, DB-Name, Secrets in `clients/<slug>/.env` (von `mylib env` erzeugt, nicht im Git).
-5. **Quell-Repos** (kevdev-casual, shop00, YourBrand) werden nicht verändert, nur daraus kopiert. Herkunft im Dateikommentar nennen.
+5. Jede neue Seite muss webLab/checkliste.md erfüllen.
+6. **Quell-Repos** (kevdev-casual, kev.dev, shop00, YourBrand) werden nicht verändert, nur daraus kopiert. Herkunft im Dateikommentar nennen.
 
 ## Ablauf neuer Kunde (S1, Visitenkarte ohne Kasse)
-1. `node bin/mylib.mjs new <slug> --from werkraum --port <frei>`
+1. `node bin/mylib.mjs new <slug> --from werkraum --port <frei>` (Restaurant, Café, Imbiss: `--from pizzeria`, fester Kopf mit Fotos, Speisekarte mit Filtern nach Kategorie/Merkmal/Allergen, Galerie, klebende Leisten; Logo, Fotos, Karte und Allergene durch die echten ersetzen)
 2. `client.json` füllen (wie S2 ohne Produkte, Kasse, Module; Felder in `skeletons/s2-product/AGENTS.md`, Abschnitt S1), `node bin/mylib.mjs check <slug>`
-3. `scene.ts` und Schriften wie bei S2, dann `npm install`
+3. `scene.ts` (3D) oder `page.stage` (Fotos, dann `scene.ts` löschen) und Schriften wie bei S2, dann `npm install`
 4. `node bin/mylib.mjs up <slug>` und `node bin/mylib.mjs smoke <slug>`. Betrieb: `mylib deploy <slug>` (nur Domain nötig)
 
 ## Ablauf neuer Kunde (S2)

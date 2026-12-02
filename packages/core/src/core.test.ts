@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { loadClient, validateClient, variants, formatPrice, themeCss, MODULES, type ShellClient } from "./index";
 
 const halde = () => loadClient(join(__dirname, "..", "..", "..", "clients", "halde"));
@@ -101,6 +102,66 @@ test("s1: werkraum ist gültig, ohne Kasse und Module", () => {
   const buy = structuredClone(base);
   buy.page.steps[0].blocks = [{ type: "buy" }];
   assert.throws(() => validateClient(buy), /Block "buy" gibt es bei s1 nicht/);
+});
+
+test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/", () => {
+  const base = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
+  const menu = { type: "menu", id: "karte", title: "Karte", categories: [{ title: "Pizza", columns: ["klein", "groß"], items: [{ name: "Margherita", priceCents: [900, 1200], tags: ["vegetarisch"] }, { name: "Brot", priceCents: 400 }] }] };
+  const ok = structuredClone(base);
+  ok.page.sections = [menu];
+  assert.equal(validateClient(ok).page.sections?.length, 1);
+  const cols = structuredClone(ok);
+  cols.page.sections[0].categories[0].items[0].priceCents = [900];
+  assert.throws(() => validateClient(cols), /1 Preise, aber 2 Spalten/);
+  const dup = structuredClone(ok);
+  dup.page.sections[0].id = "step-0";
+  assert.throws(() => validateClient(dup), /id "step-0" gibt es schon/);
+  const al = structuredClone(ok);
+  al.page.sections[0].categories[0].items[0].allergens = ["A", "G"];
+  assert.throws(() => validateClient(al), /Allergen "A" fehlt/);
+  al.page.sections[0].allergens = [{ code: "A", label: "Gluten" }, { code: "G", label: "Milch" }];
+  assert.equal(validateClient(al).slug, "werkraum");
+  al.page.sections[0].allergens.push({ code: "A", label: "doppelt" });
+  assert.throws(() => validateClient(al), /Allergen-Code doppelt/);
+  const s1buy = structuredClone(ok);
+  s1buy.page.sections.push({ type: "buy" });
+  assert.throws(() => validateClient(s1buy));
+  // Pfad aus dem Kunden-Ordner hinaus und fehlende Datei
+  const dir = mkdtempSync(join(tmpdir(), "mylib-"));
+  const gal = structuredClone(base);
+  gal.page.sections = [{ type: "gallery", title: "Galerie", images: [{ src: "galerie/1.webp", alt: "Ofen" }] }];
+  writeFileSync(join(dir, "client.json"), JSON.stringify(gal));
+  assert.throws(() => loadClient(dir), /public\/galerie\/1.webp fehlt/);
+  mkdirSync(join(dir, "public", "galerie"), { recursive: true });
+  writeFileSync(join(dir, "public", "galerie", "1.webp"), "");
+  assert.equal(loadClient(dir).slug, "werkraum");
+  gal.page.sections[0].images[0].src = "../client.json";
+  assert.throws(() => validateClient(gal), /src/);
+});
+
+test("Bühne mit Fotos statt Szene: nur s1, Bilder müssen da sein", () => {
+  const base = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
+  base.page.stage = { images: [{ src: "hero.webp", alt: "Pizza" }] };
+  base.page.steps = base.page.steps.slice(0, 1);
+  const dir = mkdtempSync(join(tmpdir(), "mylib-"));
+  writeFileSync(join(dir, "client.json"), JSON.stringify(base));
+  assert.throws(() => loadClient(dir), /stage: Bild public\/hero.webp fehlt/);
+  mkdirSync(join(dir, "public"));
+  writeFileSync(join(dir, "public", "hero.webp"), "");
+  assert.equal(loadClient(dir).page.stage?.images.length, 1);
+  base.page.steps.push({ title: "zweiter" });
+  assert.throws(() => validateClient(base), /genau ein Schritt/);
+  base.page.steps = base.page.steps.slice(0, 1);
+  base.brand = { logo: "logo.svg", favicon: "logo.svg" };
+  base.page.bars = "sticky";
+  writeFileSync(join(dir, "client.json"), JSON.stringify(base));
+  assert.throws(() => loadClient(dir), /brand.logo: Bild public\/logo.svg fehlt/);
+  writeFileSync(join(dir, "public", "logo.svg"), "<svg/>");
+  assert.equal(loadClient(dir).page.bars, "sticky");
+  assert.throws(() => validateClient({ ...base, page: { ...base.page, bars: "fixed" } }), /bars/);
+  const s2 = structuredClone(halde()) as any;
+  s2.page.stage = base.page.stage;
+  assert.throws(() => validateClient(s2), /page.stage .* nur bei s1/);
 });
 
 test("s2 braucht weiter page.product", () => {
