@@ -536,10 +536,6 @@
           "value": "Platzhalter"
         },
         {
-          "label": "Adresse",
-          "value": "Platzhalter: Straße 1, 0000 Ort"
-        },
-        {
           "label": "Zahlung",
           "value": "Nur bar, keine 200- und 500-€-Scheine"
         },
