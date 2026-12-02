@@ -34,6 +34,21 @@ export const MODULES = ["contact", "newsletter"] as const;
 export type Module = (typeof MODULES)[number];
 // s3 (Shop) / s4 (Community): client.json trägt nur die Identität, Inhalte liegen in site.json bzw. tenant.json
 export interface ShellClient { slug: string; tier: "s3" | "s4"; name: string }
+export type Weekday = "Mo" | "Di" | "Mi" | "Do" | "Fr" | "Sa" | "So";
+// Strukturierte Angaben zum Geschäft für Suchmaschinen (JSON-LD, schema.org LocalBusiness), s1 und s2.
+// Dieselben Angaben stehen sichtbar in page.specs: beim Ändern beide Stellen gleich halten.
+export interface Business {
+  // schema.org-Unterart, so genau wie möglich (Restaurant, Bakery, Electrician, …); ohne: LocalBusiness
+  type?: string;
+  address: { street: string; postalCode: string; city: string; country: string };
+  // mit Ländervorwahl, z. B. "+43 732 123456"
+  telephone?: string;
+  openingHours?: { days: Weekday[]; opens: string; closes: string }[];
+  priceRange?: string;
+  servesCuisine?: string;
+  // mindestens 5 Nachkommastellen
+  geo?: { lat: number; lng: number };
+}
 export interface Client {
   slug: string;
   tier: "s2";
@@ -64,6 +79,7 @@ export interface Client {
   };
   modules?: Module[];
   legal: { impressum: string[]; datenschutz: string[] };
+  business?: Business;
 }
 // s1: Visitenkarte, gleiche Seite wie s2, aber ohne Produkte, Kasse und Module (keine API dahinter)
 export interface StaticClient extends Omit<Client, "tier" | "products" | "commerce" | "modules" | "page"> {

@@ -572,5 +572,15 @@
       "Platzhalter: Datenschutzerklärung. Die Seite setzt keine Cookies und lädt nichts von fremden Servern.",
       "Vor dem Livegang ersetzen und prüfen lassen."
     ]
+  },
+  "business": {
+    "type": "Restaurant",
+    "address": {
+      "street": "Straße 1",
+      "postalCode": "0000",
+      "city": "Ort",
+      "country": "AT"
+    },
+    "servesCuisine": "Pizza, Pasta, Grill"
   }
 }

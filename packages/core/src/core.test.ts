@@ -139,6 +139,27 @@ test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/"
   assert.throws(() => validateClient(gal), /src/);
 });
 
+test("business: Pflicht nur Adresse, Telefon mit Ländervorwahl, Zeiten hh:mm, Tage Mo–So", () => {
+  const c = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "pizzeria", "client.json"), "utf8"));
+  c.business = { address: { street: "Hauptplatz 1", postalCode: "4020", city: "Linz", country: "AT" } };
+  assert.equal(validateClient(c).business?.address.city, "Linz");
+  c.business.telephone = "0732 123456";
+  assert.throws(() => validateClient(c), /telephone/);
+  c.business.telephone = "+43 732 123456";
+  c.business.openingHours = [{ days: ["Mo", "Di"], opens: "11:00", closes: "22:00" }];
+  validateClient(c);
+  c.business.openingHours[0].closes = "25:00";
+  assert.throws(() => validateClient(c), /closes/);
+  c.business.openingHours = [{ days: ["Montag"], opens: "11:00", closes: "22:00" }];
+  assert.throws(() => validateClient(c), /days/);
+  c.business.openingHours = undefined;
+  c.business.type = "restaurant</script>";
+  assert.throws(() => validateClient(c), /type/);
+  delete c.business.type;
+  delete c.business.address;
+  assert.throws(() => validateClient(c), /address/);
+});
+
 test("meta.image: Datei muss da sein, kein Pfad aus public/ heraus", () => {
   const c = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
   const dir = mkdtempSync(join(tmpdir(), "mylib-meta-"));
