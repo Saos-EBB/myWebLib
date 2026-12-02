@@ -89,7 +89,7 @@ const TIERS = {
       `WEB_PORT=${port}`, `PUBLIC_URL=http://localhost:${port}`, `PAYMENTS=fake`,
       `ADMIN_PASSWORD=${hex(12)}`, `SESSION_SECRET=${hex(32)}`, `STRIPE_SECRET_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`,
       "# Betrieb (mylib deploy): Domain, PUBLIC_URL=https://<Domain>, PAYMENTS=stripe, Stripe- und Resend-Keys",
-      `SITE_ADDRESS=`, `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../clients/${slug}/backups`,
+      `SITE_ADDRESS=`, `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../clients/${slug}/backups`, `BACKUP_PUSH_URL=`,
     ],
     ready: (e) => [
       e.PAYMENTS !== "stripe" || !e.STRIPE_SECRET_KEY || !e.STRIPE_WEBHOOK_SECRET ? "PAYMENTS=stripe mit STRIPE_SECRET_KEY und STRIPE_WEBHOOK_SECRET" : "",
@@ -107,7 +107,7 @@ const TIERS = {
       `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`,
       // Backend lehnt sk_test_ in Produktion ab (Platzhalter ausgenommen); true nur für bewussten Probebetrieb mit Testkeys
       `STRIPE_TEST_MODE=false`,
-      `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`,
+      `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`, `BACKUP_PUSH_URL=`,
       "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe- und Resend-Keys",
     ],
     ready: (e) => [
@@ -131,7 +131,7 @@ const TIERS = {
       `SETUP_TOKEN=${hex(32)}`,
       // YourBrand startet ohne Stripe-Key nicht; lokal reicht ein Platzhalter (Zahlungen scheitern dann, es fließt nichts)
       `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`, `CONTACT_EMAIL=`,
-      `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`,
+      `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`, `BACKUP_PUSH_URL=`,
       "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe- (falls Modul payments) und Resend-Keys",
     ],
     ready: (e) => {
@@ -238,6 +238,7 @@ switch (cmd) {
     ].filter(Boolean);
     if (errs.length) die(`clients/${slug}/.env ist nicht bereit für den Betrieb:\n  ${errs.join("\n  ")}`);
     if (!s1 && !e.BACKUP_PASSPHRASE) console.warn("Achtung: BACKUP_PASSPHRASE leer, Sicherungen bleiben unverschlüsselt");
+    if (!s1 && !e.BACKUP_PUSH_URL) console.warn("Hinweis: BACKUP_PUSH_URL leer, eine fehlgeschlagene Sicherung meldet niemand (Uptime-Kuma-Push-Monitor)");
     // s3/s4: ein Compose-File für lokal und Betrieb, Caddy lauscht lokal nur auf 127.0.0.1 (s2 trennt das per compose.prod.yml)
     process.env.BIND_ADDR = "0.0.0.0";
     stageTenant();
