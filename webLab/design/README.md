@@ -2,7 +2,7 @@
 
 Muster, die mehrere Seiten gemeinsam haben, mit Vorlagen zum Kopieren. Pro Muster: wann, kurzes Beispiel, Herkunft. Eine Seite braucht nicht alle. Die Pflichtpunkte für jede neue Seite stehen in `../checkliste.md`.
 
-Dateien: `tokens.css` (Tokens + Looks), `vercel.headers.json` (Security-Header), `NOTICE.template.md`.
+Dateien: `tokens.css` (Tokens + Looks), `vercel.headers.json` (Security-Header), `NOTICE.template.md`, `security.txt.template`.
 
 ## Tokens und Looks
 **Wann:** immer. Farben, Schrift, Abstände nur über Namen (`--bg --text --text-soft --accent --glow --on-accent --line`, `--fs-*`, `--s1…--s7`, `--gutter`, `--max`).
@@ -97,3 +97,6 @@ Herkunft: kev-active `src/contact/skull/skull-scene.ts:13` (Kopfkommentar).
 2. `MASK=maske.png webLab/tools/stylize.sh foto.jpg`: schreibt `assets/styled/<name>-ink.webp` und `-tone.webp` (ImageMagick 6).
 3. Alternative Schraffur statt Raster: `python3 webLab/tools/inkify.py foto.jpg maske.png out.png` (numpy + Pillow).
 Eigene Fotos: Medienschutz (`protectMedia`) und keine erkennbaren Personen ohne Einverständnis (`COVER`/`FLAT` in `stylize.sh`). Herkunft: kev.dev `tools/`.
+
+## security.txt
+**Wann:** jede Seite. Datei nach `public/.well-known/security.txt`, Platzhalter ersetzen. Pflichtfelder nach RFC 9116: `Contact` und `Expires` (unter einem Jahr, dann erneuern). Herkunft: RFC 9116, eigene Vorlage.
