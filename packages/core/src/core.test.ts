@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { loadClient, validateClient, variants, formatPrice, themeCss, MODULES, type ShellClient } from "./index";
+import { loadClient, validateClient, variants, formatPrice, themeCss, MODULES, contrastRatio, contrastProblems, type ShellClient } from "./index";
 
 const halde = () => loadClient(join(__dirname, "..", "..", "..", "clients", "halde"));
 
@@ -137,6 +137,19 @@ test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/"
   assert.equal(loadClient(dir).slug, "werkraum");
   gal.page.sections[0].images[0].src = "../client.json";
   assert.throws(() => validateClient(gal), /src/);
+});
+
+test("Kontrast der Tokens nach WCAG: Formel, zu helle Farben und Sorten-Tokens fallen auf", () => {
+  assert.equal(Math.round(contrastRatio("#000000", "#ffffff") * 100) / 100, 21);
+  assert.equal(contrastRatio("#777", "#777777"), 1);
+  // vorher in pizzeria: muted auf tint 3,74:1
+  assert.match(contrastProblems({ muted: "#6f7566", tint: "#ece3d3" })[0], /muted \(#6f7566\) auf tint .* 3\.74:1/);
+  assert.deepEqual(contrastProblems({ muted: "#616659", tint: "#ece3d3", accent: "var(--x)", bg: "#fff" }), []);
+  const z = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "zirbn", "client.json"), "utf8"));
+  validateClient(z);
+  const v = z.products[0].options[0].values.find((x: { tokens?: object }) => x.tokens);
+  v.tokens.muted = "#9aa59c";
+  assert.throws(() => validateClient(z), new RegExp(`${z.products[0].slug}/${z.products[0].options[0].key}=${v.value}: theme.tokens: muted`));
 });
 
 test("business: Pflicht nur Adresse, Telefon mit Ländervorwahl, Zeiten hh:mm, Tage Mo–So", () => {

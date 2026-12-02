@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import Ajv from "ajv";
 import type { Client, Section } from "./types";
 import { variants } from "./derive";
+import { contrastProblems } from "./contrast";
 
 export class ClientError extends Error {}
 
@@ -48,13 +49,17 @@ export function validateClient(data: unknown): Client {
   // s1: ohne API gibt es nichts zu kaufen, also nur Inhalts-Blöcke
   if (tier === "s1") {
     const bad = c.page.steps.flatMap((s, i) => (s.blocks ?? []).filter((b) => !STATIC_BLOCKS.includes(b.type)).map((b) => `steps[${i}]: Block "${b.type}" gibt es bei s1 nicht (nur ${STATIC_BLOCKS.join(", ")})`));
-    bad.push(...sectionErrors(c));
+    bad.push(...sectionErrors(c), ...contrastProblems(c.theme.tokens));
     if (bad.length) throw new ClientError(`client.json ungültig:\n  ${bad.join("\n  ")}`);
     return c;
   }
   // s3 (Shop) / s4 (Community): Inhalte stehen in site.json bzw. tenant.json (prüft das Skelett beim Start), hier nichts weiter
   if (tier !== "s2") return c;
-  const errs: string[] = sectionErrors(c);
+  const errs: string[] = [...sectionErrors(c), ...contrastProblems(c.theme.tokens)];
+  // Optionswerte mit eigenen Tokens (z. B. Seitenfarbe je Sorte) gelten über den Grund-Tokens, solange gewählt
+  for (const p of c.products) for (const o of p.options ?? []) for (const v of o.values) {
+    if (v.tokens) errs.push(...contrastProblems({ ...c.theme.tokens, ...v.tokens }).map((e) => `${p.slug}/${o.key}=${v.value}: ${e}`));
+  }
   // s2 zeigt Varianten in der 3D-Szene, Fotos statt Szene nur bei s1
   if (c.page.stage) errs.push("page.stage (Fotos statt Szene) gibt es nur bei s1");
   // diese Tokens landen auch in Mails, und Mail-Programme können nur einfache Farben
