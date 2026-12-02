@@ -19,17 +19,17 @@
       "tint": "#e9ebed",
       "fg": "#0e1114",
       "soft": "#363d45",
-      "muted": "#6b737c",
+      "muted": "#626971",
       "line": "#dfe2e6",
       "line-strong": "#a4abb3",
-      "accent": "#e8501c",
+      "accent": "#c54114",
       "accent-fg": "#ffffff",
       "radius": "10px",
       "display": "\"Schibsted Grotesk Variable\", system-ui, sans-serif",
       "body": "\"Schibsted Grotesk Variable\", system-ui, sans-serif",
       "display-weight": "700",
       "display-tracking": "-.03em",
-      "eyebrow": "#e8501c"
+      "eyebrow": "#c54114"
     },
     "fonts": [
       "@fontsource-variable/schibsted-grotesk"
