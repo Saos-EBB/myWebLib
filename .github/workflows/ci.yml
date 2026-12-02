@@ -1,4 +1,4 @@
-# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), S2-Smoke mit Postgres, S3-Shop (Jest, Typen, Lint).
+# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), Audit (npm audit, kritisch bricht), S2-Smoke mit Postgres, S3-Shop (Jest, Typen, Lint).
 name: CI
 
 on:
@@ -36,6 +36,27 @@ jobs:
             CLIENT="$d" npm run build -w skeletons/s2-product/web
             echo "::endgroup::"
           done
+
+  audit:
+    # Bekannte Lücken in ausgelieferten Abhängigkeiten (OWASP: von Anfang an automatisch prüfen).
+    # Kritisch bricht den Build; alles darunter steht im Log und wird von Hand bewertet (erreichbar oder nicht).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: npm audit je Lockfile
+        run: |
+          fail=0
+          for lock in $(git ls-files '*package-lock.json'); do
+            d=$(dirname "$lock")
+            echo "::group::$d"
+            (cd "$d" && npm audit --omit=dev) || true
+            (cd "$d" && npm audit --omit=dev --audit-level=critical > /dev/null) || { echo "::error::kritische Lücke in $d"; fail=1; }
+            echo "::endgroup::"
+          done
+          exit $fail
 
   s2-smoke:
     runs-on: ubuntu-latest
