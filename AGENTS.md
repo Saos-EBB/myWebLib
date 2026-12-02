@@ -9,6 +9,7 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 4. **Identität an einer Stelle:** slug in `client.json`; Ports, DB-Name, Secrets in `clients/<slug>/.env` (von `mylib env` erzeugt, nicht im Git).
 5. Jede neue Seite muss webLab/checkliste.md erfüllen.
 6. **Quell-Repos** (kevdev-casual, kev.dev, shop00, YourBrand) werden nicht verändert, nur daraus kopiert. Herkunft im Dateikommentar nennen.
+7. **Lizenzen fremder Quellen:** Code, Abhängigkeiten und Texte nur aus Apache-2.0, MIT, BSD oder ISC. Copyleft (GPL, AGPL, LGPL, MPL, CC BY-SA, …) nur nach Rückfrage bei Saos, auch wenn nur die Idee übernommen wird. Bei Doppellizenz die freie wählen und in der Herkunft nennen. Freigegebene Ausnahmen: `@axe-core/playwright` (MPL-2.0, nur devDependency im Smoke-Test, nie ausgeliefert), OWASP Cheat Sheets (CC BY-SA 4.0, nur lesen und verlinken, Inhalte in eigenen Worten). Ausgelieferte fremde Teile kommen in die `NOTICE.md` der Seite.
 
 ## Ablauf neuer Kunde (S1, Visitenkarte ohne Kasse)
 1. `node bin/mylib.mjs new <slug> --from werkraum --port <frei>` (Restaurant, Café, Imbiss: `--from pizzeria`, fester Kopf mit Fotos, Speisekarte mit Filtern nach Kategorie/Merkmal/Allergen, Galerie, klebende Leisten; Logo, Fotos, Karte und Allergene durch die echten ersetzen)
