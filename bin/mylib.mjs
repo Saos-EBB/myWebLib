@@ -66,6 +66,11 @@ const port = (tier) => {
 // Testschlüssel nur mit ausdrücklichem STRIPE_TEST_MODE=true (s3), sonst würden echte Bestellungen nie bezahlt
 const stripeTest = (e) => e.STRIPE_TEST_MODE !== "true" && [e.STRIPE_SECRET_KEY, e.STRIPE_PUBLISHABLE_KEY].some((k) => /^(sk|pk)_test_/.test(k ?? ""));
 
+// Sicherheitsmeldungen (/.well-known/security.txt, s3/s4) gehen an den Dienstleister, nicht an den Kunden.
+// Vorbelegt aus MYLIB_SECURITY_EMAIL (z. B. in ~/.bashrc), damit nicht jede .env von Hand gefüllt werden muss.
+const securityEmailLine = () => `SECURITY_EMAIL=${process.env.MYLIB_SECURITY_EMAIL ?? ""}`;
+const securityEmailMissing = (e) => (/^[^@\s]+@[^@\s]+$/.test(e.SECURITY_EMAIL ?? "") ? "" : "SECURITY_EMAIL = deine Adresse für Sicherheitsmeldungen (bei neuen Kunden füllt mylib env sie aus MYLIB_SECURITY_EMAIL vor)");
+
 // Pro Stufe: Skelett-Ordner, Compose-Dateien (lokal / Betrieb), .env-Vorlage, Prüfung für den Betrieb.
 // s2: compose.yml lokal, compose.prod.yml kommt für den Betrieb dazu. s3: deploy/compose.yml aus shop00 (immer mit Caddy).
 // s1: Visitenkarte im S2-Skelett, nur nginx (keine API, keine Mails, keine Sicherung), eigener Smoke-Test.
@@ -107,13 +112,14 @@ const TIERS = {
       `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`,
       // Backend lehnt sk_test_ in Produktion ab (Platzhalter ausgenommen); true nur für bewussten Probebetrieb mit Testkeys
       `STRIPE_TEST_MODE=false`,
-      `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`, `BACKUP_PUSH_URL=`,
+      `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`, `BACKUP_PUSH_URL=`, securityEmailLine(),
       "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe- und Resend-Keys",
     ],
     ready: (e) => [
       !e.STRIPE_SECRET_KEY || e.STRIPE_SECRET_KEY === STRIPE_PLACEHOLDER || !e.STRIPE_PUBLISHABLE_KEY || !e.STRIPE_WEBHOOK_SECRET ? "STRIPE_SECRET_KEY (echter Key, nicht der Platzhalter), STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET" : "",
       stripeTest(e) ? "Stripe-Testschlüssel (sk_test_/pk_test_) im Betrieb: Live-Keys eintragen oder bewusst STRIPE_TEST_MODE=true" : "",
       e.HTTP_PORT !== "80" || e.HTTPS_PORT !== "443" ? "HTTP_PORT=80 und HTTPS_PORT=443" : "",
+      securityEmailMissing(e),
     ],
   },
   s4: {
@@ -131,7 +137,7 @@ const TIERS = {
       `SETUP_TOKEN=${hex(32)}`,
       // YourBrand startet ohne Stripe-Key nicht; lokal reicht ein Platzhalter (Zahlungen scheitern dann, es fließt nichts)
       `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`, `CONTACT_EMAIL=`,
-      `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`, `BACKUP_PUSH_URL=`,
+      `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`, `BACKUP_PUSH_URL=`, securityEmailLine(),
       "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe- (falls Modul payments) und Resend-Keys",
     ],
     ready: (e) => {
@@ -144,6 +150,7 @@ const TIERS = {
         payments && /^sk_test_/.test(e.STRIPE_SECRET_KEY ?? "") ? "Modul payments an: STRIPE_SECRET_KEY ist ein Testschlüssel (sk_test_), für den Betrieb den Live-Key eintragen" : "",
         e.HTTP_PORT !== "80" || e.HTTPS_PORT !== "443" ? "HTTP_PORT=80 und HTTPS_PORT=443" : "",
         !e.ADMIN_EMAIL ? "ADMIN_EMAIL (danach mylib admin, /setup braucht SETUP_TOKEN aus der .env)" : "",
+        securityEmailMissing(e),
       ];
     },
   },
