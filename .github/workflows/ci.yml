@@ -1,4 +1,5 @@
-# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), Audit (npm audit, kritisch bricht), S2-Smoke mit Postgres, S3-Shop (Jest, Typen, Lint).
+# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), Audit (npm audit, kritisch bricht), S2-Smoke mit Postgres,
+# S3-Shop (Jest, Typen, Lint, Integration mit Postgres), S4-Community (Jest, Typen, Integration mit PostGIS).
 name: CI
 
 on:
@@ -17,6 +18,8 @@ permissions:
 jobs:
   lib:
     runs-on: ubuntu-latest
+    # hängt ein Schritt (Dienst startet nicht, Test wartet ewig), bricht der Job ab statt 6 h Minuten zu verbrennen
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -41,6 +44,7 @@ jobs:
     # Bekannte Lücken in ausgelieferten Abhängigkeiten (OWASP: von Anfang an automatisch prüfen).
     # Kritisch bricht den Build; alles darunter steht im Log und wird von Hand bewertet (erreichbar oder nicht).
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -60,6 +64,7 @@ jobs:
 
   s2-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16.16-trixie
@@ -107,6 +112,7 @@ jobs:
 
   s3:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # für den Integrationstest (echtes Postgres): Kasse, Bestand, Rechnungen, Fotos, Rabattcodes
     services:
       postgres:
@@ -117,7 +123,7 @@ jobs:
           POSTGRES_DB: shop_it
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U shop"
+          --health-cmd "pg_isready -h 127.0.0.1 -U shop -d shop_it"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -156,6 +162,21 @@ jobs:
 
   s4:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # für die Integrationstests (echtes Postgres mit PostGIS, gleiches Image wie backend/db/Dockerfile)
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+        env:
+          POSTGRES_USER: s4
+          POSTGRES_PASSWORD: s4
+          POSTGRES_DB: s4_it
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U s4 -d s4_it"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -171,6 +192,19 @@ jobs:
           npm ci
           npx jest
           npx tsc --noEmit -p tsconfig.build.json
+      - name: Backend Integrationstests
+        working-directory: skeletons/s4-community/backend
+        # wie tenant-init: migrations/NNN_*.sql der Reihe nach in eine frische DB, dann die Suites,
+        # die sonst ohne SHOP_IT_DB/COIN_IT_DB/IT_DB übersprungen werden (Shop, Coins, Beef, Erst-Anlage)
+        # Eigene DB aus template1 wie tenant-init: das PostGIS-Image legt in POSTGRES_DB schon Erweiterungen und das
+        # Schema "tiger" an, die Baseline will sie selbst anlegen.
+        run: |
+          docker exec -i ${{ job.services.postgres.id }} psql -q -U s4 -d postgres -c "CREATE DATABASE s4_test"
+          for f in migrations/[0-9][0-9][0-9]_*.sql; do
+            docker exec -i ${{ job.services.postgres.id }} psql -q -v ON_ERROR_STOP=1 -U s4 -d s4_test < "$f" > /dev/null
+          done
+          DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=s4 DB_PASSWORD=s4 DB_NAME=s4_test \
+            SHOP_IT_DB=s4_test COIN_IT_DB=s4_test IT_DB=1 npx jest --runInBand integration
       - name: Frontend (Typecheck)
         working-directory: skeletons/s4-community/frontend
         run: |
