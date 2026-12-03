@@ -36,7 +36,7 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 ## Prüfen
 - `npm test` (core, payment), `npm run typecheck`
 - Smoke-Test gegen den laufenden Stack (s. o.)
-- CI (`.github/workflows/ci.yml`) macht dasselbe bei Push/PR auf `main`: lib (typecheck, test, S2-Build je S1- und S2-Kunde), s2-smoke (`halde`, Postgres, `vite preview` mit `.github/ci/s2-preview.config.ts`), s3 (Backend `jest` + typecheck, Frontend `tsc` + lint), s4 (Backend `jest` + typecheck über `tsconfig.build.json`, Frontend `tsc`; Lint beider läuft als nicht-blockierender Bericht, da noch offene Meldungen). Neuer S1- oder S2-Kunde wird automatisch mitgebaut.
+- CI (`.github/workflows/ci.yml`) macht dasselbe bei Push/PR auf `main`: lib (typecheck, test, S2-Build je S1- und S2-Kunde), s2-smoke (`halde`, Postgres, `vite preview` mit `.github/ci/s2-preview.config.ts`), s3 (Backend `jest` + typecheck + lint + Integrationstest gegen Postgres, Frontend `tsc` + lint + test), s4 (Backend `jest` + typecheck über `tsconfig.build.json`, Frontend `tsc`; Lint beider läuft als nicht-blockierender Bericht, da noch offene Meldungen). Neuer S1- oder S2-Kunde wird automatisch mitgebaut.
 
 ## Arbeitsweise
 Ein Commit pro logischem Schritt, kein Push ohne Ansage.

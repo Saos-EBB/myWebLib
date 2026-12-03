@@ -107,6 +107,20 @@ jobs:
 
   s3:
     runs-on: ubuntu-latest
+    # für den Integrationstest (echtes Postgres): Kasse, Bestand, Rechnungen, Fotos, Rabattcodes
+    services:
+      postgres:
+        image: postgres:16.16-trixie
+        env:
+          POSTGRES_USER: shop
+          POSTGRES_PASSWORD: shop
+          POSTGRES_DB: shop_it
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U shop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -122,6 +136,16 @@ jobs:
           npm ci
           npx jest
           npm run typecheck
+          npx eslint "{src,test,scripts}/**/*.ts"
+      - name: Backend Integrationstest
+        working-directory: skeletons/s3-shop/backend
+        # wie ./dev.sh test: Migrationen in eine frische DB, dann die Integrations-Suite (wird sonst übersprungen)
+        run: |
+          for f in migrations/[0-9][0-9][0-9]_*.sql; do
+            docker exec -i ${{ job.services.postgres.id }} psql -q -v ON_ERROR_STOP=1 -U shop -d shop_it < "$f" > /dev/null
+          done
+          SHOP_IT_DB=shop_it DB_NAME=shop_it DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=shop DB_PASSWORD=shop \
+            APP_URL=http://localhost:4201 npx jest src/modules/core/shop/shop.integration --runInBand
       - name: Frontend
         working-directory: skeletons/s3-shop/frontend
         run: |
