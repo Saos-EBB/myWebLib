@@ -18,7 +18,7 @@ Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md). Starten und zurechtfin
 ```
 packages/core       Steckbrief-Schema (client.schema.json), Prüfung, Varianten, Theme-Tokens → CSS
 packages/payment    Zahlung: Interface, Stripe Checkout, Testkasse (fake)
-packages/mail       Mail-Rahmen im Kunden-Theme, Resend, Log-Mailer
+packages/mail       Mail-Rahmen im Kunden-Theme, SMTP, Resend, Log-Mailer
 webLab/web-kit      Browser-Helfer (DE/EN-Umschalter, Reveal, Scroll, Medienschutz), nur Quelltext
 webLab/face-dots    Foto → ausgeschnittenes Gesicht → Federpunkte/ASCII, nur Quelltext
 skeletons/s2-product  web/ (Vite), api/ (Nest), Dockerfile, compose.yml, smoke.mjs
