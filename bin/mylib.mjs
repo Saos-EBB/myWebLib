@@ -56,13 +56,19 @@ const stageTenant = () => {
 };
 // Domain statt ":80" = Betrieb
 const isDomain = (a) => Boolean(a) && !a.startsWith(":");
-// Port landet in der .env und in Compose, also nur Ziffern. s3/s4: HTTPS_PORT = Port + 1000, muss gültig bleiben.
+// Port landet in der .env und in Compose, also nur Ziffern. s2–s4: MAILPIT_PORT = Port + 2000 (s3/s4 auch HTTPS_PORT = Port + 1000), muss gültig bleiben.
 const port = (tier) => {
   const p = flag("port", "8080");
-  const max = tier === "s3" || tier === "s4" ? 64535 : 65535;
-  if (!/^\d{2,5}$/.test(p ?? "") || Number(p) < 1 || Number(p) > max) die(`--port: Zahl von 1 bis ${max}${max < 65535 ? " (HTTPS_PORT = Port + 1000)" : ""}`);
+  const max = tier === "s1" ? 65535 : 63535;
+  if (!/^\d{2,5}$/.test(p ?? "") || Number(p) < 1 || Number(p) > max) die(`--port: Zahl von 1 bis ${max}${max < 65535 ? " (MAILPIT_PORT = Port + 2000)" : ""}`);
   return p;
 };
+// Mail: SMTP (Postfach der Kundendomain) oder Resend (RESEND_API_KEY), SMTP geht vor. Beides leer: lokal fängt Mailpit
+// alles ab (compose.mail-dev.yml, nur bei `mylib up`), online ist eines von beiden Pflicht (mylib deploy prüft das).
+const mailEnv = (port) => [
+  "# Mail: SMTP (SMTP_PORT leer = 587 STARTTLS, 465 = TLS) oder Resend (RESEND_API_KEY), SMTP geht vor. Leer lassen = lokal Mailpit, online Pflicht",
+  `SMTP_HOST=`, `SMTP_PORT=`, `SMTP_USER=`, `SMTP_PASS=`, `RESEND_API_KEY=`, `MAIL_FROM=`, `MAILPIT_PORT=${Number(port) + 2000}`,
+];
 // Testschlüssel nur mit ausdrücklichem STRIPE_TEST_MODE=true (s3), sonst würden echte Bestellungen nie bezahlt
 const stripeTest = (e) => e.STRIPE_TEST_MODE !== "true" && [e.STRIPE_SECRET_KEY, e.STRIPE_PUBLISHABLE_KEY].some((k) => /^(sk|pk)_test_/.test(k ?? ""));
 
@@ -89,11 +95,12 @@ const TIERS = {
   s2: {
     dir: "s2-product",
     files: (prod) => ["compose.yml", ...(prod ? ["compose.prod.yml"] : [])],
+    mailDev: "compose.mail-dev.yml",
     env: (port) => [
       `COMPOSE_PROJECT_NAME=${slug}`, `CLIENT=clients/${slug}`, `DB_NAME=${slug.replace(/-/g, "_")}`, `DB_PASSWORD=${hex(16)}`,
       `WEB_PORT=${port}`, `PUBLIC_URL=http://localhost:${port}`, `PAYMENTS=fake`,
-      `ADMIN_PASSWORD=${hex(12)}`, `SESSION_SECRET=${hex(32)}`, `STRIPE_SECRET_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`,
-      "# Betrieb (mylib deploy): Domain, PUBLIC_URL=https://<Domain>, PAYMENTS=stripe, Stripe- und Resend-Keys",
+      `ADMIN_PASSWORD=${hex(12)}`, `SESSION_SECRET=${hex(32)}`, `STRIPE_SECRET_KEY=`, ...mailEnv(port),
+      "# Betrieb (mylib deploy): Domain, PUBLIC_URL=https://<Domain>, PAYMENTS=stripe, Stripe-Keys, SMTP-Zugang oder Resend-Key",
       `SITE_ADDRESS=`, `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../clients/${slug}/backups`, `BACKUP_PUSH_URL=`,
     ],
     ready: (e) => [
@@ -103,17 +110,18 @@ const TIERS = {
   s3: {
     dir: "s3-shop",
     files: () => ["deploy/compose.yml"],
+    mailDev: "deploy/compose.mail-dev.yml",
     // Pfade relativ zu deploy/ (Ordner der Compose-Datei). Lokal: Caddy ohne Zertifikat auf :80 → WEB_PORT.
     env: (port) => [
       `COMPOSE_PROJECT_NAME=${slug}`, `DB_NAME=${slug.replace(/-/g, "_")}`, `SITE_HOST=../../../clients/${slug}`,
       `SITE_ADDRESS=:80`, `HTTP_PORT=${port}`, `HTTPS_PORT=${Number(port) + 1000}`, `PUBLIC_URL=http://localhost:${port}`,
       `POSTGRES_PASSWORD=${hex(16)}`, `JWT_SECRET=${hex(32)}`, `APP_ENCRYPTION_KEY=${hex(32)}`, `ADMIN_EMAIL=`, `ADMIN_PASSWORD=${hex(12)}`,
       // shop00 startet ohne Stripe-Key nicht; lokal reicht ein Platzhalter (Checkout endet dann mit 503, es fließt nichts)
-      `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`,
+      `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, ...mailEnv(port),
       // Backend lehnt sk_test_ in Produktion ab (Platzhalter ausgenommen); true nur für bewussten Probebetrieb mit Testkeys
       `STRIPE_TEST_MODE=false`,
       `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`, `BACKUP_PUSH_URL=`, securityEmailLine(),
-      "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe- und Resend-Keys",
+      "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe-Keys, SMTP-Zugang oder Resend-Key",
     ],
     ready: (e) => [
       !e.STRIPE_SECRET_KEY || e.STRIPE_SECRET_KEY === STRIPE_PLACEHOLDER || !e.STRIPE_PUBLISHABLE_KEY || !e.STRIPE_WEBHOOK_SECRET ? "STRIPE_SECRET_KEY (echter Key, nicht der Platzhalter), STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET" : "",
@@ -125,6 +133,7 @@ const TIERS = {
   s4: {
     dir: "s4-community",
     files: () => ["deploy/compose.yml"],
+    mailDev: "deploy/compose.mail-dev.yml",
     // Pfade relativ zu deploy/. Eigener Stack pro Kunde (DB, Redis, MinIO), Mandant = clients/<slug>/tenant.json.
     env: (port) => [
       `COMPOSE_PROJECT_NAME=${slug}`, `TENANT=${slug}`, `CLIENT_HOST=../../../clients/${slug}`,
@@ -136,9 +145,9 @@ const TIERS = {
       // POST /setup verlangt diesen Token (Header x-setup-token), sonst könnte jeder vor mylib admin Owner werden
       `SETUP_TOKEN=${hex(32)}`,
       // YourBrand startet ohne Stripe-Key nicht; lokal reicht ein Platzhalter (Zahlungen scheitern dann, es fließt nichts)
-      `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, `RESEND_API_KEY=`, `MAIL_FROM=`, `CONTACT_EMAIL=`,
+      `STRIPE_SECRET_KEY=${STRIPE_PLACEHOLDER}`, `STRIPE_PUBLISHABLE_KEY=`, `STRIPE_WEBHOOK_SECRET=`, ...mailEnv(port), `CONTACT_EMAIL=`,
       `BACKUP_PASSPHRASE=${hex(24)}`, `BACKUP_DIR=../../../clients/${slug}/backups`, `BACKUP_PUSH_URL=`, securityEmailLine(),
-      "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe- (falls Modul payments) und Resend-Keys",
+      "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>, HTTP_PORT=80, HTTPS_PORT=443, Stripe- (falls Modul payments), SMTP-Zugang oder Resend-Key",
     ],
     ready: (e) => {
       // payments ist in allen YourBrand-Tiers an, außer tenant.json schaltet es ab
@@ -163,13 +172,15 @@ const tierOf = () => {
 };
 // prod: bei s2 mit compose.prod.yml (Caddy, Sicherung). down/logs/backup/admin nehmen es, sobald SITE_ADDRESS eine Domain ist.
 const isProd = () => isDomain(readEnv().SITE_ADDRESS);
-const composeRun = (prod, ...args) => {
+// Mailpit (compose.mail-dev.yml) nur lokal: nie bei deploy (prod) und nie, wenn SITE_ADDRESS eine Domain ist
+const composeCapture = (prod, args, stdio = "inherit") => {
   if (!existsSync(envFile)) die(`${envFile} fehlt (mylib env ${slug} legt sie an)`);
   const t = tierOf();
-  const files = t.files(prod).flatMap((f) => ["-f", join(root, "skeletons", t.dir, f)]);
-  const r = spawnSync("docker", ["compose", ...files, "--env-file", envFile, ...args], { stdio: "inherit" });
-  return r.status ?? 1;
+  const list = [...t.files(prod), ...(t.mailDev && !prod && !isProd() ? [t.mailDev] : [])];
+  const files = list.flatMap((f) => ["-f", join(root, "skeletons", t.dir, f)]);
+  return spawnSync("docker", ["compose", ...files, "--env-file", envFile, ...args], { stdio, encoding: "utf8" });
 };
+const composeRun = (prod, ...args) => composeCapture(prod, args).status ?? 1;
 const compose = (prod, ...args) => process.exit(composeRun(prod, ...args));
 
 function writeEnv() {
@@ -227,7 +238,14 @@ switch (cmd) {
       if (!lock.packages?.[`clients/${slug}`]) die(`@clients/${slug} fehlt in package-lock.json (npm ci im Docker-Build würde scheitern). Im Repo-Root: npm install --package-lock-only --ignore-scripts, Lockfile mit committen.`);
     }
     stageTenant();
-    compose(false, "up", "-d", "--build", "--wait");
+    const up = composeRun(false, "up", "-d", "--build", "--wait");
+    if (up !== 0) process.exit(up);
+    // Mailpit-Oberfläche (Port aus MAILPIT_PORT, ohne den Eintrag in älteren .env ein freier Port)
+    if (tierOf().mailDev && !isProd()) {
+      const out = composeCapture(false, ["port", "mailpit", "8025"], ["ignore", "pipe", "ignore"]).stdout?.trim();
+      const smtp = readEnv().SMTP_HOST;
+      if (out) console.log(`Mails: http://${out}${smtp ? ` (SMTP_HOST=${smtp} gesetzt, Mails gehen dorthin statt zu Mailpit)` : ""}`);
+    }
     break;
   }
   case "down": compose(isProd(), "down"); break;
@@ -239,7 +257,7 @@ switch (cmd) {
     const errs = [
       !isDomain(e.SITE_ADDRESS) ? "SITE_ADDRESS = Domain (z. B. halde.at)" : "",
       e.PUBLIC_URL !== `https://${domain}` ? `PUBLIC_URL muss https://${domain} sein` : "",
-      !s1 && (!e.RESEND_API_KEY || !e.MAIL_FROM) ? "RESEND_API_KEY und MAIL_FROM" : "",
+      !s1 && ((!e.SMTP_HOST && !e.RESEND_API_KEY) || !e.MAIL_FROM) ? "SMTP_HOST (SMTP-Postfach der Kundendomain, SMTP_USER/SMTP_PASS) oder RESEND_API_KEY, dazu MAIL_FROM" : "",
       !s1 && !e.BACKUP_DIR ? "BACKUP_DIR" : "",
       ...tierOf().ready(e),
     ].filter(Boolean);
