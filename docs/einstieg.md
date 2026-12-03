@@ -47,7 +47,7 @@ Danach im Browser `http://localhost:<port>` öffnen.
 | s1 | nichts weiter. Admin, Sicherung und API gibt es nicht. |
 | s2 | Verwaltung unter `/admin.html`, das Passwort ist `ADMIN_PASSWORD` in der `.env`. Zahlungen laufen lokal über die Testkasse (`PAYMENTS=fake`). |
 | s3 | `mylib admin <slug> <mail>` legt die Inhaberin an, Login unter `/login` |
-| s4 | `mylib admin <slug>` legt den Owner an. `/setup` verlangt den `SETUP_TOKEN` aus der `.env` (Header `x-setup-token`, im Web-Formular als Feld). Mails ohne Resend-Key stehen im Backend-Log (`mylib logs`). |
+| s4 | `mylib admin <slug>` legt den Owner an. `/setup` verlangt den `SETUP_TOKEN` aus der `.env` (Header `x-setup-token`, im Web-Formular als Feld). Ohne `SMTP_HOST` und Resend-Key stehen Mails im Backend-Log (`mylib logs`); lokal fängt Mailpit sie ab (`mylib up` zeigt die Adresse). |
 
 Alle Befehle (die Liste steht auch oben in `bin/mylib.mjs`):
 
@@ -74,7 +74,7 @@ packages/
   core/                Steckbrief: client.schema.json (Schema), src/types.ts (Typen),
                        src/client.ts (laden + prüfen), src/derive.ts (Theme → CSS, Varianten)
   payment/             Zahlung: Stripe + Testkasse (fake)
-  mail/                Mail-Rahmen im Kunden-Theme, Resend oder nur Log
+  mail/                Mail-Rahmen im Kunden-Theme, SMTP (nodemailer), Resend oder nur Log
 skeletons/
   s2-product/          s1 + s2 (siehe unten)
   s3-shop/             Kopie shop00: backend/ (Nest), frontend/ (Next.js), deploy/, dev.sh
