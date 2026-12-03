@@ -1,4 +1,5 @@
-# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), Audit (npm audit, kritisch bricht), S2-Smoke mit Postgres, S3-Shop (Jest, Typen, Lint).
+# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), Audit (npm audit, kritisch bricht), S2-Smoke mit Postgres,
+# S3-Shop (Jest, Typen, Lint, Integration mit Postgres), S4-Community (Jest, Typen, Integration mit PostGIS).
 name: CI
 
 on:
@@ -17,6 +18,8 @@ permissions:
 jobs:
   lib:
     runs-on: ubuntu-latest
+    # hängt ein Schritt (Dienst startet nicht, Test wartet ewig), bricht der Job ab statt 6 h Minuten zu verbrennen
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -41,6 +44,7 @@ jobs:
     # Bekannte Lücken in ausgelieferten Abhängigkeiten (OWASP: von Anfang an automatisch prüfen).
     # Kritisch bricht den Build; alles darunter steht im Log und wird von Hand bewertet (erreichbar oder nicht).
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -60,6 +64,7 @@ jobs:
 
   s2-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16.16-trixie
@@ -107,6 +112,7 @@ jobs:
 
   s3:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # für den Integrationstest (echtes Postgres): Kasse, Bestand, Rechnungen, Fotos, Rabattcodes
     services:
       postgres:
@@ -156,6 +162,7 @@ jobs:
 
   s4:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # für die Integrationstests (echtes Postgres mit PostGIS, gleiches Image wie backend/db/Dockerfile)
     services:
       postgres:
