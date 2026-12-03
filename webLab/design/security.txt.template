@@ -2,7 +2,8 @@
 # Pflicht laut RFC 9116: Contact und Expires. Expires weniger als ein Jahr in der Zukunft setzen
 # und vor Ablauf erneuern (Termin eintragen). Nur über https ausliefern, text/plain, UTF-8.
 # Diese Kommentarzeilen dürfen bleiben (# ist im Format erlaubt).
-Contact: mailto:<sicherheit@kundendomain.at>
+# Contact = Adresse des Dienstleisters, nicht des Kunden: Meldungen gehen zuerst dorthin und werden weitergegeben.
+Contact: mailto:<deine-sicherheitsadresse>
 Expires: <JJJJ-MM-TT>T00:00:00Z
 Preferred-Languages: de, en
 Canonical: https://<kundendomain.at>/.well-known/security.txt

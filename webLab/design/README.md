@@ -99,4 +99,4 @@ Herkunft: kev-active `src/contact/skull/skull-scene.ts:13` (Kopfkommentar).
 Eigene Fotos: Medienschutz (`protectMedia`) und keine erkennbaren Personen ohne Einverständnis (`COVER`/`FLAT` in `stylize.sh`). Herkunft: kev.dev `tools/`.
 
 ## security.txt
-**Wann:** jede Seite. Datei nach `public/.well-known/security.txt`, Platzhalter ersetzen. Pflichtfelder nach RFC 9116: `Contact` und `Expires` (unter einem Jahr, dann erneuern). Herkunft: RFC 9116, eigene Vorlage.
+**Wann:** jede Seite. Datei nach `public/.well-known/security.txt`, Platzhalter ersetzen. `Contact` ist die eigene Adresse als Dienstleister, nicht die des Kunden. Pflichtfelder nach RFC 9116: `Contact` und `Expires` (unter einem Jahr, dann erneuern). Herkunft: RFC 9116, eigene Vorlage.
