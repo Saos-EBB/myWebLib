@@ -1,4 +1,4 @@
-# Sicherungen vom Server wegholen
+# Sicherungen vom Server wegholen und Wiederherstellung proben
 
 `backup.sh` (S2, S3, S4) sichert jede Nacht nach `BACKUP_DIR` **auf demselben Server**. Fällt der Server aus oder übernimmt ihn jemand, sind die Sicherungen mit weg. `bin/backup-pull.sh` holt sie deshalb auf einen anderen Rechner: erst den eigenen PC, später einen Raspberry Pi (gleiches Skript).
 
@@ -93,6 +93,23 @@ Gleiches Skript, gleicher Schlüsselweg (eigener Schlüssel für den Pi, eigene 
 ```
 
 Ziel besser auf einen USB-Datenträger statt auf die SD-Karte legen.
+
+## Probe-Wiederherstellung (einmal im Monat)
+
+`backup.sh` prüft jede Nacht nur, ob die Sicherung lesbar ist. Ob sie sich wirklich einspielen lässt, zeigt `bin/backup-restore-test.sh`: neueste `db-*` aus dem Ordner in eine Wegwerf-Datenbank (Docker-Container, Daten nur im RAM), dann Tabellen und Zeilen zählen. Kein Fehler, aber 0 Tabellen oder 0 Zeilen gilt auch als Fehler. Der Container wird immer entfernt.
+
+```sh
+BACKUP_PASSPHRASE_FILE=~/.config/sicherung/halde.pass bin/backup-restore-test.sh ~/sicherungen/halde
+# S4 braucht das PostGIS-Image wie die db des Kunden:
+BACKUP_PASSPHRASE_FILE=~/.config/sicherung/kiez.pass bin/backup-restore-test.sh ~/sicherungen/kiez postgis/postgis:16-3.4
+```
+
+- Passphrase am besten als Datei mit Rechten 600 (`BACKUP_PASSPHRASE_FILE`), nicht in die Service-Datei schreiben.
+- Ausgabe: die fünf größten Tabellen und „Probe ok: … → N Tabellen, M Zeilen“. Die Zahl lohnt einen Blick: fällt sie plötzlich stark, stimmt etwas nicht.
+- Optional `RESTORE_PUSH_URL`: eigener Kuma-Push-Monitor mit Intervall gut einem Monat.
+- Braucht Docker und gpg auf dem Rechner, der prüft.
+
+systemd-Timer wie oben, nur mit `OnCalendar=monthly` und `ExecStart=%h/myweblib/bin/backup-restore-test.sh %h/sicherungen/halde` plus `Environment=BACKUP_PASSPHRASE_FILE=%h/.config/sicherung/halde.pass`.
 
 ## Wiederherstellen aus der Kopie
 
