@@ -1,6 +1,7 @@
 import { z, type ZodType } from "zod";
 import type { Log } from "./http/host";
 import type { Route } from "./http/router";
+import type { PoolClient } from "pg";
 import type { ModuleDb } from "./db/module-db";
 import { MODULE_NAME } from "./module";
 
@@ -17,6 +18,36 @@ export interface ModulKontext<C = unknown> {
   readonly db: ModuleDb | undefined;
   readonly secrets: Readonly<Record<string, string>>;
   readonly log: Log;
+  readonly events: Events;
+  readonly jobs: Jobs;
+}
+
+export interface Events {
+  /**
+   * Schreibt das Event in die Transaktion `c` des Moduls (aus ctx.db.tx). Es wird erst nach dem Commit verteilt;
+   * rollt die tx zurück, gibt es das Event nicht. Name muss in `events.sendet` stehen, Daten passen zum Schema.
+   */
+  senden(c: PoolClient, name: string, daten: unknown): Promise<void>;
+}
+
+export interface JobOptionen {
+  /** Mit policy short/singleton/stately: höchstens ein wartender Job pro Schlüssel. */
+  readonly schluessel?: string;
+  readonly startNachSekunden?: number;
+}
+
+export interface Jobs {
+  /** Stellt einen eigenen Job (`jobs.<name>`) in die Queue. Liefert die Job-ID oder null, wenn ein Job mit gleichem Schlüssel wartet. */
+  senden(name: string, daten?: object, opt?: JobOptionen): Promise<string | null>;
+}
+
+export interface JobDefinition<C = unknown> {
+  /** Muss idempotent sein: pg-boss liefert mindestens einmal. */
+  readonly handler: (daten: unknown, ctx: ModulKontext<C>) => Promise<void>;
+  /** Cron in der Zeitzone des Kernels (Standard Europe/Vienna). */
+  readonly cron?: string;
+  readonly policy?: "standard" | "short" | "singleton" | "stately";
+  readonly versuche?: number;
 }
 
 export type Aufbewahrung = "gesetzlich" | "bis-loeschung" | { readonly tage: number };
@@ -55,8 +86,11 @@ export interface ModulManifest<S extends ZodType = ZodType> {
   };
   readonly events?: {
     readonly sendet?: Readonly<Record<string, ZodType>>;
-    readonly hoert?: readonly string[];
+    /** Event-Name → Handler. Muss idempotent sein: Zustellung mindestens einmal. */
+    readonly hoert?: Readonly<Record<string, (daten: unknown, ctx: ModulKontext<z.output<S>>) => Promise<void>>>;
   };
+  /** Name → Job. Queue heißt `job.<modul>.<name>`. */
+  readonly jobs?: Readonly<Record<string, JobDefinition<z.output<S>>>>;
   readonly daten: "keine" | readonly DatenEintrag[];
   readonly export?: (personId: string, ctx: ModulKontext<z.output<S>>) => Promise<unknown>;
   readonly loeschen?: (personId: string, ctx: ModulKontext<z.output<S>>) => Promise<void>;
@@ -102,8 +136,14 @@ export const ManifestSchema = z.object({
   }).strict(),
   events: z.object({
     sendet: z.record(z.string().regex(EVENT, "Event als <modul>.<ereignis>"), schema).optional(),
-    hoert: z.array(z.string().regex(EVENT, "Event als <modul>.<ereignis>")).optional(),
+    hoert: z.record(z.string().regex(EVENT, "Event als <modul>.<ereignis>"), fn).optional(),
   }).strict().optional(),
+  jobs: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/, "Jobname a-z 0-9 -"), z.object({
+    handler: fn,
+    cron: z.string().regex(/^\S+( \S+){4,5}$/, "Cron mit 5 oder 6 Feldern").optional(),
+    policy: z.enum(["standard", "short", "singleton", "stately"]).optional(),
+    versuche: z.number().int().min(0).max(20).optional(),
+  }).strict()).optional(),
   daten: z.union([z.literal("keine"), z.array(DatenSchema).min(1)]),
   export: fn.optional(),
   loeschen: fn.optional(),

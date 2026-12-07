@@ -6,6 +6,7 @@ import { ModuleDb } from "./db/module-db";
 import { migrate } from "./db/migrator";
 import { resolve, type Resolved } from "./loader";
 import { pruefeManifest, type ModulKontext, type ModulManifest } from "./manifest";
+import { erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
 
 /**
  * Start: Manifeste + tenant.json → geprüfte, sortierte Module mit Kontext und ein Router (Handoff k02).
@@ -38,6 +39,8 @@ export interface Kernel {
   readonly router: Router;
   /** Alle Rechte der aktiven Module. */
   readonly rechte: ReadonlySet<string>;
+  /** Nur mit db. */
+  readonly queue: Queue | undefined;
   stoppen(): Promise<void>;
 }
 
@@ -46,7 +49,15 @@ export interface LadeOptionen {
   readonly tenant: unknown;
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** Ohne db: kein Migrieren, ctx.db bleibt leer (Tests, Ablaufplan ohne DB). */
-  readonly db?: { readonly migratorUrl: string; readonly modulUrl: string; readonly moduleSecret: string };
+  readonly db?: {
+    readonly migratorUrl: string;
+    /** Basis-URL ohne Benutzer; jedes Modul verbindet sich als eigene Rolle. */
+    readonly modulUrl: string;
+    readonly moduleSecret: string;
+    /** Als mylib_kernel: Queue, Cron, Outbox. */
+    readonly kernelUrl: string;
+  };
+  readonly zeitzone?: string;
   readonly log?: Log;
 }
 
@@ -114,12 +125,16 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   const router = new Router();
   const geladen: GeladenesModul[] = [];
   const pools: ModuleDb[] = [];
+  let queue: Queue | undefined;
   try {
     for (const { module: m, after } of reihenfolge) {
       const db = opt.db ? new ModuleDb({ url: opt.db.modulUrl, module: m.name, moduleSecret: opt.db.moduleSecret }) : undefined;
       if (db) pools.push(db);
       const modulLog: Log = (stufe, nachricht, daten) => log(stufe, nachricht, { modul: m.name, ...daten });
-      const kontext: ModulKontext = { name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog };
+      const kontext: ModulKontext = {
+        name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
+        events: erstelleEvents(m), jobs: erstelleJobs(m, () => queue?.boss),
+      };
       for (const route of m.routen(kontext)) {
         const p = route.pfad;
         if (!(p === `/api/${m.name}` || p.startsWith(`/api/${m.name}/`) || p === `/${m.name}` || p.startsWith(`/${m.name}/`))) {
@@ -139,7 +154,10 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
       geladen.push({ manifest: m, kontext, nach: after });
     }
     if (fehler.length) throw new KernelStartFehler(fehler);
+    // 7. Queue, Cron, Event-Verteiler (k04)
+    if (opt.db) queue = await starteQueue({ kernelUrl: opt.db.kernelUrl, module: geladen, log, zeitzone: opt.zeitzone });
   } catch (e) {
+    await queue?.stoppen().catch(() => {});
     await Promise.all(pools.map((p) => p.end()));
     throw e;
   }
@@ -149,7 +167,9 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     module: geladen,
     router,
     rechte: new Set(geladen.flatMap((g) => g.manifest.rechte)),
+    queue,
     async stoppen() {
+      await queue?.stoppen();
       await Promise.all(pools.map((p) => p.end()));
     },
   };

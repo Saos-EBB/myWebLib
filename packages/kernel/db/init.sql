@@ -8,3 +8,5 @@ SELECT format('ALTER DATABASE %I OWNER TO mylib_migrator', current_database()) \
 SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database()) \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO mylib_kernel', current_database()) \gexec
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
+-- Queue und Cron (pg-boss) gehören dem Kernel; Module kommen nur über den Kernel an Jobs (Handoff k04).
+CREATE SCHEMA kernel_queue AUTHORIZATION mylib_kernel;

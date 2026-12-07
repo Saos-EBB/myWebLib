@@ -18,7 +18,7 @@ const rechnungen = defineModul({
     { methode: "GET", pfad: "/api/rechnungen/einstellung", recht: "rechnungen.lesen", handler: () => ctx.config },
   ],
   migrationen: [], ui: { navigation: [{ label: "Rechnungen", pfad: "/rechnungen", recht: "rechnungen.lesen" }] },
-  events: { sendet: { "rechnungen.erstellt": z.object({ id: z.string() }) }, hoert: ["zahlung.eingegangen"] },
+  events: { sendet: { "rechnungen.erstellt": z.object({ id: z.string() }) }, hoert: { "zahlung.eingegangen": async () => {} } },
   daten: [{ tabelle: "rechnungen", personenbezug: ["name", "adresse"], zweck: "Rechnungsstellung", aufbewahrung: "gesetzlich" }],
   export: async () => ({}), loeschen: async () => {}, smoke: async () => {},
   secrets: ["RECHNUNG_SIGNATUR"],

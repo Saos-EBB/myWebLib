@@ -24,13 +24,13 @@ Der Kernel lädt ein Modul nur, wenn alle drei beantwortet sind.
 | `routen` | ja, darf `[]` | Datei mit Routen, jede mit Recht oder `oeffentlich` und zod-Schemas | Nachr. 39 (24 von 30) |
 | `migrationen` | ja, darf `[]` | Ordner mit `NNN.sql` (Migrator #47) | Nachr. 39 (26 von 30) |
 | `ui` | ja | `seiten`, `navigation`, `bloecke`, `layouts`, `admin` | Nachr. 39 (28 von 30), Nachr. 43 (Layouts) |
-| `events` | nein | `sendet`, `hoert`, je mit zod-Payload. Name `<modul>.<ereignis>` | Nachr. 39 (14 von 30) |
+| `events` | nein | `sendet`: Name → zod-Schema. `hoert`: Name → Handler `(daten, ctx)`, idempotent. Name `<modul>.<ereignis>` | Nachr. 39 (14 von 30), k04 |
 | `daten` | ja | Liste `{tabelle, personenbezug, zweck, aufbewahrung}` oder `'keine'`. Ohne `daten` lädt das Modul nicht | Nachr. 27, 39 (21 von 30) |
 | `export` | wenn `daten` ≠ `'keine'` | `(personId) => Promise<Daten>` (Art. 15) | Nachr. 19, 27 |
 | `loeschen` | wenn `daten` ≠ `'keine'` | `(personId) => Promise<void>` (Art. 17), bei `aufbewahrung: 'gesetzlich'` nur pseudonymisieren/sperren | Nachr. 19, 27 |
 | `smoke` | ja | Selbsttest nach dem Deploy, rot = Deploy fehlgeschlagen | Nachr. 27 |
 | `secrets` | nein | Namen von Umgebungsvariablen, der Kernel prüft beim Start | Nachr. 39 (neues Feld) |
-| `jobs` | nein | Queue-Jobs und Cron, laufen über pg-boss im Kernel | Nachr. 39 (neues Feld), Nachr. 45 |
+| `jobs` | nein | Name → `{ handler, cron?, policy?, versuche? }`, läuft über pg-boss im Kernel, Cron in Europe/Vienna | Nachr. 39 (neues Feld), Nachr. 45, k04 |
 | `ports` | nein | **Vorschlag, nicht im Chat entschieden:** synchrone Funktionen für andere Module | siehe unten |
 
 Was nur ein Modul braucht, gehört ins Modul, nicht ins Manifest (Nachr. 37).
@@ -62,13 +62,13 @@ export const Manifest = z.object({
   migrationen: z.union([z.string(), z.tuple([])]),
   ui: z.object({ seiten: z.string().optional(), navigation: z.array(z.object({ label: z.string(), pfad: z.string(), recht: Recht.optional() })).default([]),
                  bloecke: z.string().optional(), layouts: z.string().optional(), admin: z.string().optional() }),
-  events: z.object({ sendet: z.record(z.instanceof(z.ZodType)), hoert: z.array(z.string()) }).optional(),
+  events: z.object({ sendet: z.record(z.instanceof(z.ZodType)), hoert: z.record(z.function()) }).optional(),
   daten: Daten,
   export: z.function().optional(),
   loeschen: z.function().optional(),
   smoke: z.string(),
   secrets: z.array(z.string().regex(/^[A-Z][A-Z0-9_]*$/)).default([]),
-  jobs: z.string().optional(),
+  jobs: z.record(z.object({ handler: z.function(), cron: z.string().optional(), policy: z.enum(['standard', 'short', 'singleton', 'stately']).optional() })).optional(),
 }).superRefine((m, ctx) => {
   // export/loeschen Pflicht bei Personendaten; Rechte und Events mit eigenem Präfix
 });
@@ -104,9 +104,9 @@ Ein Modul ist aktiv, wenn es als Schlüssel in `module` steht. Der Wert wird geg
 | | Zweck | Handoff |
 |---|---|---|
 | `ctx.db` | Pool als Modul-Rolle, `search_path` = eigenes Schema, `tx(userId, fn)` | #47 (fertig) |
-| `ctx.config` | geprüfte Config aus tenant.json | k02 |
-| `ctx.events` | `senden(name, payload)`, Hörer aus Manifest | k04 |
-| `ctx.jobs` | pg-boss, Jobnamen `<modul>.<job>` | k04 |
+| `ctx.config` | geprüfte Config aus tenant.json | k02 (fertig) |
+| `ctx.events` | `senden(client, name, daten)` in der eigenen tx, verteilt nach dem Commit | k04 (fertig) |
+| `ctx.jobs` | `senden(name, daten, { schluessel?, startNachSekunden? })`, Queue `job.<modul>.<name>` | k04 (fertig) |
 | `ctx.ports` | synchrone Aufrufe anderer Module (Vorschlag) | k04 |
 | `ctx.mail` | `senden(vorlage, an, daten)` | k10 |
 | `ctx.echtzeit` | `an(userId \| rolle, event, daten)` per SSE | k08 |

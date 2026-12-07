@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02). Events/Queue (k04) folgen.
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04). Ablaufplan (k03) folgt.
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -10,7 +10,15 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Rechte und gesendete Events beginnen mit `<name>.`. Bei `daten` ≠ `"keine"` sind `export` und `loeschen` Pflicht. Ohne `daten` lädt das Modul nicht.
 - `ladeKernel({ manifeste, tenant, env, db? })`: prüft Manifeste und `tenant.json` (`{ "module": { "<name>": {config} } }`), sortiert (Loader), prüft Config gegen `config` (ohne Schema: leeres strict-Objekt) und `secrets` gegen die Umgebung, migriert (nur mit `db`), baut `ctx` und hängt Routen ein. Routen nur unter `/api/<name>` oder `/<name>`, Rechte nur aus `rechte`. Sammelt alle Fehler und wirft einen `KernelStartFehler`.
 - Den Host baut die App: `erstelleHost({ router: kernel.router, … })`.
-- Noch nicht: Strukturtest „kein Modul importiert ein anderes“ (kommt mit dem ersten Modul-Ordner), events/jobs verdrahten (k04).
+- Noch nicht: Strukturtest „kein Modul importiert ein anderes“ (kommt mit dem ersten Modul-Ordner).
+
+## Events, Queue, Cron (`src/queue.ts`, `db/kernel/002.sql`, Handoff k04)
+- pg-boss 12 im Schema `kernel_queue` (legt `db/init.sql` an, gehört `mylib_kernel`; pg-boss mit `createSchema: false`). Kein Redis.
+- Senden: `ctx.events.senden(c, name, daten)` mit dem Client aus `ctx.db.tx`. Prüft Name (`events.sendet`) und Daten (zod), dann `kernel.sende_event()` → `kernel.outbox` in derselben tx. Die Funktion lässt nur Events mit dem Präfix der eigenen Rolle zu (`session_user`).
+- Verteilen: der Kernel (als `mylib_kernel`) löscht Outbox-Zeilen und legt je Hörer einen Job `ev.<hoerer>.<event>` an, in einer tx (pg-boss `send` mit `db`). Ausgelöst per `LISTEN kernel_outbox`, alle 5 s als Netz.
+- Zustellung und Jobs: mindestens einmal. Handler müssen idempotent sein. Nach 5 (Events) bzw. `versuche` (Jobs) Fehlversuchen landet der Job in `kernel.tot`.
+- Jobs: `jobs: { name: { handler, cron?, policy?, versuche? } }`, Queue `job.<modul>.<name>`. `schluessel` verhindert Doppel nur mit policy `short`/`singleton`/`stately`. Cron ohne Angabe in Europe/Vienna.
+- pg-boss ist nur als ESM verfügbar: Typen per `import type … with { "resolution-mode": "import" }`, geladen per `await import()`.
 
 ## Loader (`src/loader.ts`)
 - `resolve(active, found)`: Kahn, Gleichstand alphabetisch, `after` = braucht + aktive nutzt. Fehler als `ModuleError`.

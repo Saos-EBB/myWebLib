@@ -8,3 +8,5 @@ export { Router, RoutenFehler, METHODEN, type Methode, type Route, type Treffer 
 export { Antwort, erstelleHost, jsonLog, STANDARD_LIMITS, type Anfrage, type Host, type HostOptionen, type Limits, type Log, type Nutzer } from "./http/host";
 export { defineModul, pruefeManifest, ManifestSchema, type ModulManifest, type ModulKontext, type DatenEintrag, type Aufbewahrung, type NavigationsEintrag } from "./manifest";
 export { ladeKernel, leseTenant, TenantSchema, KernelStartFehler, type Kernel, type GeladenesModul, type LadeOptionen, type Tenant } from "./kernel";
+export { starteQueue, erstelleEvents, erstelleJobs, evQueue, jobQueue, EventFehler, QUEUE_SCHEMA, type Queue, type QueueOptionen } from "./queue";
+export type { Events, Jobs, JobOptionen, JobDefinition } from "./manifest";

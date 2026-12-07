@@ -9,6 +9,7 @@ import { migrate, MigrationError, type MigrateModule } from "./migrator";
 import { ModuleDb } from "./module-db";
 import { ladeKernel } from "../kernel";
 import { defineModul } from "../manifest";
+import { z } from "zod";
 
 // Braucht einen Postgres-Superuser: KERNEL_TEST_PG=postgres://postgres:pw@localhost:5432/postgres
 // Ohne die Variable werden die Tests übersprungen (CI-Job "kernel" setzt sie).
@@ -16,11 +17,12 @@ const ADMIN = process.env.KERNEL_TEST_PG;
 const skip = ADMIN ? false : "KERNEL_TEST_PG nicht gesetzt";
 const DB = "kernel_migrator_test";
 const SECRET = "s".repeat(40);
-const ROLES = ["shop", "blog", "evil", "member", "nomig", "mail_eingang", "mylib_kernel", "mylib_migrator"];
+const ROLES = ["shop", "blog", "evil", "member", "nomig", "mail_eingang", "verkauf", "rechnung", "mylib_kernel", "mylib_migrator"];
 
 let dir = "";
 let dbUrl = "";       // Basis-URL der Test-DB ohne Benutzer
 let migratorUrl = "";
+let kernelUrl = "";
 
 async function admin(sql: string, db = "postgres") {
   const u = new URL(ADMIN!); u.pathname = `/${db}`;
@@ -50,6 +52,8 @@ before(async () => {
   dbUrl = base.toString();
   const m = new URL(dbUrl); m.username = "mylib_migrator"; m.password = "mig";
   migratorUrl = m.toString();
+  const k = new URL(dbUrl); k.username = "mylib_kernel"; k.password = "ker";
+  kernelUrl = k.toString();
   dir = mkdtempSync(join(tmpdir(), "kernel-mig-"));
   sqlFile("shop", 1, "-- legt orders an\nCREATE TABLE orders (id int PRIMARY KEY, owner uuid);\nGRANT SELECT, INSERT ON orders TO shop;\n");
   sqlFile("blog", 1, "-- legt posts an\nCREATE TABLE posts (id int PRIMARY KEY);\nGRANT SELECT ON posts TO blog;\n");
@@ -69,10 +73,11 @@ test("migriert Kernel und Module, zweiter Lauf ändert nichts", { skip }, async 
   const lines: string[] = [];
   await migrate({ url: migratorUrl, moduleSecret: SECRET, modules: mods(), log: (l) => lines.push(l) });
   assert.deepEqual(lines, ["Migration kernel/001: kernel.current_user_id() liest den User der laufenden Transaktion",
+    "Migration kernel/002: kernel.outbox und kernel.sende_event(): Events landen in der Transaktion des Moduls, der Kernel verteilt sie nach dem Commit",
     "Migration shop/001: legt orders an", "Migration blog/001: legt posts an"]);
-  assert.equal(await count(), 3);
+  assert.equal(await count(), 4);
   await run();
-  assert.equal(await count(), 3);
+  assert.equal(await count(), 4);
   const owner = (await admin("SELECT tableowner FROM pg_tables WHERE schemaname = 'shop' AND tablename = 'orders'", DB)).rows[0].tableowner;
   assert.equal(owner, "mylib_migrator");
 });
@@ -104,7 +109,7 @@ test("geänderte, fehlende und kaputte Dateien brechen ab", { skip }, async () =
 
   sqlFile("blog", 2, "-- kaputt\nCREATE TABLE ok_vorher (id int);\nCREATE TABLE kaputt (;\n");
   await assert.rejects(run(), (e: any) => e instanceof MigrationError && /blog\/002 fehlgeschlagen/.test(e.message));
-  assert.equal(await count(), 3);
+  assert.equal(await count(), 4);
   const t = await admin("SELECT count(*) AS n FROM pg_tables WHERE schemaname = 'blog' AND tablename = 'ok_vorher'", DB);
   assert.equal(Number(t.rows[0].n), 0);
   rmSync(join(dir, "blog", "002.sql"));
@@ -138,7 +143,7 @@ test("Modul ohne Migrationen bekommt Rolle und Schema, aber keinen Zugriff auf k
 
 test("zwei Migratoren gleichzeitig: einer wartet, beide fertig, nichts doppelt", { skip }, async () => {
   await Promise.all([run(), run()]);
-  assert.equal(Number((await admin("SELECT count(*) AS n FROM kernel.migrations WHERE module IN ('kernel','shop','blog')", DB)).rows[0].n), 3);
+  assert.equal(Number((await admin("SELECT count(*) AS n FROM kernel.migrations WHERE module IN ('kernel','shop','blog')", DB)).rows[0].n), 4);
 });
 
 test("zu kurzes Modul-Secret wird abgelehnt", { skip }, async () => {
@@ -158,7 +163,7 @@ test("Modul mit Bindestrich: Rolle und Schema mit Unterstrich, ladeKernel migrie
   });
   const k = await ladeKernel({
     manifeste: [modul], tenant: { module: { "mail-eingang": {} } }, log: () => {},
-    db: { migratorUrl, modulUrl: dbUrl, moduleSecret: SECRET },
+    db: { migratorUrl, modulUrl: dbUrl, moduleSecret: SECRET, kernelUrl },
   });
   try {
     const db = k.module[0]!.kontext.db!;
@@ -167,6 +172,77 @@ test("Modul mit Bindestrich: Rolle und Schema mit Unterstrich, ladeKernel migrie
     assert.equal(n.rows[0].n, 1);
     const schema = (await admin("SELECT schema_name FROM information_schema.schemata WHERE schema_name = 'mail_eingang'", DB)).rowCount;
     assert.equal(schema, 1);
+  } finally {
+    await k.stoppen();
+  }
+});
+
+async function warte(bis: () => Promise<boolean>, ms = 15_000) {
+  const ende = Date.now() + ms;
+  while (Date.now() < ende) { if (await bis()) return; await new Promise((r) => setTimeout(r, 100)); }
+  throw new Error("Zeitüberschreitung");
+}
+
+test("Events über die Outbox, Jobs mit Schlüssel, Cron (k04)", { skip }, async () => {
+  sqlFile("verkauf", 1, "-- bestellungen\nCREATE TABLE bestellungen (id int PRIMARY KEY);\nGRANT SELECT, INSERT ON bestellungen TO verkauf;\n");
+  sqlFile("rechnung", 1, "-- rechnungen\nCREATE TABLE rechnungen (bestellung int PRIMARY KEY);\nCREATE TABLE laeufe (n int);\nGRANT SELECT, INSERT ON rechnungen, laeufe TO rechnung;\n");
+  const jobLaeufe: unknown[] = [];
+  const verkauf = defineModul({
+    name: "verkauf", version: "0.1.0", zweck: "Bestellt.", braucht: [], rechte: [], routen: () => [],
+    migrationen: join(dir, "verkauf"), ui: {}, daten: "keine", smoke: async () => {},
+    events: { sendet: { "verkauf.bestellt": z.object({ id: z.number().int() }) } },
+  });
+  const rechnung = defineModul({
+    name: "rechnung", version: "0.1.0", zweck: "Schreibt Rechnungen.", braucht: [], rechte: [], routen: () => [],
+    migrationen: join(dir, "rechnung"), ui: {}, daten: "keine", smoke: async () => {},
+    events: { hoert: { "verkauf.bestellt": async (d, ctx) => {
+      const { id } = d as { id: number };
+      await ctx.db!.tx(null, (c) => c.query("INSERT INTO rechnungen VALUES ($1) ON CONFLICT DO NOTHING", [id]));
+    } } },
+    jobs: {
+      mahnen: { policy: "short", handler: async (d) => { jobLaeufe.push(d); } },
+      aufraeumen: { cron: "0 3 * * *", handler: async () => {} },
+    },
+  });
+  const k = await ladeKernel({
+    manifeste: [verkauf, rechnung], tenant: { module: { verkauf: {}, rechnung: {} } }, log: () => {},
+    db: { migratorUrl, modulUrl: dbUrl, moduleSecret: SECRET, kernelUrl },
+  });
+  try {
+    const v = k.module.find((m) => m.manifest.name === "verkauf")!.kontext;
+    const r = k.module.find((m) => m.manifest.name === "rechnung")!.kontext;
+    const rechnungen = async () => (await admin("SELECT bestellung FROM rechnung.rechnungen ORDER BY 1", DB)).rows.map((x) => x.bestellung);
+
+    // 1. Event nach Commit zugestellt
+    await v.db!.tx(null, async (c) => { await c.query("INSERT INTO bestellungen VALUES (1)"); await v.events.senden(c, "verkauf.bestellt", { id: 1 }); });
+    await warte(async () => (await rechnungen()).length === 1);
+
+    // 2. Rollback: kein Event
+    await assert.rejects(v.db!.tx(null, async (c) => { await v.events.senden(c, "verkauf.bestellt", { id: 2 }); throw new Error("abbruch"); }), /abbruch/);
+    await k.queue!.verteilen();
+    assert.equal(Number((await admin("SELECT count(*) AS n FROM kernel.outbox", DB)).rows[0].n), 0);
+
+    // 3. fremdes Präfix direkt per SQL, unbekanntes Event, falsche Daten
+    await assert.rejects(r.db!.tx(null, (c) => c.query("SELECT kernel.sende_event('verkauf.bestellt', '{}')")), (e: any) => e.code === "42501");
+    await assert.rejects(v.db!.tx(null, (c) => v.events.senden(c, "verkauf.storniert", {})), /sendet 'verkauf.storniert' nicht/);
+    await assert.rejects(v.db!.tx(null, (c) => v.events.senden(c, "verkauf.bestellt", { id: "x" })), /expected number/);
+
+    // 4. Job mit Schlüssel auf policy short: zweiter wartender Job wird nicht angelegt
+    const a = await r.jobs.senden("mahnen", { n: 1 }, { schluessel: "B-1", startNachSekunden: 60 });
+    const b = await r.jobs.senden("mahnen", { n: 2 }, { schluessel: "B-1", startNachSekunden: 60 });
+    assert.ok(a);
+    assert.equal(b, null);
+    await r.jobs.senden("mahnen", { n: 3 });
+    await warte(async () => jobLaeufe.length === 1);
+    assert.deepEqual(jobLaeufe, [{ n: 3 }]);
+    await assert.rejects(r.jobs.senden("gibtsnicht"), /keinen Job 'gibtsnicht'/);
+
+    // 5. Cron eingetragen, in Wiener Zeit
+    const plaene = await k.queue!.boss.getSchedules();
+    const p = plaene.find((x) => x.name === "job.rechnung.aufraeumen");
+    assert.equal(p?.cron, "0 3 * * *");
+    assert.equal(p?.options?.tz, "Europe/Vienna");
+    assert.deepEqual(await rechnungen(), [1]);
   } finally {
     await k.stoppen();
   }
