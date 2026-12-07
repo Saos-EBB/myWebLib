@@ -65,10 +65,10 @@ describe("ladeKernel", () => {
       tenant: { slug: "x", module: { rechnungen: { zahlungszielTage: 30 }, kunden: {} } },
       env, log: () => {},
     });
-    assert.deepEqual(k.module.map((m) => m.manifest.name), ["kunden", "rechnungen"]);
-    assert.deepEqual(k.module[1]!.nach, ["kunden"]);
-    assert.deepEqual(k.module[1]!.kontext.config, { nummernPrefix: "RE-", zahlungszielTage: 30 });
-    assert.deepEqual(k.module[1]!.kontext.secrets, { RECHNUNG_SIGNATUR: "geheim" });
+    assert.deepEqual(k.module.map((m) => m.manifest.name), ["konto", "kunden", "rechnungen"]);
+    assert.deepEqual(k.module[2]!.nach, ["kunden"]);
+    assert.deepEqual(k.module[2]!.kontext.config, { nummernPrefix: "RE-", zahlungszielTage: 30 });
+    assert.deepEqual(k.module[2]!.kontext.secrets, { RECHNUNG_SIGNATUR: "geheim" });
     assert.deepEqual([...k.rechte].sort(), ["kernel.admin", "rechnungen.erstellen", "rechnungen.lesen"]);
 
     const host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: async () => ({ id: "u", rechte: k.rechte }) });

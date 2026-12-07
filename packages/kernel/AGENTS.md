@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Kernel-Basis fertig; k05 ff. in eigenen Threads. Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritt 1 (k05: Nutzer, Sitzungen, Login). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -10,6 +10,14 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Rechte und gesendete Events beginnen mit `<name>.`. Bei `daten` ≠ `"keine"` sind `export` und `loeschen` Pflicht. Ohne `daten` lädt das Modul nicht.
 - `ladeKernel({ manifeste, tenant, env, db? })`: prüft Manifeste und `tenant.json` (`{ "module": { "<name>": {config} } }`), sortiert (Loader), prüft Config gegen `config` (ohne Schema: leeres strict-Objekt) und `secrets` gegen die Umgebung, migriert (nur mit `db`), baut `ctx` und hängt Routen ein. Routen nur unter `/api/<name>` oder `/<name>`, Rechte nur aus `rechte`. Sammelt alle Fehler und wirft einen `KernelStartFehler`.
 - Den Host baut die App: `erstelleHost({ router: kernel.router, … })`.
+
+## Konto (`src/konto/`, `db/konto/`, Handoff k05)
+- Gebaut als Modul `konto` (eigenes Schema und Rolle, Events `konto.angelegt`/`konto.geloescht`). `ladeKernel` lädt es immer und zuerst; ein fremdes Modul namens `konto` lädt nicht. Config optional unter `tenant.module.konto` (`registrierung` aus, `hibp` an, `sitzungTage` 14, `cookieUnsicher` aus). Module dürfen `konto` in `braucht` nennen.
+- Sitzung: Cookie `mylib_sitzung` (HttpOnly, SameSite=Lax, Secure) mit 32-Byte-Zufallstoken, in `konto.sitzungen` nur dessen SHA-256. Kein JWT: Abmelden wirkt sofort. Abgelaufene löscht der Job `sitzungen-aufraeumen` (03:17).
+- Host verdrahten: `erstelleHost({ router: kernel.router, authentifiziere: kernel.authentifiziere })`.
+- Passwort: scrypt N=2^15 aus `node:crypto`, Format `scrypt$N$salt$hash`. Unbekannte Mail rechnet einen Dummy-Hash (gleich schnell, gleiche Meldung). Registrierung: Hash zuerst, gleiche Antwort 202 für neu und vorhanden, HIBP fail-open mit 2 s Timeout.
+- Routen: `POST /api/konto/anmelden`, `POST /api/konto/abmelden`, `GET /api/konto/ich` (401 ohne Sitzung), `POST /api/konto/registrieren`.
+- Noch nicht: Rollen/Rechte (Nutzer haben vorerst keine Rechte), Setup-Token, TOTP, Passkeys, Admin, Bestätigungsmail (k10), Login-Drossel (k13).
 
 ## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
 - `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.
@@ -63,4 +71,4 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - `.sql` mit LF einchecken (`.gitattributes`), sonst ändert sich die Checksumme.
 
 ## Tests
-`npm test -w packages/kernel` (Node 26). Die DB-Tests brauchen `KERNEL_TEST_PG` (Superuser-URL, z. B. `postgres://postgres:pw@localhost:5432/postgres`), sonst werden sie übersprungen. Sie legen die DB `kernel_migrator_test` und die Rollen `mylib_*`, `shop`, `blog`, `evil` an und räumen sie wieder ab: nicht gegen eine Instanz laufen lassen, die diese Namen nutzt.
+`npm test -w packages/kernel` (Node 26). Die DB-Tests brauchen `KERNEL_TEST_PG` (Superuser-URL, z. B. `postgres://postgres:pw@localhost:5432/postgres`), sonst werden sie übersprungen. Die Dateien laufen nacheinander (`--test-concurrency=1`), weil Rollen für die ganze Instanz gelten. Sie legen die DBs `kernel_migrator_test`, `kernel_konto_test` und die Rollen `mylib_*`, `konto`, `shop`, `blog`, `evil`, `hoerer` an und räumen sie wieder ab: nicht gegen eine Instanz laufen lassen, die diese Namen nutzt.

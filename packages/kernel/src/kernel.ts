@@ -8,6 +8,12 @@ import { resolve, type Resolved } from "./loader";
 import { pruefeManifest, type ModulKontext, type ModulManifest } from "./manifest";
 import { ablaufplanRoute, erstelleAblaufplan, type Ablaufplan } from "./ablaufplan";
 import { erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
+import type { IncomingMessage } from "node:http";
+import type { Nutzer } from "./http/host";
+import { authentifiziere, konto, type KontoConfig } from "./konto";
+
+/** Gehören zum Kernel: immer aktiv, starten zuerst, ihr Name ist für Module gesperrt. Config optional in tenant.json. */
+const KERNEL_MODULE: readonly ModulManifest<any>[] = [konto];
 import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
 
 /**
@@ -47,6 +53,8 @@ export interface Kernel {
   readonly queue: Queue | undefined;
   /** k03: aus den geladenen Modulen erzeugt, auch unter GET /api/kernel/ablaufplan (Recht kernel.admin). */
   readonly ablaufplan: Ablaufplan;
+  /** Für erstelleHost: Session-Cookie → Nutzer (k05). */
+  authentifiziere(req: IncomingMessage): Promise<Nutzer | null>;
   /** k14: smoke() aller Module in Startreihenfolge, auch unter POST /api/kernel/smoke (Recht kernel.admin). */
   smoke(timeoutMs?: number): Promise<SmokeBericht>;
   stoppen(): Promise<void>;
@@ -87,7 +95,10 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   const fehler: string[] = [];
 
   // 1. Manifeste
+  const kernelNamen = new Set(KERNEL_MODULE.map((m) => m.name));
   for (const m of opt.manifeste) {
+    const name = (m as { name?: unknown }).name;
+    if (typeof name === "string" && kernelNamen.has(name)) fehler.push(`Modul '${name}': Name gehört zum Kernel`);
     for (const z of pruefeManifest(m)) fehler.push(`Modul '${(m as { name?: unknown }).name ?? "?"}': ${z}`);
   }
   // 2. tenant.json
@@ -97,9 +108,15 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   const tenant = t.data!;
 
   // 3. Reihenfolge (wirft bei unbekanntem, fehlendem braucht, Zyklus)
+  // Kernel-Module sind immer aktiv und stehen vorne; Module dürfen sie trotzdem in braucht nennen.
   let reihenfolge: Resolved<ModulManifest>[];
   try {
-    reihenfolge = resolve(Object.keys(tenant.module), opt.manifeste as ModulManifest[]);
+    const aktiv = [...new Set([...kernelNamen, ...Object.keys(tenant.module)])];
+    const sortiert = resolve(aktiv, [...KERNEL_MODULE, ...opt.manifeste] as ModulManifest[]);
+    reihenfolge = [
+      ...KERNEL_MODULE.map((k) => sortiert.find((r) => r.module.name === k.name)!),
+      ...sortiert.filter((r) => !kernelNamen.has(r.module.name)),
+    ];
   } catch (e) {
     throw new KernelStartFehler([(e as Error).message]);
   }
@@ -182,6 +199,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     throw e;
   }
 
+  const kontoKontext = geladen.find((g) => g.manifest.name === konto.name)!.kontext as ModulKontext<KontoConfig>;
   log("info", "Kernel geladen", { module: geladen.map((g) => g.manifest.name) });
   return {
     module: geladen,
@@ -189,6 +207,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     rechte: new Set(["kernel.admin", ...geladen.flatMap((g) => g.manifest.rechte)]),
     queue,
     ablaufplan: ablaufplan!,
+    authentifiziere: (req) => authentifiziere(kontoKontext, req),
     smoke: (timeoutMs) => fuehreSmokeAus(geladen, timeoutMs),
     async stoppen() {
       await queue?.stoppen();

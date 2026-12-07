@@ -29,7 +29,7 @@ describe("Smoke-Runner (k14)", () => {
     assert.deepEqual(reihe, ["aa", "bb"]);
     assert.equal(b.ok, false);
     assert.deepEqual(b.ergebnisse.map((e) => [e.modul, e.ok, e.fehler]), [
-      ["aa", true, undefined], ["bb", false, "Tabelle fehlt"], ["cc", false, "Zeitüberschreitung nach 50 ms"],
+      ["konto", true, undefined], ["aa", true, undefined], ["bb", false, "Tabelle fehlt"], ["cc", false, "Zeitüberschreitung nach 50 ms"],
     ]);
   });
 
@@ -45,7 +45,7 @@ describe("Smoke-Runner (k14)", () => {
       rot = true;
       const r = await fetch(url, { method: "POST" });
       assert.equal(r.status, 503);
-      assert.equal((await r.json()).ergebnisse[0].fehler, "x");
+      assert.equal((await r.json()).ergebnisse.find((e: { modul: string }) => e.modul === "aa").fehler, "x");
       rechte = new Set();
       assert.equal((await fetch(url, { method: "POST" })).status, 403);
     } finally {

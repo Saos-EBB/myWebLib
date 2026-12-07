@@ -1,0 +1,154 @@
+import type { IncomingMessage } from "node:http";
+import { join } from "node:path";
+import { z } from "zod";
+import type { ModuleDb } from "../db/module-db";
+import { Antwort, type Nutzer } from "../http/host";
+import { HttpFehler } from "../http/fehler";
+import { defineModul, type ModulKontext } from "../manifest";
+import { cookieLoeschen, cookieSetzen, leseCookie, neuerToken, tokenHash } from "./cookie";
+import { dummyHash, hashePasswort, passwortGeleakt, pruefePasswort, PASSWORT_MAX, PASSWORT_MIN } from "./passwort";
+
+/**
+ * Konto (Handoff k05): der Kernel besitzt die Nutzer. Gebaut als Modul `konto` mit eigenem Schema und eigener Rolle,
+ * damit es dieselben Wege nutzt wie jedes Modul (Migrator, ctx.db, Events `konto.*`). Der Kernel lädt es immer zuerst.
+ */
+
+export const KontoConfig = z.object({
+  /** Offene Registrierung. Aus: Konten legt nur der Owner an (Admin, Schritt 5). */
+  registrierung: z.boolean().default(false),
+  /** Neue Passwörter gegen Pwned Passwords prüfen (nur 5 Zeichen des SHA-1 gehen raus). */
+  hibp: z.boolean().default(true),
+  sitzungTage: z.number().int().min(1).max(90).default(14),
+  /** Nur lokal über http: Cookie ohne Secure. */
+  cookieUnsicher: z.boolean().default(false),
+}).strict();
+export type KontoConfig = z.output<typeof KontoConfig>;
+type Ctx = ModulKontext<KontoConfig>;
+
+const Email = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
+const Passwort = z.string().min(PASSWORT_MIN, `mindestens ${PASSWORT_MIN} Zeichen`).max(PASSWORT_MAX);
+const FALSCH = "E-Mail oder Passwort stimmt nicht";
+export const REGISTRIERT = { nachricht: "Wenn die Adresse gültig ist, ist das Konto angelegt." } as const;
+
+function db(ctx: Ctx): ModuleDb {
+  if (!ctx.db) throw new HttpFehler("intern", "Kernel ohne DB gestartet");
+  return ctx.db;
+}
+
+/** Wirft 400, wenn das Passwort in Leaks vorkommt. Dienst weg → durchlassen und loggen. */
+export async function pruefeNeuesPasswort(ctx: Ctx, pw: string): Promise<void> {
+  if (!ctx.config.hibp) return;
+  const geleakt = await passwortGeleakt(pw);
+  if (geleakt === null) ctx.log("warn", "Pwned Passwords nicht erreichbar, Passwort ungeprüft angenommen");
+  if (geleakt) throw new HttpFehler("ungueltig", "Dieses Passwort steht in bekannten Datenlecks, bitte ein anderes wählen");
+}
+
+/** Legt eine Sitzung an und liefert den Set-Cookie-Header. */
+export async function neueSitzung(ctx: Ctx, nutzerId: string): Promise<string> {
+  const { token, hash } = neuerToken();
+  const tage = ctx.config.sitzungTage;
+  await db(ctx).tx(nutzerId, (c) =>
+    c.query("INSERT INTO sitzungen (token_hash, nutzer_id, ablauf) VALUES ($1, $2, now() + make_interval(days => $3))", [hash, nutzerId, tage]));
+  return cookieSetzen(token, tage * 86_400, ctx.config.cookieUnsicher);
+}
+
+/** Für den Host: Session-Cookie → Nutzer oder null. Ohne DB immer null. */
+export async function authentifiziere(ctx: Ctx, req: IncomingMessage): Promise<Nutzer | null> {
+  const token = leseCookie(req.headers.cookie);
+  if (!token || !ctx.db) return null;
+  const { rows } = await ctx.db.tx(null, (c) =>
+    c.query<{ id: string }>("SELECT nutzer_id AS id FROM sitzungen WHERE token_hash = $1 AND ablauf > now()", [tokenHash(token)]));
+  const id = rows[0]?.id;
+  return id ? { id, rechte: new Set() } : null;
+}
+
+export const konto = defineModul({
+  name: "konto",
+  version: "0.1.0",
+  zweck: "Nutzer, Anmeldung und Sitzungen; gehört zum Kernel.",
+  braucht: [],
+  config: KontoConfig,
+  rechte: [],
+  migrationen: join(__dirname, "../../db/konto"),
+  ui: {},
+  events: {
+    sendet: {
+      "konto.angelegt": z.object({ id: z.uuid() }),
+      "konto.geloescht": z.object({ id: z.uuid() }),
+    },
+  },
+  jobs: {
+    "sitzungen-aufraeumen": {
+      cron: "17 3 * * *",
+      handler: async (_d, ctx) => { await db(ctx).tx(null, (c) => c.query("DELETE FROM sitzungen WHERE ablauf <= now()")); },
+    },
+  },
+  daten: [
+    { tabelle: "nutzer", personenbezug: ["email", "name", "passwort-hash"], zweck: "Anmeldung und Zuordnung aller Daten zum Konto", aufbewahrung: "bis-loeschung" },
+    { tabelle: "sitzungen", personenbezug: ["nutzer_id", "Anmeldezeit"], zweck: "Angemeldet bleiben", aufbewahrung: { tage: 90 } },
+  ],
+  export: async (id, ctx) => db(ctx).tx(id, async (c) => ({
+    nutzer: (await c.query("SELECT id, email, name, erstellt FROM nutzer WHERE id = $1", [id])).rows[0] ?? null,
+    sitzungen: (await c.query("SELECT erstellt, ablauf FROM sitzungen WHERE nutzer_id = $1 ORDER BY erstellt", [id])).rows,
+  })),
+  loeschen: async (id, ctx) => {
+    await db(ctx).tx(id, async (c) => {
+      const r = await c.query("DELETE FROM nutzer WHERE id = $1", [id]);
+      if (r.rowCount) await ctx.events.senden(c, "konto.geloescht", { id });
+    });
+  },
+  // Ohne DB (Tests, Ablaufplan) gibt es nichts zu prüfen.
+  smoke: async (ctx) => { await ctx.db?.tx(null, (c) => c.query("SELECT 1 FROM nutzer LIMIT 1")); },
+  routen: (ctx) => [
+    {
+      methode: "POST", pfad: "/api/konto/anmelden", oeffentlich: true,
+      body: z.object({ email: z.string().max(254), passwort: z.string().max(PASSWORT_MAX) }).strict(),
+      handler: async ({ body }) => {
+        const email = body.email.trim().toLowerCase();
+        const { rows } = await db(ctx).tx(null, (c) =>
+          c.query<{ id: string; passwort: string | null }>("SELECT id, passwort FROM nutzer WHERE email = $1", [email]));
+        const n = rows[0];
+        // Unbekannte Adresse rechnet auch einen Hash: gleiche Dauer, gleiche Meldung.
+        const ok = await pruefePasswort(body.passwort, n?.passwort ?? await dummyHash());
+        if (!n || !n.passwort || !ok) throw new HttpFehler("nicht_angemeldet", FALSCH);
+        return new Antwort(200, { nutzer: { id: n.id } }, { "Set-Cookie": await neueSitzung(ctx, n.id) });
+      },
+    },
+    {
+      methode: "POST", pfad: "/api/konto/abmelden", oeffentlich: true,
+      handler: async ({ req }) => {
+        const token = leseCookie(req.headers.cookie);
+        if (token && ctx.db) await ctx.db.tx(null, (c) => c.query("DELETE FROM sitzungen WHERE token_hash = $1", [tokenHash(token)]));
+        return new Antwort(204, undefined, { "Set-Cookie": cookieLoeschen(ctx.config.cookieUnsicher) });
+      },
+    },
+    {
+      // Öffentlich, damit das Frontend ohne Login eine 401 bekommt statt 403; prüft selbst.
+      methode: "GET", pfad: "/api/konto/ich", oeffentlich: true,
+      handler: async ({ nutzer }) => {
+        if (!nutzer) throw new HttpFehler("nicht_angemeldet", "Anmeldung nötig");
+        const { rows } = await db(ctx).tx(nutzer.id, (c) => c.query("SELECT id, email, name FROM nutzer WHERE id = $1", [nutzer.id]));
+        if (!rows[0]) throw new HttpFehler("nicht_angemeldet", "Anmeldung nötig");
+        return { nutzer: rows[0], rechte: [...nutzer.rechte].sort() };
+      },
+    },
+    {
+      methode: "POST", pfad: "/api/konto/registrieren", oeffentlich: true,
+      body: z.object({ email: Email, passwort: Passwort, name: z.string().trim().max(100).default("") }).strict(),
+      handler: async ({ body }) => {
+        if (!ctx.config.registrierung) throw new HttpFehler("verboten", "Registrierung ist aus");
+        // Hash zuerst: sonst antwortet eine bestehende Adresse um die Hash-Dauer schneller.
+        const hash = await hashePasswort(body.passwort);
+        await pruefeNeuesPasswort(ctx, body.passwort);
+        await db(ctx).tx(null, async (c) => {
+          const r = await c.query<{ id: string }>(
+            "INSERT INTO nutzer (email, name, passwort) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING RETURNING id",
+            [body.email, body.name, hash]);
+          if (r.rows[0]) await ctx.events.senden(c, "konto.angelegt", { id: r.rows[0].id });
+        });
+        // Gleiche Antwort, ob neu oder schon da (Reusable registrierung-ohne-konto-enumeration).
+        return new Antwort(202, REGISTRIERT);
+      },
+    },
+  ],
+});

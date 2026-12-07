@@ -19,7 +19,7 @@ const ADMIN = process.env.KERNEL_TEST_PG;
 const skip = ADMIN ? false : "KERNEL_TEST_PG nicht gesetzt";
 const DB = "kernel_migrator_test";
 const SECRET = "s".repeat(40);
-const ROLES = ["shop", "blog", "evil", "member", "nomig", "mail_eingang", "verkauf", "rechnung", "mylib_kernel", "mylib_migrator"];
+const ROLES = ["shop", "blog", "evil", "member", "nomig", "mail_eingang", "verkauf", "rechnung", "konto", "mylib_kernel", "mylib_migrator"];
 
 let dir = "";
 let dbUrl = "";       // Basis-URL der Test-DB ohne Benutzer
@@ -168,7 +168,7 @@ test("Modul mit Bindestrich: Rolle und Schema mit Unterstrich, ladeKernel migrie
     db: { migratorUrl, modulUrl: dbUrl, moduleSecret: SECRET, kernelUrl },
   });
   try {
-    const db = k.module[0]!.kontext.db!;
+    const db = k.module.find((m) => m.manifest.name === "mail-eingang")!.kontext.db!;
     await db.tx(null, (c) => c.query("INSERT INTO eingang VALUES (1)"));
     const n = await db.tx(null, (c) => c.query("SELECT count(*)::int AS n FROM eingang"));
     assert.equal(n.rows[0].n, 1);

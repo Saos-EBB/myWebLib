@@ -35,17 +35,17 @@ describe("Ablaufplan", () => {
     const p = k.ablaufplan.markdown;
     assert.match(p, /^# Ablaufplan halde$/m);
     const reihenfolge = [...p.matchAll(/^\d+\. \*\*([a-z-]+)\*\*/gm)].map((x) => x[1]);
-    assert.deepEqual(reihenfolge, ["medien", "inhalte", "katalog", "zahlung", "bestellung"]);
-    assert.match(p, /^1\. \*\*medien\*\*: Zweck von medien\. \(wartet auf nichts\)$/m);
-    assert.match(p, /^5\. \*\*bestellung\*\*: Zweck von bestellung\. \(braucht `katalog`, `zahlung`\)$/m);
-    assert.match(p, /^2\. \*\*inhalte\*\*: .*\(nutzt `medien`\)$/m);
+    assert.deepEqual(reihenfolge, ["konto", "medien", "inhalte", "katalog", "zahlung", "bestellung"]);
+    assert.match(p, /^2\. \*\*medien\*\*: Zweck von medien\. \(wartet auf nichts\)$/m);
+    assert.match(p, /^6\. \*\*bestellung\*\*: Zweck von bestellung\. \(braucht `katalog`, `zahlung`\)$/m);
+    assert.match(p, /^3\. \*\*inhalte\*\*: .*\(nutzt `medien`\)$/m);
     assert.match(p, /Nicht aktiv, aber optional nutzbar: `inhalte` → `studio`/);
     assert.match(p, /- `POST \/api\/katalog\/produkte` \(Recht `katalog.bearbeiten`\)/);
     assert.match(p, /- Jobs: `abgleichen` \(Cron `0 4 \* \* \*`\)/);
     assert.match(p, /- Secrets: `STRIPE_SECRET_KEY`/);
     assert.match(p, /^- `zahlung.eingegangen`: zahlung → bestellung$/m);
     assert.match(p, /^- `bestellung.aufgegeben`: bestellung → katalog$/m);
-    assert.match(p, /ohne Hörer in diesem Mandanten: `katalog.produkt_geaendert`/);
+    assert.match(p, /ohne Hörer in diesem Mandanten: `konto.angelegt`, `konto.geloescht`, `katalog.produkt_geaendert`/);
     assert.match(p, /kein aktives Modul sendet es: `reklamation.erstattung_angefordert`/);
     assert.match(p, /- `bestellung.bestellungen`: name, email, adresse\. Zweck: Vertragserfüllung\. Aufbewahrung: gesetzliche Aufbewahrung/);
     assert.match(k.ablaufplan.mermaid, /^ {2}katalog --> bestellung$/m);
@@ -58,8 +58,8 @@ describe("Ablaufplan", () => {
     const p = k.ablaufplan.markdown;
     assert.doesNotMatch(p, /\*\*bestellung\*\*/);
     assert.match(p, /keine Events zwischen den aktiven Modulen/);
-    assert.match(p, /ohne Hörer in diesem Mandanten: `katalog.produkt_geaendert`, `zahlung.eingegangen`/);
-    assert.match(p, /## Personendaten \(Auszug Verarbeitungsverzeichnis\)\n\n- keine/);
+    assert.match(p, /ohne Hörer in diesem Mandanten: `konto.angelegt`, `konto.geloescht`, `katalog.produkt_geaendert`, `zahlung.eingegangen`/);
+    assert.match(p, /## Personendaten \(Auszug Verarbeitungsverzeichnis\)\n\n- `konto.nutzer`: [^\n]+\n- `konto.sitzungen`: [^\n]+\n\n/);
   });
 
   test("Datei und Route mit Recht kernel.admin", async () => {
