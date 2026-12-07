@@ -39,6 +39,48 @@ Abweichung zu yb-java: HTTP-Host ist **NestJS 11** (wie heute in S2 bis S4), jed
 | H12 | [Community-Sozial](h12-community-sozial.md) | H11 | S4 matching 719, chat 1227 |
 | H13 | [Community-Extras](h13-community-extras.md) | H11, H05 | S4 board 366, care 606, hidden 3037 |
 | H14 | [S4 auf den Kernel](h14-s4-umstellung.md) | H12, H13 | S4 admin 1646, gdpr 546 |
+| H15 | [Kernel-Storage S3](h15-storage-s3.md) | H01 | S4 MinIO-Helfer |
+| H16 | [Kernel-Echtzeit](h16-echtzeit.md) | H01 | 3 Gateways in S3/S4 |
+| H17 | [devseed](h17-demo-daten.md) | H04 + Stufe | S4 seeds, dev-logins |
+| H18 | [safeguard (optional)](h18-safeguard.md) | H11, H12 | YourBrand 3452, nicht in myWebLib |
+
+Abhängigkeiten zusätzlich: H11 wartet auf H15 (media braucht S3), H09 PR 6 und H12 PR 4 warten auf H16.
+
+## Alle Module und wo sie landen
+
+Ein Handoff kann mehrere Module enthalten. Jeder Ordner unter `skeletons/*/api/src`, `skeletons/s3-shop/backend/src/modules` und `skeletons/s4-community/backend/src/modules` ist zugeordnet.
+
+| Heute (myWebLib) | Wird | Handoff |
+|---|---|---|
+| Loader, DB, Migrator, Events, Jobs, Settings (`s3 core/system-settings`, `s4 core/system-settings`), Crypto, Mail (`packages/mail`), DSGVO-Gerüst | Kernel | H01 |
+| – (neu) | Ablaufplan | H02 |
+| Rechtstexte (S3 site.json, S4 agb.seed) | legal | H03 |
+| S2 admin/passkeys, S3 auth + dev-auth, S4 core/auth, S4 core/setup | auth | H04 (+ H17 für dev-auth) |
+| S2 payment, S3 core/payment, S4 core/payment (ohne Coins), `packages/payment` | payment | H05 |
+| S2 modules/contact, modules/newsletter | contact, newsletter | H06 |
+| S2 shop.service + public/admin | checkout | H07 |
+| S3 core/shop, shop-alerts | shop | H09 |
+| S4 core/media | media | H11 |
+| S4 core/profile, core/cities | profile | H11 |
+| S4 core/moderation | security | H11 |
+| S4 core/notifications | notifications | H11 |
+| S4 core/support | support | H11 |
+| S4 core/matching | connections, discover | H12 |
+| S4 core/chat | chat | H12 |
+| S4 core/board | board | H13 |
+| S4 core/care (caretaker, orgs) | care | H13 |
+| S4 hidden/coin + Coins aus core/payment | coins | H13 |
+| S4 hidden/beef, teeth, badge | hidden | H13 |
+| S4 core/shop | shop (H09) oder eigenes Modul, Entscheidung in H13 PR 5 | H13 |
+| S4 core/admin | in die Fachmodule + Rest-Modul admin | H14 |
+| S4 core/gdpr | Kernel-Hooks je Modul | H14 |
+| S4 common/storage (MinIO) | Kernel-Storage | H15 |
+| S3/S4 Gateways, redis-io.adapter | Kernel-Echtzeit | H16 |
+| S4 database/seeds, dev-logins | devseed | H17 |
+| S4 modules/shared (broker, events) | entfällt, ersetzt durch Kernel-Events und Ports | H01 |
+| YourBrand core/safeguard (nicht in myWebLib) | safeguard, optional | H18 |
+
+Nicht als Kernel-Modul: `webLab/*` (Frontend-Bausteine: web-kit, design, face-dots, legal-Vorlagen, smoke, vite-plugins, api-proxy, tools) und S1 (statisch, kein Backend). Noch nirgends gebaut und darum ohne Handoff: Content-Modul (Texte, FAQ) und Bewertungen (`HANDOFF.md:104`).
 
 Zeilen gezählt mit `find … -name '*.ts' ! -name '*.spec.ts' | xargs cat | wc -l`.
 
@@ -51,7 +93,8 @@ Zeilen gezählt mit `find … -name '*.ts' ! -name '*.spec.ts' | xargs cat | wc 
    - **Thread contact/newsletter**: H06
 3. Nach H04 und H05: **Thread S2**: H07, dann H08 (wartet auch auf H06).
 4. Nach H04 und H05 parallel zu S2: **Thread S3**: H09, dann H10.
-5. Nach H04: **Thread S4-Basis**: H11. Danach parallel **Thread S4-Sozial** (H12) und **Thread S4-Extras** (H13). Zum Schluss **Thread S4-Umstellung** (H14).
+5. Nach H01: H15 und H16 im **Thread Kernel** (nach H02).
+6. Nach H04 und H15: **Thread S4-Basis**: H11. Danach parallel **Thread S4-Sozial** (H12) und **Thread S4-Extras** (H13). Zum Schluss **Thread S4-Umstellung** (H14). H17 (devseed) baut jeweils der Umstellungs-Thread der Stufe mit, H18 nur auf Wunsch.
 
 ## Arbeitsweise je Handoff
 
