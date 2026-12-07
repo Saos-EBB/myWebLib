@@ -194,15 +194,25 @@ export default defineModul({
       methode: "POST", pfad: "/api/kalender/abo", recht: "kalender.verwalten",
       handler: async ({ nutzer }) => {
         const token = randomBytes(32).toString("base64url");
-        await db(ctx).tx(nutzer!.id, (c) => c.query(
-          `INSERT INTO ical_abos (besitzer, token_hash) VALUES ($1, $2)
-           ON CONFLICT (besitzer) DO UPDATE SET token_hash = EXCLUDED.token_hash, erstellt = now()`, [nutzer!.id, sha256(token)]));
+        await db(ctx).tx(nutzer!.id, async (c) => {
+          const r = await c.query<{ ersetzt: boolean }>(
+            `INSERT INTO ical_abos (besitzer, token_hash) VALUES ($1, $2)
+             ON CONFLICT (besitzer) DO UPDATE SET token_hash = EXCLUDED.token_hash, erstellt = now()
+             RETURNING (xmax <> 0) AS ersetzt`, [nutzer!.id, sha256(token)]);
+          // Ein geheimer Link gibt ohne Anmeldung Termine heraus: wer ihn wann erzeugt hat, gehört ins Audit (nie der Token).
+          await ctx.audit.log(c, { aktion: r.rows[0]!.ersetzt ? "ical_abo_ersetzt" : "ical_abo_erstellt", ziel: nutzer!.id });
+        });
         return new Antwort(201, { pfad: `/api/kalender/ics/${token}` });
       },
     },
     {
       methode: "DELETE", pfad: "/api/kalender/abo", recht: "kalender.verwalten",
-      handler: async ({ nutzer }) => { await db(ctx).tx(nutzer!.id, (c) => c.query("DELETE FROM ical_abos WHERE besitzer = $1", [nutzer!.id])); },
+      handler: async ({ nutzer }) => {
+        await db(ctx).tx(nutzer!.id, async (c) => {
+          const r = await c.query("DELETE FROM ical_abos WHERE besitzer = $1", [nutzer!.id]);
+          if (r.rowCount) await ctx.audit.log(c, { aktion: "ical_abo_widerrufen", ziel: nutzer!.id });
+        });
+      },
     },
     {
       // Kalender-Apps können sich nicht anmelden: der Token im Pfad ist die Anmeldung. Gedrosselt gegen Raten.

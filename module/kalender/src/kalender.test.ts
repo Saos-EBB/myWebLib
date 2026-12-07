@@ -123,7 +123,13 @@ describe("kalender gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }
     assert.equal((await fetch(`${basis}/api/kalender/ics/${"A".repeat(43)}`)).status, 404);
     assert.equal((await fetch(`${basis}/api/kalender/ics/kurz`)).status, 404);
     assert.equal((await api("anna", "/api/kalender/abo", "DELETE")).status, 204);
+    assert.equal((await api("anna", "/api/kalender/abo", "DELETE")).status, 204);
     assert.equal((await fetch(`${basis}${neu}`)).status, 404);
+    // Audit (k07): erstellt, ersetzt, widerrufen (einmal, der zweite DELETE fand nichts); nie der Token
+    const audit = await admin("SELECT modul, akteur, aktion, ziel, details::text AS d FROM kernel.audit ORDER BY id", "kalender_test");
+    assert.deepEqual(audit.rows.map((r: any) => [r.modul, r.akteur, r.aktion, r.ziel]),
+      [["kalender", ANNA, "ical_abo_erstellt", ANNA], ["kalender", ANNA, "ical_abo_ersetzt", ANNA], ["kalender", ANNA, "ical_abo_widerrufen", ANNA]]);
+    for (const r of audit.rows) for (const p of [pfad, neu]) assert.ok(!String(r.d).includes(p.split("/").pop()!));
   });
 
   async function faellig(id: string): Promise<string[]> {
