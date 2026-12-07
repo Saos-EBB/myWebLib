@@ -5,6 +5,9 @@ import { defineModul, erstelleHost, ladeKernel, modulImporte, pruefeManifest, ty
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
 import zahlung, { starteZahlung, type ZahlungConfig } from "./index";
 
+// Die Testkasse (Anbieter fake) läuft nur mit NODE_ENV development oder test.
+process.env.NODE_ENV = "test";
+
 describe("zahlung ohne DB", () => {
   test("Manifest gültig, lädt mit Anbieter fake", async () => {
     assert.deepEqual(pruefeManifest(zahlung), []);
@@ -14,16 +17,17 @@ describe("zahlung ohne DB", () => {
     await k.stoppen();
   });
 
-  test("Anbieter fake startet nicht mit NODE_ENV=production", async () => {
-    const alt = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
+  test("Anbieter fake startet nur mit NODE_ENV development oder test", async () => {
+    const laden = () => ladeKernel({ manifeste: [zahlung], tenant: { module: { zahlung: { anbieter: "fake" } } }, log: () => {} });
     try {
-      await assert.rejects(
-        ladeKernel({ manifeste: [zahlung], tenant: { module: { zahlung: { anbieter: "fake" } } }, log: () => {} }),
-        /Anbieter fake ist in Produktion verboten/,
-      );
+      for (const wert of ["production", "", "staging", "Test", undefined]) {
+        if (wert === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = wert;
+        await assert.rejects(laden(), /Anbieter fake nur mit NODE_ENV=development oder test/, String(wert));
+      }
+      process.env.NODE_ENV = "development";
+      await (await laden()).stoppen();
     } finally {
-      if (alt === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = alt;
+      process.env.NODE_ENV = "test";
     }
   });
 

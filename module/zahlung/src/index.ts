@@ -76,6 +76,9 @@ async function fakeAbschliessen(ctx: Ctx, id: string, ergebnis: "bezahlt" | "feh
   });
 }
 
+/** Nur hier darf die Testkasse laufen. */
+const FAKE_ERLAUBT: ReadonlySet<string> = new Set(["development", "test"]);
+
 const Id = z.object({ id: z.uuid() });
 
 export default defineModul({
@@ -86,8 +89,9 @@ export default defineModul({
   config: ZahlungConfig,
   rechte: ["zahlung.erstatten"],
   routen: (ctx) => {
-    if (ctx.config.anbieter === "fake" && process.env.NODE_ENV === "production") {
-      throw new KernelStartFehler(["Modul 'zahlung': Anbieter fake ist in Produktion verboten"]);
+    // Positivliste: ohne NODE_ENV (vergessen in Produktion) könnte sonst jeder über die Testkasse Zahlungen auf bezahlt setzen.
+    if (ctx.config.anbieter === "fake" && !FAKE_ERLAUBT.has(process.env.NODE_ENV ?? "")) {
+      throw new KernelStartFehler([`Modul 'zahlung': Anbieter fake nur mit NODE_ENV=development oder test (ist: ${process.env.NODE_ENV ?? "nicht gesetzt"})`]);
     }
     const pfadId = (p: Readonly<Record<string, string>>) => {
       const r = Id.safeParse(p);
