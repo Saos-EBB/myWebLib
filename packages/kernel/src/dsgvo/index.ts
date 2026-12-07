@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { ModulManifest } from "../manifest";
 import { zip } from "./zip";
 import { RECHTSTEXTE_RECHT, rechtstexteRouten } from "./rechtstexte";
+import { erstelleVerzeichnis } from "./verzeichnis";
 
 /**
  * DSGVO-Grundgerüst (Handoff k06), Kernel-Modul `dsgvo`: Einwilligungen; später Export (Art. 15), Löschung (Art. 17)
@@ -161,7 +162,7 @@ export function dsgvoModul(opt: DsgvoOptionen) {
     },
     smoke: async (ctx) => { await ctx.db?.tx(null, (c) => c.query("SELECT 1 FROM einwilligungen LIMIT 1")); },
     routen: (ctx) => [
-      ...rechtstexteRouten(ctx),
+      ...rechtstexteRouten(ctx, () => erstelleVerzeichnis(opt.module()).eintraege),
       {
         // Aktueller Stand je Zweck = die neueste Zeile.
         methode: "GET", pfad: "/api/dsgvo/einwilligungen", oeffentlich: true,

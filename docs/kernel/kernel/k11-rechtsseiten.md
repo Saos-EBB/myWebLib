@@ -16,7 +16,7 @@ Impressum, Datenschutz, AGB mit Versionen. Zustimmung wird mit Version gespeiche
 
 ## Stand
 
-Schritt 1 im PR „Rechtstexte Schritt 1“: Teil des Kernel-Moduls `dsgvo` (`src/dsgvo/rechtstexte.ts`, `db/dsgvo/004.sql`), Zustimmung über die vorhandenen `einwilligungen`. Details in `packages/kernel/AGENTS.md`. Offen (Schritt 2): Seiten, Datenschutz mit Auszug aus dem Verarbeitungsverzeichnis, Zustimmungs-Hinweis im Frontend.
+Schritt 1 im PR „Rechtstexte Schritt 1“: Teil des Kernel-Moduls `dsgvo` (`src/dsgvo/rechtstexte.ts`, `db/dsgvo/004.sql`), Zustimmung über die vorhandenen `einwilligungen`. Details in `packages/kernel/AGENTS.md`. Schritt 1 #112. Schritt 2 im PR „Rechtsseiten Schritt 2“: `/dsgvo/<art>` als HTML je Sprache, Datenschutz mit Auszug aus dem Verarbeitungsverzeichnis, `ZustimmungsHinweis` in `@mylib/web`. Damit fertig. Rechtstexte selbst (Inhalt) liefert der Mandant über `POST /api/dsgvo/rechtstexte`.
 
 ## Abnahme
 

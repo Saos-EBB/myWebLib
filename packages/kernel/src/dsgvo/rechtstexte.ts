@@ -4,6 +4,8 @@ import { Antwort, type Nutzer } from "../http/host";
 import { HttpFehler } from "../http/fehler";
 import type { Route } from "../http/router";
 import type { ModulKontext } from "../manifest";
+import { RECHTSSEITE_CSS, rechtsseiteHtml } from "./rechtsseite";
+import type { VerzeichnisEintrag } from "./verzeichnis";
 
 /**
  * Rechtstexte mit Versionen und Zustimmung (Handoff k11 Schritt 1), Teil des Kernel-Moduls `dsgvo`.
@@ -59,8 +61,40 @@ export async function offeneZustimmungen(c: PoolClient, nutzerId: string): Promi
   return g.filter((v) => { const l = letzte.get(v.art); return !l || !l.erteilt || l.version !== v.version; }).map(({ art, version }) => ({ art, version }));
 }
 
-export function rechtstexteRouten(ctx: Ctx): Route<any, any>[] {
+export function rechtstexteRouten(ctx: Ctx, verzeichnis: () => readonly VerzeichnisEintrag[]): Route<any, any>[] {
   return [
+    {
+      methode: "GET", pfad: "/dsgvo/rechtsseite.css", oeffentlich: true,
+      handler: () => new Antwort(200, Buffer.from(RECHTSSEITE_CSS), { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=3600" }),
+    },
+    {
+      // Fertige Seite (k11 Schritt 2): /dsgvo/impressum, /dsgvo/datenschutz, /dsgvo/agb, je Sprache ?sprache=xx.
+      // Ohne sprache: Deutsch, sonst die erste vorhandene. Datenschutz bekommt den Auszug aus dem Verzeichnis (Art. 30).
+      methode: "GET", pfad: "/dsgvo/:art", oeffentlich: true,
+      query: z.object({ sprache: Sprache.optional() }).strict(),
+      handler: async ({ params, query }) => {
+        const art = ArtSchema.safeParse(params.art);
+        if (!art.success) throw new HttpFehler("nicht_gefunden", "Seite gibt es nicht");
+        const seite = await db(ctx).tx(null, async (c) => {
+          const g = (await gueltige(c)).find((v) => v.art === art.data);
+          if (!g) throw new HttpFehler("nicht_gefunden", "Noch keine gültige Fassung");
+          const zeilen = (await c.query<{ sprache: string; titel: string; inhalt: string }>(
+            "SELECT sprache, titel, inhalt FROM rechtstexte WHERE art = $1 AND version = $2 ORDER BY sprache", [art.data, g.version])).rows;
+          const sprachen = zeilen.map((z) => z.sprache);
+          const gewollt = query.sprache ?? (sprachen.includes("de") ? "de" : sprachen[0]!);
+          const z = zeilen.find((x) => x.sprache === gewollt);
+          if (!z) throw new HttpFehler("nicht_gefunden", `Fassung ${g.version} gibt es nicht in '${gewollt}'`, { sprachen });
+          return { art: art.data, version: g.version, sprache: z.sprache, titel: z.titel, inhalt: z.inhalt, gueltigAb: g.gueltig_ab, sprachen };
+        });
+        const html = rechtsseiteHtml({ ...seite, verzeichnis: seite.art === "datenschutz" ? verzeichnis() : undefined });
+        return new Antwort(200, Buffer.from(html), {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+          "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          "Content-Language": seite.sprache,
+        });
+      },
+    },
     {
       // Gültige Fassung in einer Sprache. Keine stille Rückfall-Sprache: fehlt sie, 404 mit den vorhandenen.
       methode: "GET", pfad: "/api/dsgvo/rechtstexte/:art", oeffentlich: true,

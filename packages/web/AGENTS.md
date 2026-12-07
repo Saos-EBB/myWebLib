@@ -40,6 +40,9 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 - Einstellungen: Eingabefeld je Feld aus dem JSON-Schema des Kernels (`feldArt`: Text, Zahl, Ganzzahl, Schalter, Auswahl, sonst JSON-Text), Grund optional fürs Audit, „Auf tenant.json zurück“ nur bei geänderten Feldern. Prüfen tut der Kernel; dessen 400-Meldung steht am Feld.
 - Audit: Filter Modul/Aktion/Ziel/Akteur (leere werden nicht geschickt), Tabelle neueste zuerst, „Ältere laden“ über `weiter`. Ohne DB im Kernel gibt es die API nicht: die Seiten zeigen dann den 404-Fehler.
 
+## Zustimmung (`src/zustimmung.tsx`, k11)
+- `<ZustimmungsHinweis sprache? />` nur für Angemeldete einbinden: holt `GET /api/dsgvo/zustimmung`, zeigt bei offenen Fassungen eine Karte mit Link auf `/dsgvo/<art>` (Server-Seite, neuer Tab) und „Gelesen, ich stimme zu“ (POST je offene Fassung). Nichts offen → rendert nichts.
+
 ## Atome (`src/atome/`, `css/atome.css`, f02 Schritt 1)
 - Nur was mehrfach gebraucht wird: `Button` (`primaer|sekundaer|leise`, Standard `type="button"`), `Input` (Label, Hinweis, Fehler per id verknüpft), `Card`, `Dialog` (natives `<dialog>`/`showModal`: Fokus-Falle und Escape vom Browser), `Toasts` + `zeigeToast` (Signal-Warteschlange, max. 3, Fehler bleiben bis zum Schließen, `aria-live`).
 - Farben, Abstände, Schriften nur aus den k12-Tokens (`GET /api/kernel/theme.css` per `<link>` im `<head>`). Kein Token für Gefahr/Erfolg: Toast-Arten unterscheiden sich in Rolle und Dauer, nicht in Farbe.

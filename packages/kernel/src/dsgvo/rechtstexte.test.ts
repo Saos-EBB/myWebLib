@@ -4,8 +4,36 @@ import { randomUUID } from "node:crypto";
 import { ladeKernel, type Kernel } from "../kernel";
 import { erstelleHost, type Host } from "../http/host";
 import { admin, testDb, TEST_PG, type TestDb } from "../testdb";
+import { markdownZuHtml, rechtsseiteHtml } from "./rechtsseite";
 
 const skip = !TEST_PG && "KERNEL_TEST_PG fehlt";
+
+describe("Rechtsseite als HTML (k11/2)", () => {
+  test("Markdown-Untermenge, alles escapt, nur sichere Links", () => {
+    assert.equal(markdownZuHtml("# Titel\n\nZeile 1\nZeile 2\n\n- a\n- **b**"),
+      "<h2>Titel</h2>\n<p>Zeile 1<br>Zeile 2</p>\n<ul><li>a</li><li><strong>b</strong></li></ul>");
+    assert.equal(markdownZuHtml("<script>alert(1)</script> <img src=x onerror=y>"), "<p>&lt;script&gt;alert(1)&lt;/script&gt; &lt;img src=x onerror=y&gt;</p>");
+    assert.equal(markdownZuHtml("[Mail](mailto:a@b.at) [Web](https://x.at/?a=1&b=2) [Pfad](/dsgvo/agb)"),
+      '<p><a href="mailto:a@b.at">Mail</a> <a href="https://x.at/?a=1&amp;b=2">Web</a> <a href="/dsgvo/agb">Pfad</a></p>');
+    for (const boese of ["[x](javascript:alert(1))", "[x](http://x.at)", "[x](//evil.at)", '[x](https://a.at"onmouseover="y)']) {
+      assert.doesNotMatch(markdownZuHtml(boese), /<a /, boese);
+    }
+  });
+
+  test("Seite: lang, hreflang, Umschalter, Stand, Titel escapt; Beschriftung en für unbekannte Sprache", () => {
+    const h = rechtsseiteHtml({ art: "agb", version: "2.1", sprache: "en", titel: "Terms <b>", inhalt: "Text", gueltigAb: new Date("2026-12-07T10:00:00Z"), sprachen: ["de", "en"] });
+    assert.match(h, /<html lang="en">/);
+    assert.match(h, /<title>Terms &lt;b&gt;<\/title>/);
+    assert.match(h, /<link rel="alternate" hreflang="de" href="\/dsgvo\/agb\?sprache=de">/);
+    assert.match(h, /<a href="\/dsgvo\/agb\?sprache=de" hreflang="de" lang="de">Deutsch<\/a>/);
+    assert.match(h, /<span aria-current="page" lang="en">English<\/span>/);
+    assert.match(h, /Version 2.1, valid from <time datetime="2026-12-07">/);
+    assert.doesNotMatch(h, /<script/);
+    const fr = rechtsseiteHtml({ art: "agb", version: "1", sprache: "fr", titel: "CGV", inhalt: "x", gueltigAb: new Date(), sprachen: ["fr"] });
+    assert.match(fr, /<html lang="fr">/);
+    assert.doesNotMatch(fr, /<nav/, "eine Sprache: kein Umschalter");
+  });
+});
 
 describe("Rechtstexte und AGB-Zustimmung gegen Postgres (k11)", { skip }, () => {
   const DB = "kernel_rechtstexte_test";
@@ -66,6 +94,34 @@ describe("Rechtstexte und AGB-Zustimmung gegen Postgres (k11)", { skip }, () => 
     assert.equal((await req("GET", "/api/dsgvo/rechtstexte/datenschutz")).status, 404);
     assert.equal((await req("GET", "/api/dsgvo/rechtstexte/kekse")).status, 404);
     assert.equal((await (await req("GET", "/api/dsgvo/rechtstexte/impressum")).json()).zustimmung, false);
+  });
+
+  test("Seiten /dsgvo/:art: HTML mit CSP, Sprache, Datenschutz mit Auszug aus dem Verarbeitungsverzeichnis", async () => {
+    assert.equal((await veroeffentliche({ art: "datenschutz", version: "1", sprache: "de", titel: "Datenschutz", inhalt: "## Verantwortlich\n\nMuster GmbH" })).status, 201);
+    assert.equal((await veroeffentliche({ art: "datenschutz", version: "1", sprache: "en", titel: "Privacy", inhalt: "## Controller\n\nMuster GmbH" })).status, 201);
+    wer = null;
+    const r = await fetch(`${url}/dsgvo/datenschutz`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type")!, /^text\/html; charset=utf-8/);
+    assert.match(r.headers.get("content-security-policy")!, /default-src 'none'/);
+    assert.equal(r.headers.get("content-language"), "de");
+    const h = await r.text();
+    assert.match(h, /<html lang="de">/);
+    assert.match(h, /<h3>Verantwortlich<\/h3>/, "## → h3, h1 ist der Titel");
+    assert.match(h, /<h2 id="verarbeitungen">Verarbeitungen in dieser Anwendung<\/h2>/);
+    assert.match(h, /<td>konto<\/td>/);
+    assert.match(h, /<td>dsgvo<\/td><td>Nachweis von Einwilligungen \(Art. 7 Abs. 1\)<\/td>/);
+    const en = await (await fetch(`${url}/dsgvo/datenschutz?sprache=en`)).text();
+    assert.match(en, /<html lang="en">/);
+    assert.match(en, /Processing in this application/);
+    const agb = await (await fetch(`${url}/dsgvo/agb`)).text();
+    assert.doesNotMatch(agb, /verarbeitungen/, "Auszug nur bei Datenschutz");
+    assert.equal((await fetch(`${url}/dsgvo/agb?sprache=fr`)).status, 404);
+    assert.equal((await fetch(`${url}/dsgvo/kekse`)).status, 404);
+    assert.equal((await fetch(`${url}/dsgvo/agb?sprache=DE`)).status, 400);
+    const css = await fetch(`${url}/dsgvo/rechtsseite.css`);
+    assert.match(css.headers.get("content-type")!, /^text\/css/);
+    assert.match(await css.text(), /\.legal \{ max-width/);
   });
 
   test("Zustimmung: offen, zustimmen, neue AGB-Version macht sie wieder offen; künftige Version erst ab gueltigAb", async () => {
