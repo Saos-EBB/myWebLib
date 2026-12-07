@@ -1,6 +1,6 @@
 # @mylib/modul-rechnungen
 
-Modul `rechnungen` (Handoff `docs/kernel/module/rechnungen.md`). Stand: Schritt 3 (Manifest, Nummernkreis, unveränderliche Rechnungen, Erzeugen aus `bestellung.bezahlt`, PDF, Mail mit PDF).
+Modul `rechnungen` (Handoff `docs/kernel/module/rechnungen.md`). Stand: Schritt 4, laut Handoff fertig (Manifest, Nummernkreis, unveränderliche Rechnungen, Erzeugen aus `bestellung.bezahlt`, PDF, Mail mit PDF, Storno, Lieferschein, export/loeschen).
 
 **RECHTLICH OFFEN, VOR VERKAUF PRÜFEN:** Pflichtangaben auf der Rechnung (§ 11 UStG AT / § 14 UStG DE) und E-Rechnung sind nicht geklärt. Gebaut ist die Technik, nicht die rechtliche Freigabe.
 
@@ -12,5 +12,7 @@ Modul `rechnungen` (Handoff `docs/kernel/module/rechnungen.md`). Stand: Schritt 
 - Mail `rechnung { rechnungId }`: nur mit `empfaenger.email`, eingereiht in der tx der Rechnung (Schlüssel `rechnung-<id>`). Text über `ctx.mail.layout` (Nummer, Betrag, Fälligkeit), PDF als Anhang `<nummer>.pdf`, erst beim Versand gebaut. Fehlt die Rechnung beim Versand → Fehler → Wiederholung, dann `tot`.
 - `GET /api/rechnungen?limit&vor` (Recht `rechnungen.lesen`): neueste zuerst nach Nummer, `weiter` zum Blättern; gesperrte ohne Namen.
 - DSGVO: `export` = Rechnungen mit Snapshot. `loeschen` löscht nichts, legt nur Sperren an (gesetzliche Aufbewahrung); wiederholbar.
-- Noch nicht: Hörer `auftraege.abgeschlossen` (Modul `auftraege` fehlt, Vertrag offen), Storno, Lieferschein (Schritt 4), UI. Rechte `rechnungen.erstellen`/`.stornieren` haben noch keine Route.
+- Storno (`storniere(ctx, rechnungId, grund, c)`, `POST /api/rechnungen/:id/storno { grund }`, Recht `rechnungen.stornieren`): neue Zeile `art = 'storno'`, Nummer aus Kreis `storno` (`ST-<jahr>-<00001>`), alle Beträge und Positionen negativ, `bezug_id` = Rechnung, gleiche `quelle`/`quelle_id`, `faellig = datum`. Die Rechnung bleibt unverändert. Je Rechnung ein Storno (Advisory-Lock + UNIQUE quelle/quelle_id/art), zweiter Aufruf → 200 mit dem vorhandenen, neu → 201. Storno eines Stornos → 400. Audit `storniert` (Grund, Nummern), Event `rechnungen.storniert { rechnungId, stornoId, nummer, bezugNummer, quelle, quelleId, bruttoCent, waehrung }`, Mail mit Storno-PDF wie bei der Rechnung.
+- Lieferschein (`GET /api/rechnungen/:id/lieferschein`, Recht `rechnungen.lesen`, `lieferscheinPdf`): aus der Rechnung, nur Bezeichnung und Menge, keine Preise, keine eigene Nummer („Zu Rechnung RE-…“). Abweichung vom Handoff: keine Tabelle `lieferscheine` (alles steht schon im Snapshot der Rechnung).
+- Noch nicht: Hörer `auftraege.abgeschlossen` (Modul `auftraege` fehlt, Vertrag offen), UI. Recht `rechnungen.erstellen` hat noch keine Route (Rechnungen entstehen aus Events).
 - Tests: `npm test -w module/rechnungen`, Postgres-Teil mit `KERNEL_TEST_PG` (DB `modul_rechnungen_test`, Rollen `konto`, `dsgvo`, `rechnungen`, `bestellung`, `mylib_*`).

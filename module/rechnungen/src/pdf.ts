@@ -96,3 +96,33 @@ export function rechnungPdf(d: PdfDaten, opt: { komprimieren?: boolean } = {}): 
   doc.end();
   return fertig;
 }
+
+/** Lieferschein aus der Rechnung: Positionen und Mengen, keine Preise. Ohne eigene Nummer, Bezug = Rechnungsnummer. */
+export function lieferscheinPdf(d: PdfDaten, opt: { komprimieren?: boolean } = {}): Promise<Buffer> {
+  const doc = new PDFDocument({ size: "A4", margin: 56, compress: opt.komprimieren ?? true, info: { Title: `Lieferschein zu ${d.nummer}`, Author: d.firma.name } });
+  const teile: Buffer[] = [];
+  doc.on("data", (b: Buffer) => teile.push(b));
+  const fertig = new Promise<Buffer>((ok, nein) => { doc.on("end", () => ok(Buffer.concat(teile))); doc.on("error", nein); });
+  const links = 56, breite = doc.page.width - 112;
+  doc.font("Helvetica-Bold").fontSize(14).text(d.firma.name);
+  doc.font("Helvetica").fontSize(9).text(d.firma.adresse);
+  doc.moveDown(2);
+  doc.fontSize(10).text(d.empfaenger.name);
+  if (d.empfaenger.adresse) doc.text(d.empfaenger.adresse);
+  doc.moveDown(2);
+  doc.font("Helvetica-Bold").fontSize(16).text("Lieferschein");
+  doc.font("Helvetica").fontSize(10).text(`Zu Rechnung ${d.nummer} vom ${datumDe(d.datum)}`);
+  doc.moveDown();
+  const zeile = (a: string, b: string, fett = false) => {
+    const y = doc.y;
+    doc.font(fett ? "Helvetica-Bold" : "Helvetica");
+    doc.text(a, links, y, { width: breite * 0.8 - 6 });
+    doc.text(b, links + breite * 0.8, y, { width: breite * 0.2, align: "right" });
+    doc.x = links;
+    doc.moveDown(0.3);
+  };
+  zeile("Bezeichnung", "Menge", true);
+  for (const p of d.positionen) zeile(p.bezeichnung, String(p.menge));
+  doc.end();
+  return fertig;
+}

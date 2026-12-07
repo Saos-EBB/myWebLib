@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { Antwort, defineModul, HttpFehler, type ModulKontext } from "@mylib/kernel";
-import { betrag, datumDe, rechnungPdf, type PdfDaten } from "./pdf";
+import { betrag, datumDe, lieferscheinPdf, rechnungPdf, type PdfDaten } from "./pdf";
 
 /**
  * Modul `rechnungen` (Handoff docs/kernel/module/rechnungen.md), Schritt 1: Manifest, Nummernkreis, unveränderliche Rechnungen.
@@ -130,6 +130,39 @@ export async function erstelleRechnung(ctx: Ctx, eingabe: RechnungEingabe, c?: P
   return c ? lauf(c) : db(ctx).tx(null, lauf);
 }
 
+/**
+ * Storno als Gegenrechnung: neue Zeile `art = 'storno'` mit eigener Nummer (`ST-<jahr>-<00001>`), allen Beträgen negativ
+ * und `bezug_id` auf die Rechnung. Die Rechnung selbst bleibt unverändert. Je Rechnung höchstens ein Storno
+ * (UNIQUE quelle+quelle_id+art), ein zweiter Aufruf liefert das vorhandene. Audit `storniert` mit Grund.
+ */
+export async function storniere(ctx: Ctx, rechnungId: string, grund: string, c: PoolClient): Promise<Rechnung | undefined> {
+  await c.query("SELECT pg_advisory_xact_lock(hashtext('rechnungen:storno:' || $1))", [rechnungId]);
+  const r = (await c.query("SELECT * FROM rechnungen WHERE id = $1", [rechnungId])).rows[0];
+  if (!r) return undefined;
+  if (r.art !== "rechnung") throw new HttpFehler("ungueltig", "Nur Rechnungen lassen sich stornieren");
+  const da = await c.query("SELECT id, nummer, netto_cent, steuer_cent, brutto_cent FROM rechnungen WHERE bezug_id = $1 AND art = 'storno'", [rechnungId]);
+  if (da.rowCount) {
+    const x = da.rows[0];
+    return { id: x.id, nummer: x.nummer, nettoCent: x.netto_cent, steuerCent: x.steuer_cent, bruttoCent: x.brutto_cent, neu: false };
+  }
+  const datum = heute();
+  const jahr = Number(datum.slice(0, 4));
+  const nummer = `${ctx.config.stornoPrefix}${jahr}-${String(await naechsteNummer(c, "storno", jahr)).padStart(5, "0")}`;
+  const positionen = (r.positionen as { einzelBruttoCent: number; bruttoCent: number; steuerCent: number }[]).map((p) => ({
+    ...p, einzelBruttoCent: -p.einzelBruttoCent, bruttoCent: -p.bruttoCent, steuerCent: -p.steuerCent,
+  }));
+  const n = await c.query(
+    `INSERT INTO rechnungen (nummer, art, bezug_id, user_id, empfaenger, positionen, netto_cent, steuer_cent, brutto_cent, waehrung, datum, faellig, quelle, quelle_id)
+     VALUES ($1, 'storno', $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12) RETURNING id`,
+    [nummer, r.id, r.user_id, JSON.stringify(r.empfaenger), JSON.stringify(positionen), -r.netto_cent, -r.steuer_cent, -r.brutto_cent, r.waehrung, datum, r.quelle, r.quelle_id],
+  );
+  const id = n.rows[0].id;
+  await ctx.audit.log(c, { aktion: "storniert", ziel: r.id, grund, details: { stornoId: id, stornoNummer: nummer, rechnungNummer: r.nummer, bruttoCent: -r.brutto_cent } });
+  await ctx.events.senden(c, "rechnungen.storniert", { rechnungId: r.id, stornoId: id, nummer, bezugNummer: r.nummer, quelle: r.quelle, quelleId: r.quelle_id, bruttoCent: -r.brutto_cent, waehrung: r.waehrung });
+  if (r.empfaenger.email) await ctx.mail.senden(c, "rechnung", r.empfaenger.email, { rechnungId: id }, { schluessel: `rechnung-${id}` });
+  return { id, nummer, nettoCent: -r.netto_cent, steuerCent: -r.steuer_cent, bruttoCent: -r.brutto_cent, neu: true };
+}
+
 /** Lädt eine Rechnung als PDF-Daten. Ohne Treffer: undefined. */
 export async function pdfDaten(ctx: Ctx, id: string): Promise<(PdfDaten & { userId: string | null }) | undefined> {
   const r = (await db(ctx).tx(null, (c) => c.query(
@@ -148,7 +181,7 @@ const Liste = z.object({ vor: z.string().regex(/^[A-Z0-9-]+$/).optional(), limit
 
 export default defineModul({
   name: "rechnungen",
-  version: "0.4.0",
+  version: "0.5.0",
   zweck: "Rechnung und Lieferschein als PDF, lückenlose Nummern, Storno als Gegenrechnung.",
   braucht: [],
   config: RechnungenConfig,
@@ -164,6 +197,26 @@ export default defineModul({
         if (!d || (!a.nutzer.rechte.has("rechnungen.lesen") && d.userId !== a.nutzer.id)) throw new HttpFehler("nicht_gefunden");
         const pdf = await rechnungPdf(d);
         return new Antwort(200, pdf, { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${d.nummer}.pdf"`, "Cache-Control": "private, no-store" });
+      },
+    },
+    {
+      methode: "POST", pfad: "/api/rechnungen/:id/storno", recht: "rechnungen.stornieren", body: z.object({ grund: z.string().trim().min(3).max(500) }).strict(),
+      handler: async (a) => {
+        const id = z.uuid().safeParse(a.params.id);
+        const s = id.success ? await db(ctx).tx(a.nutzer!.id, (c) => storniere(ctx, id.data, (a.body as { grund: string }).grund, c)) : undefined;
+        if (!s) throw new HttpFehler("nicht_gefunden");
+        return new Antwort(s.neu ? 201 : 200, { id: s.id, nummer: s.nummer, bruttoCent: s.bruttoCent, neu: s.neu });
+      },
+    },
+    {
+      // Lieferschein: aus der Rechnung, ohne Preise, ohne eigene Nummer (Bezug = Rechnungsnummer).
+      methode: "GET", pfad: "/api/rechnungen/:id/lieferschein", recht: "rechnungen.lesen",
+      handler: async (a) => {
+        const id = z.uuid().safeParse(a.params.id);
+        const d = id.success ? await pdfDaten(ctx, id.data) : undefined;
+        if (!d || d.art !== "rechnung") throw new HttpFehler("nicht_gefunden");
+        const pdf = await lieferscheinPdf(d);
+        return new Antwort(200, pdf, { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="LS-${d.nummer}.pdf"`, "Cache-Control": "private, no-store" });
       },
     },
     {
@@ -194,6 +247,7 @@ export default defineModul({
     },
     sendet: {
       "rechnungen.erstellt": z.object({ rechnungId: z.uuid(), nummer: z.string(), quelle: z.string(), quelleId: z.string(), bruttoCent: z.number().int(), waehrung: z.string() }).strict(),
+      "rechnungen.storniert": z.object({ rechnungId: z.uuid(), stornoId: z.uuid(), nummer: z.string(), bezugNummer: z.string(), quelle: z.string(), quelleId: z.string(), bruttoCent: z.number().int(), waehrung: z.string() }).strict(),
     },
   },
   mails: {
@@ -204,16 +258,20 @@ export default defineModul({
         const r = await pdfDaten(ctx as Ctx, d.rechnungId);
         if (!r) throw new Error(`Rechnung ${d.rechnungId} fehlt`);
         const b = ctx.mail.bausteine;
+        const storno = r.art === "storno";
+        const titel = storno ? `Stornorechnung ${r.nummer}` : `Rechnung ${r.nummer}`;
         return {
-          betreff: `Rechnung ${r.nummer}`,
+          betreff: titel,
           ...ctx.mail.layout({
-            titel: `Rechnung ${r.nummer}`,
-            vorschau: `${betrag(r.bruttoCent, r.waehrung)}, fällig am ${datumDe(r.faellig)}`,
+            titel,
+            vorschau: storno ? `Storno zu Rechnung ${r.bezugNummer}` : `${betrag(r.bruttoCent, r.waehrung)}, fällig am ${datumDe(r.faellig)}`,
             grund: "Du bekommst diese Mail, weil du bei uns bestellt hast.",
             inhalt: [
               b.absatz(`Hallo ${r.empfaenger.name},`),
-              b.absatz("anbei deine Rechnung als PDF."),
-              b.fakten([["Rechnung", r.nummer], ["Betrag", betrag(r.bruttoCent, r.waehrung)], ["Fällig am", datumDe(r.faellig)]]),
+              b.absatz(storno ? `deine Rechnung ${r.bezugNummer} wurde storniert. Anbei die Stornorechnung als PDF.` : "anbei deine Rechnung als PDF."),
+              b.fakten(storno
+                ? [["Stornorechnung", r.nummer], ["Zu Rechnung", r.bezugNummer ?? ""], ["Betrag", betrag(r.bruttoCent, r.waehrung)]]
+                : [["Rechnung", r.nummer], ["Betrag", betrag(r.bruttoCent, r.waehrung)], ["Fällig am", datumDe(r.faellig)]]),
               b.klein(r.firma.name),
             ],
           }),

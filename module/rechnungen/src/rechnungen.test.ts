@@ -4,8 +4,8 @@ import { after, before, describe, test } from "node:test";
 import { z } from "zod";
 import { defineModul, erstelleHost, ladeKernel, Trockenlauf, modulImporte, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
-import rechnungen, { erstelleRechnung, rechnePositionen, type RechnungenConfig } from "./index";
-import { rechnungPdf } from "./pdf";
+import rechnungen, { erstelleRechnung, storniere, rechnePositionen, type RechnungenConfig } from "./index";
+import { lieferscheinPdf, rechnungPdf } from "./pdf";
 
 const CONFIG = { firma: { name: "Muster GmbH", adresse: "Hauptplatz 1, 1010 Wien" } };
 
@@ -42,6 +42,18 @@ describe("rechnungen ohne DB", () => {
     for (const t of ["RE-2026-00042", "Müller GmbH", "UID: ATU12345678", "USt 20 %", "49,97"]) assert.ok(text.includes(t), t);
   });
 
+  test("Lieferschein-PDF: Positionen und Mengen, keine Preise", async () => {
+    const pdf = await lieferscheinPdf({
+      art: "rechnung", nummer: "RE-2026-00042", datum: "2026-12-07", faellig: "2026-12-21", firma: { name: "Müller GmbH", adresse: "Wien" },
+      empfaenger: { name: "Anna", adresse: "Graz" }, nettoCent: 2182, steuerCent: 318, bruttoCent: 2500, waehrung: "EUR",
+      positionen: rechnePositionen([{ bezeichnung: "Buch", menge: 3, einzelBruttoCent: 1099, steuersatz: 10 }, { bezeichnung: "Tasse", menge: 7, einzelBruttoCent: 1200, steuersatz: 20 }]).zeilen,
+    }, { komprimieren: false });
+    const roh = pdf.toString("latin1");
+    const text = (roh.match(/<[0-9a-f]+>/g) ?? []).map((h) => Buffer.from(h.slice(1, -1), "hex").toString("latin1")).join("");
+    for (const t of ["Lieferschein", "Zu Rechnung RE-2026-00042 vom 07.12.2026", "Buch", "Tasse", "Anna"]) assert.ok(text.includes(t), t);
+    for (const t of ["€", "10,99", "12,00", "USt"]) assert.ok(!text.includes(t), `kein ${t}`);
+  });
+
   test("Strukturtest: importiert kein anderes Modul", () => {
     assert.deepEqual(modulImporte(join(__dirname, "..", "..")), []);
   });
@@ -64,11 +76,12 @@ describe("rechnungen gegen Postgres", { skip }, () => {
 
   const erstellt: any[] = [];
   const trocken = new Trockenlauf();
+  const storniert: any[] = [];
   // Sendet bestellung.bezahlt wie das spätere Modul bestellung; hört rechnungen.erstellt.
   const bestellung = defineModul({
     name: "bestellung", version: "0.1.0", zweck: "Test-Sender.", braucht: [], rechte: [], routen: () => [],
     migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
-    events: { sendet: { "bestellung.bezahlt": z.any() }, hoert: { "rechnungen.erstellt": async (d) => { erstellt.push(d); } } },
+    events: { sendet: { "bestellung.bezahlt": z.any() }, hoert: { "rechnungen.erstellt": async (d) => { erstellt.push(d); }, "rechnungen.storniert": async (d) => { storniert.push(d); } } },
   });
 
   before(async () => {
@@ -204,5 +217,67 @@ describe("rechnungen gegen Postgres", { skip }, () => {
     assert.equal(m[0]!.anhaenge![0]!.inhalt.subarray(0, 5).toString(), "%PDF-");
     const st = await admin(`SELECT status FROM kernel.mail_outbox WHERE schluessel = 'rechnung-${a.id}'`, DB);
     assert.equal(st.rows[0].status, "gesendet");
+  });
+
+  test("Storno: Gegenrechnung mit ST-Nummer, negativ, Bezug, Audit, Event, Mail; zweites Storno = dasselbe; Route mit Recht", async () => {
+    const r = await erstelleRechnung(ctx, { ...eingabe("S-1", NUTZER), positionen: [{ bezeichnung: "Tasse", menge: 2, einzelBruttoCent: 1200, steuersatz: 20 }] });
+    const post = (id: string, recht: string, body: unknown = { grund: "Kunde hat storniert" }) =>
+      fetch(`${url}/api/rechnungen/${id}/storno`, { method: "POST", headers: { "content-type": "application/json", "x-test-recht": recht }, body: JSON.stringify(body) });
+    assert.equal((await post(r.id, "rechnungen.lesen")).status, 403);
+    assert.equal((await post(r.id, "rechnungen.stornieren", { grund: "" })).status, 400);
+    assert.equal((await post("00000000-0000-4000-8000-000000000000", "rechnungen.stornieren")).status, 404);
+    const a = await post(r.id, "rechnungen.stornieren");
+    assert.equal(a.status, 201);
+    const s1 = await a.json();
+    assert.match(s1.nummer, /^ST-\d{4}-00001$/);
+    assert.deepEqual([s1.bruttoCent, s1.neu], [-2400, true]);
+    const b = await post(r.id, "rechnungen.stornieren");
+    assert.equal(b.status, 200);
+    assert.deepEqual(await b.json(), { ...s1, neu: false });
+    // parallel: höchstens ein Storno
+    const r2 = await erstelleRechnung(ctx, eingabe("S-2"));
+    const par = await Promise.all(Array.from({ length: 5 }, () => ctx.db!.tx(null, (c) => storniere(ctx, r2.id, "doppelt", c))));
+    assert.equal(new Set(par.map((p) => p!.id)).size, 1);
+    assert.equal(par.filter((p) => p!.neu).length, 1);
+    assert.match(par[0]!.nummer, /^ST-\d{4}-00002$/);
+    // Storno eines Stornos → 400
+    assert.equal((await post(s1.id, "rechnungen.stornieren")).status, 400);
+
+    const z = await admin(`SELECT art, bezug_id, netto_cent, steuer_cent, brutto_cent, positionen, quelle, quelle_id, datum = faellig AS gleich FROM rechnungen.rechnungen WHERE id = '${s1.id}'`, DB);
+    assert.deepEqual(z.rows[0], { art: "storno", bezug_id: r.id, netto_cent: -2000, steuer_cent: -400, brutto_cent: -2400, quelle: "bestellung", quelle_id: "S-1", gleich: true,
+      positionen: [{ bezeichnung: "Tasse", menge: 2, einzelBruttoCent: -1200, steuersatz: 20, bruttoCent: -2400, steuerCent: -400 }] });
+    const orig = await admin(`SELECT brutto_cent FROM rechnungen.rechnungen WHERE id = '${r.id}'`, DB);
+    assert.equal(orig.rows[0].brutto_cent, 2400, "Rechnung bleibt unverändert");
+    const au = await admin(`SELECT akteur, aktion, ziel, grund, details->>'stornoNummer' AS st FROM kernel.audit WHERE modul = 'rechnungen' AND ziel = '${r.id}'`, DB);
+    assert.deepEqual(au.rows, [{ akteur: NUTZER, aktion: "storniert", ziel: r.id, grund: "Kunde hat storniert", st: s1.nummer }]);
+    await k.queue!.verteilen();
+    for (let i = 0; i < 150 && !storniert.some((e) => e.stornoId === s1.id); i++) await new Promise((x) => setTimeout(x, 100));
+    assert.deepEqual(storniert.find((e) => e.stornoId === s1.id), { rechnungId: r.id, stornoId: s1.id, nummer: s1.nummer, bezugNummer: r.nummer, quelle: "bestellung", quelleId: "S-1", bruttoCent: -2400, waehrung: "EUR" });
+
+    // Mail mit Storno-PDF
+    await k.mail.versand!.versenden();
+    for (let i = 0; i < 50 && !trocken.gesendet.some((m) => m.betreff === `Stornorechnung ${s1.nummer}`); i++) await new Promise((x) => setTimeout(x, 100));
+    const m = trocken.gesendet.filter((x) => x.betreff === `Stornorechnung ${s1.nummer}`);
+    assert.equal(m.length, 1);
+    assert.match(m[0]!.text, new RegExp(`Rechnung ${r.nummer} wurde storniert`));
+    assert.equal(m[0]!.anhaenge![0]!.name, `${s1.nummer}.pdf`);
+
+    // PDF der Stornorechnung: Bezug und negative Summe
+    const pdf = await fetch(`${url}/api/rechnungen/${s1.id}/pdf`, { headers: { "x-test-recht": "rechnungen.lesen" } });
+    assert.equal(pdf.status, 200);
+  });
+
+  test("Lieferschein-Route: Recht nötig, nur zu Rechnungen", async () => {
+    const r = await erstelleRechnung(ctx, eingabe("L-1"));
+    const get = (id: string, recht: string) => fetch(`${url}/api/rechnungen/${id}/lieferschein`, { headers: { "x-test-recht": recht } });
+    assert.equal((await get(r.id, "")).status, 403);
+    const a = await get(r.id, "rechnungen.lesen");
+    assert.equal(a.status, 200);
+    assert.equal(a.headers.get("content-type"), "application/pdf");
+    assert.match(a.headers.get("content-disposition")!, new RegExp(`LS-${r.nummer}\\.pdf`));
+    assert.equal(Buffer.from(await a.arrayBuffer()).subarray(0, 5).toString(), "%PDF-");
+    const st = await ctx.db!.tx(NUTZER, (c) => storniere(ctx, r.id, "Test", c));
+    assert.equal((await get(st!.id, "rechnungen.lesen")).status, 404);
+    assert.equal((await get("kaputt", "rechnungen.lesen")).status, 404);
   });
 });
