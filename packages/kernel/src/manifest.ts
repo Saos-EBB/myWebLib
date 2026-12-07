@@ -87,10 +87,18 @@ export interface JobDefinition<C = unknown> {
   readonly versuche?: number;
 }
 
+export interface MailInhalt {
+  readonly betreff: string;
+  readonly text: string;
+  readonly html?: string;
+  /** Nur List-Unsubscribe und List-Unsubscribe-Post (MAIL_HEADER), ohne Zeilenumbrüche. Sonst wird die Mail beim Versand `tot`. */
+  readonly header?: Readonly<Record<string, string>>;
+}
+
 export interface MailVorlage<C = unknown> {
   readonly daten: ZodType;
   /** Liefert Betreff, Text und optional HTML. Muss mit denselben Daten immer dasselbe liefern. */
-  readonly erstelle: (daten: any, ctx: ModulKontext<C>) => { betreff: string; text: string; html?: string } | Promise<{ betreff: string; text: string; html?: string }>;
+  readonly erstelle: (daten: any, ctx: ModulKontext<C>) => MailInhalt | Promise<MailInhalt>;
 }
 
 export type Aufbewahrung = "gesetzlich" | "bis-loeschung" | { readonly tage: number };

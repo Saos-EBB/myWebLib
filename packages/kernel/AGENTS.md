@@ -146,6 +146,7 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Gesendete und tote Zeilen (mit Adresse) werden nach 30 Tagen gelöscht, die Sperre gilt also 30 Tage.
 - Transport: `KERNEL_SMTP_HOST` (+ `_PORT` 587, `_USER`, `_PASS`, `KERNEL_MAIL_VON`) → SMTP über nodemailer, TLS Pflicht außer lokal (Mailpit: `localhost:1025`). Ohne Host oder unter `node --test` (`NODE_TEST_CONTEXT`) → `Trockenlauf` (sendet nie). `ladeKernel({ mailTransport })` für Tests.
 - Läuft nur mit `db` und ohne `queue: false` (nicht in der Smoke-CLI).
+- Header (k10, für newsletter): `erstelle` darf `header` liefern, aber nur `List-Unsubscribe` und `List-Unsubscribe-Post` (`MAIL_HEADER`). `pruefeHeader` beim Versand: fremder Name, leer, über 2000 Zeichen, CR/LF oder Steuerzeichen → `MailFehler` → Mail sofort `tot`. Absender, Empfänger, Bcc setzt nur der Kernel.
 - Layout (`src/mail-layout.ts`, k10/2): in `erstelle` `...ctx.mail.layout({ titel, vorschau, grund, oberzeile?, inhalt: [ctx.mail.bausteine.absatz(…), .klein, .knopf(https-URL, label), .fakten([[k, v]])] })` → `{ html, text }`. Bausteine nehmen nur Text und escapen; Knopf nur `https://` (Dev: `http://localhost`). Farben aus den hellen Theme-Tokens (Nicht-Hex → Standard), Kopf/Fuß aus `tenant.json marke` (`name`, `rechtlicherName?`, `adresse?`, `email?`; ohne: slug). Sprache = Grundsprache, Texte über `ctx.text`.
 
 ## Echtzeit (`src/echtzeit.ts`, Handoff k08)

@@ -19,6 +19,27 @@ export interface MailNachricht {
   readonly betreff: string;
   readonly text: string;
   readonly html?: string;
+  /** Nur Namen aus MAIL_HEADER, geprüft mit pruefeHeader (beim Versand). */
+  readonly header?: Readonly<Record<string, string>>;
+}
+
+/**
+ * Header, die eine Vorlage setzen darf: Abmelden mit einem Klick (RFC 2369, RFC 8058). Alles andere
+ * (From, To, Bcc, Reply-To …) setzt nur der Kernel.
+ */
+export const MAIL_HEADER = ["List-Unsubscribe", "List-Unsubscribe-Post"] as const;
+
+/** Wirft MailFehler bei fremdem Namen, Zeilenumbruch/Steuerzeichen oder über 2000 Zeichen (Header-Injection). */
+export function pruefeHeader(h: unknown): Readonly<Record<string, string>> | undefined {
+  if (h === undefined) return undefined;
+  if (typeof h !== "object" || h === null || Array.isArray(h)) throw new MailFehler("header muss ein Objekt sein");
+  const erlaubt = new Set<string>(MAIL_HEADER);
+  for (const [name, wert] of Object.entries(h)) {
+    if (!erlaubt.has(name)) throw new MailFehler(`Header '${name}' ist nicht erlaubt (nur ${MAIL_HEADER.join(", ")})`);
+    if (typeof wert !== "string" || wert.length === 0 || wert.length > 2000) throw new MailFehler(`Header '${name}': Wert fehlt oder ist zu lang`);
+    if (/[\x00-\x1f\x7f]/.test(wert)) throw new MailFehler(`Header '${name}': Zeilenumbruch oder Steuerzeichen im Wert`);
+  }
+  return h as Record<string, string>;
 }
 
 export interface MailTransport {
@@ -58,7 +79,7 @@ export class SmtpTransport implements MailTransport {
     this.#t = transporter ?? nodemailer.createTransport(smtpOptionen(cfg));
   }
   async senden(m: MailNachricht): Promise<void> {
-    await this.#t.sendMail({ from: this.von, to: m.an, subject: m.betreff, text: m.text, ...(m.html ? { html: m.html } : {}) });
+    await this.#t.sendMail({ from: this.von, to: m.an, subject: m.betreff, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.header ? { headers: { ...m.header } } : {}) });
   }
 }
 
@@ -160,8 +181,9 @@ export async function starteMailVersand(opt: VersandOptionen): Promise<MailVerte
         const g = module.get(r.modul);
         const v = g?.manifest.mails?.[r.vorlage];
         if (!g || !v) throw new MailFehler(`Vorlage ${r.modul}/${r.vorlage} gibt es nicht (Modul aus?)`);
-        const inhalt = await v.erstelle(v.daten.parse(r.daten), g.kontext);
-        await opt.transport.senden({ an: r.an, ...inhalt });
+        const { header, ...inhalt } = await v.erstelle(v.daten.parse(r.daten), g.kontext);
+        const h = pruefeHeader(header);
+        await opt.transport.senden({ an: r.an, ...inhalt, ...(h ? { header: h } : {}) });
         await c.query("UPDATE kernel.mail_outbox SET status = 'gesendet', gesendet = now(), versuche = versuche + 1, fehler = NULL WHERE id = $1", [r.id]);
         await c.query("COMMIT");
         return "gesendet";

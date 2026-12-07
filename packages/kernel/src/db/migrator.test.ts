@@ -298,7 +298,10 @@ test("Mail über die Outbox: einmal pro Schlüssel, Rollback = keine Mail, Wiede
   const verkauf = defineModul({
     name: "verkauf", version: "0.1.0", zweck: "Bestellt.", braucht: [], rechte: [], routen: () => [],
     migrationen: join(dir, "verkauf"), ui: {}, daten: "keine", smoke: async () => {},
-    mails: { bestaetigung: { daten: z.object({ nr: z.number().int() }), erstelle: (d: { nr: number }) => ({ betreff: `Bestellung ${d.nr}`, text: `Danke für Bestellung ${d.nr}.` }) } },
+    mails: {
+      bestaetigung: { daten: z.object({ nr: z.number().int() }), erstelle: (d: { nr: number }) => ({ betreff: `Bestellung ${d.nr}`, text: `Danke für Bestellung ${d.nr}.` }) },
+      abo: { daten: z.object({ wert: z.string() }), erstelle: (d: { wert: string }) => ({ betreff: "Ausgabe", text: "Hallo.", header: { "List-Unsubscribe": d.wert } }) },
+    },
   });
   const k = await ladeKernel({
     manifeste: [verkauf], tenant: { module: { verkauf: {} } }, log: () => {}, mailTransport: transport,
@@ -340,6 +343,14 @@ test("Mail über die Outbox: einmal pro Schlüssel, Rollback = keine Mail, Wiede
     await assert.rejects(v.db!.tx(null, (c) => c.query("SELECT * FROM kernel.mail_outbox")), (e: any) => e.code === "42501");
     await assert.rejects(v.db!.tx(null, (c) => c.query("INSERT INTO kernel.mail_outbox (modul, schluessel, vorlage, an, daten) VALUES ('konto','k','v','a@b.at','{}')")), (e: any) => e.code === "42501");
     assert.equal(trocken.gesendet.length, 2);
+
+    // 6. Header aus der Vorlage: erlaubt → mitgeschickt; mit CRLF (Header-Injection) → sofort tot, nichts gesendet
+    await v.db!.tx(null, (c) => v.mail.senden(c, "abo", "eva@example.at", { wert: "<https://a.example/ab/1>" }, { schluessel: "h-ok" }));
+    await v.db!.tx(null, (c) => v.mail.senden(c, "abo", "eva@example.at", { wert: "<https://a.example/ab/1>\r\nBcc: boese@example.at" }, { schluessel: "h-crlf" }));
+    await warte(async () => (await zeilen()).filter((r) => r.schluessel.startsWith("h-") && r.status !== "wartet").length === 2);
+    assert.deepEqual((await zeilen()).filter((r) => r.schluessel.startsWith("h-")).map((r) => [r.schluessel, r.status]), [["h-ok", "gesendet"], ["h-crlf", "tot"]]);
+    assert.deepEqual(trocken.gesendet.at(-1), { an: "eva@example.at", betreff: "Ausgabe", text: "Hallo.", header: { "List-Unsubscribe": "<https://a.example/ab/1>" } });
+    assert.equal(trocken.gesendet.length, 3);
   } finally {
     await k.stoppen();
   }

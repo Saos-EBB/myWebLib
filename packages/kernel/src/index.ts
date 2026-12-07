@@ -24,8 +24,8 @@ export { baueTheme, kontrast, kontrastWarnungen, MIN_KONTRAST, themeRoute, Theme
 export { baueTexte, formatiere, texteRoute, woerterbuch, TexteSchema, type Texte, type TexteErgebnis } from "./texte";
 export { dsgvoModul, DSGVO, Einwilligung, sammleExport, loescheUeberall, EXPORT_TAGE, type DsgvoOptionen, type DsgvoModulInfo } from "./dsgvo";
 export { zip, type ZipDatei } from "./dsgvo/zip";
-export { Trockenlauf, SmtpTransport, smtpOptionen, transportAusUmgebung, erstelleMail, starteMailVersand, MailFehler, type MailNachricht, type MailTransport, type MailVersand, type MailOptionen, type MailVerteiler, type SmtpConfig } from "./mail";
-export type { MailVorlage } from "./manifest";
+export { Trockenlauf, SmtpTransport, smtpOptionen, transportAusUmgebung, erstelleMail, starteMailVersand, MailFehler, MAIL_HEADER, pruefeHeader, type MailNachricht, type MailTransport, type MailVersand, type MailOptionen, type MailVerteiler, type SmtpConfig } from "./mail";
+export type { MailVorlage, MailInhalt } from "./manifest";
 export { erstelleVerzeichnis, verzeichnisRoute, loeschfrist, type Verarbeitungsverzeichnis, type VerzeichnisEintrag } from "./dsgvo/verzeichnis";
 export { mailLayout, mailFarben, bausteine, alsText, esc, type MailMarke, type MailFarben, type Baustein, type Bausteine, type LayoutAngaben } from "./mail-layout";
 export { Echtzeit, erstelleEchtzeit, type Ziel, type EchtzeitKontext, type EchtzeitOptionen } from "./echtzeit";
