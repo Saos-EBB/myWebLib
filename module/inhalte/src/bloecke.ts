@@ -1,0 +1,116 @@
+import { z } from "zod";
+
+/**
+ * Block-Schemas: ein zod-Schema pro Block-Typ (Handoff module/inhalte.md, Schritt 1).
+ * Gespeichert wird jeder Block als `{ typ: "inhalte.<name>", daten }`, wie ihn die Block-Registry im Frontend
+ * rendert (packages/web/src/bloecke.tsx, f02). Die Schemas hier prüfen `daten`.
+ * Felder aus dem S2-Steckbrief (packages/core/src/types.ts: Step, Section menu/gallery), deutsch benannt.
+ * Alle Objekte `strict`: ein Tippfehler im Feldnamen wird beim Speichern abgelehnt statt still verworfen.
+ */
+
+const kurz = z.string().trim().min(1).max(200);
+const lang = z.string().trim().min(1).max(5000);
+
+/**
+ * Bildquelle: Pfad unter `/` (Dateien des Mandanten, später `medien`) oder https-URL.
+ * Kein `javascript:`/`data:` und kein `//host` (protokoll-relativ), weil der Wert im HTML landet.
+ */
+export const BildQuelle = z.string().max(500).refine(
+  (s) => (s.startsWith("/") && !s.startsWith("//")) || /^https:\/\/[^\s/]+\//.test(s),
+  "Bild nur als Pfad unter / oder https-URL",
+).refine((s) => !/[\s"'<>\\]/.test(s), "Bildpfad ohne Leerzeichen, Anführungszeichen, <, > oder \\");
+
+const Bild = z.object({ src: BildQuelle, alt: z.string().trim().max(300), beschriftung: kurz.optional() }).strict();
+
+export const TextBlock = z.object({
+  titel: kurz.optional(),
+  text: lang,
+}).strict();
+
+export const BildBlock = Bild;
+
+export const GalerieBlock = z.object({
+  titel: kurz.optional(),
+  bilder: z.array(Bild).min(1).max(60),
+}).strict();
+
+const Cent = z.number().int().min(0).max(10_000_000);
+const Gericht = z.object({
+  name: kurz,
+  text: lang.optional(),
+  /** Mehrere Preise nur mit `spalten` in der Kategorie (z. B. klein/groß), gleich viele. */
+  preisCent: z.union([Cent, z.array(Cent).min(1).max(6)]).optional(),
+  tags: z.array(kurz).max(10).optional(),
+  /** Codes aus `allergene` des Blocks. Fehlt das Feld: unbekannt; [] = keine. */
+  allergene: z.array(z.string().min(1).max(3)).max(20).optional(),
+}).strict();
+const Kategorie = z.object({
+  titel: kurz,
+  text: lang.optional(),
+  spalten: z.array(kurz).min(2).max(6).optional(),
+  gerichte: z.array(Gericht).min(1).max(200),
+}).strict();
+
+export const SpeisekarteBlock = z.object({
+  titel: kurz.optional(),
+  hinweis: lang.optional(),
+  /** Legende, z. B. AT-Codes A–R. */
+  allergene: z.array(z.object({ code: z.string().regex(/^[A-Z]{1,3}$/), label: kurz }).strict()).max(30).optional(),
+  kategorien: z.array(Kategorie).min(1).max(50),
+}).strict().superRefine((b, ctx) => {
+  const codes = new Set((b.allergene ?? []).map((a) => a.code));
+  if (codes.size !== (b.allergene ?? []).length) ctx.addIssue({ code: "custom", path: ["allergene"], message: "Allergen-Code doppelt" });
+  b.kategorien.forEach((k, i) => k.gerichte.forEach((g, j) => {
+    const pfad = ["kategorien", i, "gerichte", j];
+    for (const a of g.allergene ?? []) {
+      if (!codes.has(a)) ctx.addIssue({ code: "custom", path: [...pfad, "allergene"], message: `Allergen '${a}' fehlt in der Legende` });
+    }
+    const n = Array.isArray(g.preisCent) ? g.preisCent.length : 1;
+    if (Array.isArray(g.preisCent) && n !== (k.spalten?.length ?? 0)) {
+      ctx.addIssue({ code: "custom", path: [...pfad, "preisCent"], message: "Mehrere Preise brauchen gleich viele spalten in der Kategorie" });
+    }
+  }));
+});
+
+/** Scroll-Story vor einer 3D-Szene (S2 story.ts). Die Szene selbst ist Code des Mandanten, hier nur ihr Name. */
+export const Buehne3dBlock = z.object({
+  szene: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/, "Szenenname a-z 0-9 -"),
+  /** Beschreibung der Szene für Screenreader (aria-label). */
+  label: kurz,
+  schritte: z.array(z.object({ ueberzeile: kurz.optional(), titel: kurz, text: lang.optional() }).strict()).min(1).max(20),
+}).strict();
+
+export const BLOCK_SCHEMAS = {
+  "inhalte.text": TextBlock,
+  "inhalte.bild": BildBlock,
+  "inhalte.galerie": GalerieBlock,
+  "inhalte.speisekarte": SpeisekarteBlock,
+  "inhalte.buehne3d": Buehne3dBlock,
+} as const;
+
+export type BlockTyp = keyof typeof BLOCK_SCHEMAS;
+export const BLOCK_TYPEN = Object.keys(BLOCK_SCHEMAS) as BlockTyp[];
+
+export type Block = { [T in BlockTyp]: { typ: T; daten: z.output<(typeof BLOCK_SCHEMAS)[T]> } }[BlockTyp];
+
+const Huelle = z.object({ typ: z.string(), daten: z.unknown() }).strict();
+
+/**
+ * Prüft `{ typ, daten }` gegen das Schema des Typs. Unbekannter oder nicht erlaubter Typ = Fehler mit Pfad `typ`,
+ * Fehler in den Daten mit Pfad `daten.…`. Eigene Prüfung statt z.discriminatedUnion, damit die Fehler beim Typ bleiben.
+ */
+export function bloeckeSchema(erlaubt: readonly BlockTyp[] = BLOCK_TYPEN) {
+  const block = Huelle.transform((v, ctx): Block => {
+    if (!(erlaubt as readonly string[]).includes(v.typ)) {
+      ctx.addIssue({ code: "custom", path: ["typ"], message: `Block-Typ ${JSON.stringify(v.typ)} unbekannt oder nicht erlaubt (erlaubt: ${erlaubt.join(", ")})` });
+      return z.NEVER;
+    }
+    const r = BLOCK_SCHEMAS[v.typ as BlockTyp].safeParse(v.daten);
+    if (!r.success) {
+      for (const i of r.error.issues) ctx.addIssue({ code: "custom", message: i.message, path: ["daten", ...(i.path as (string | number)[])] });
+      return z.NEVER;
+    }
+    return { typ: v.typ, daten: r.data } as Block;
+  });
+  return z.array(block).max(100);
+}
