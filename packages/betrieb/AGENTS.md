@@ -25,3 +25,10 @@ Anleitung: `docs/sicherung-wegholen.md`.
 Anleitung: `docs/betrieb.md`.
 
 Offen: Kernel-Anbindung von `melde` an `llm.missbrauch_verdacht` braucht k04 (Events) und das Modul `llm`.
+
+## Updates
+| Schritt | Werkzeug |
+|---|---|
+| Wellen mit Signaturprüfung, Smoke, Rollback | `bin/update-welle.sh` (cosign ≥ 3, ohne Rekor) |
+
+Anleitung: `docs/betrieb.md` „Updates“.

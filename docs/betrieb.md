@@ -39,3 +39,30 @@ Wer meldet:
 - **Kernel**: `melde(ziel, art, mandant)` aus `packages/betrieb/src/alarm.ts`, für `llm.missbrauch_verdacht` u. a., sobald Events (k04) und das Modul `llm` stehen.
 
 Arten: `update-zurueckgerollt`, `signatur-ungueltig`, `smoke-rot`, `backup-fehlt`, `missbrauch-verdacht`. Mandant nur als Slug, es gibt keinen Parameter für freien Text. Gleiche Art + Mandant höchstens alle 10 Minuten (Kernel-Weg).
+
+## Updates in Wellen
+
+Einmal in der Lib fixen, die CI baut ein Image, du signierst es, `bin/update-welle.sh` verteilt es. Ein Image ohne deine Signatur wird abgelehnt. Ist der Smoke-Test eines Mandanten rot, bekommt er das alte Image zurück, du bekommst einen Alarm und die Welle stoppt.
+
+**Schlüssel (einmal):**
+```sh
+cosign generate-key-pair        # cosign.key (privat, Passwort) bleibt bei dir bzw. als CI-Secret, cosign.pub auf jeden Server nach /etc/mylib/
+```
+Signiert wird ohne öffentliches Rekor-Log (`--tlog-upload=false`), damit die Digests deiner Images nicht öffentlich werden. Geprüft wird entsprechend mit `--insecure-ignore-tlog=true`: die Echtheit hängt am Schlüssel, nicht am Log. Wer doch ins Log schreibt, setzt beim Prüfen `COSIGN_REKOR=1`.
+
+**Pro Mandant** in `clients/<slug>/.env`:
+
+| Key | Bedeutung |
+|---|---|
+| `APP_IMAGE` | laufendes Image per Digest, Compose nutzt `image: ${APP_IMAGE}` |
+| `SMOKE_URL` | muss nach dem Start 2xx liefern |
+| `UPDATE_WELLE` | 1 = Demo-Kunden zuerst, Standard 2 |
+| `UPDATE_KANAL` | `security` (z. B. die 6 Gratis-Monate) oder `voll` (Standard) |
+
+**Verteilen:**
+```sh
+bin/update-welle.sh registry.example.com/mylib@sha256:… voll        # alle, Welle 1 zuerst, Kanal-security übersprungen
+bin/update-welle.sh registry.example.com/mylib@sha256:… security    # Sicherheits-Fix an alle
+bin/update-welle.sh registry.example.com/mylib@sha256:… voll demo1  # nur diese
+```
+Nur per Digest, nie per Tag. Exit 1 = ein Mandant rot und zurückgerollt, Exit 4 = Signatur ungültig (Alarm „alle: Signatur ungueltig“). Rollback tauscht nur das Image: Migrationen müssen mit dem alten Code weiter funktionieren.
