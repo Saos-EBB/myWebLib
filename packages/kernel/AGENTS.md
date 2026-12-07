@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritte 1–4 (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritte 1–4 (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -88,6 +88,14 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Format nach „Standard Webhooks“: `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64 HMAC-SHA-256(id.zeit.body)>`.
 - Eingehend: Route `webhook: standardWebhookPruefer([neu, alt?])`, nur POST. Der Host prüft über die rohen Bytes vor dem JSON-Parsen; falsch, fehlt, älter als 300 s oder dieselbe id nochmal → 400 `signatur`. Fremde Formate (Stripe) bringt das Modul als eigene `webhook`-Funktion mit. Geheimnis min. 32 Zeichen.
 - Ausgehend: `sendeWebhook(url, geheimnis, daten, { id })` wirft bei Status ≠ 2xx, Timeout (10 s) oder Redirect: aus einem Job aufrufen, damit pg-boss wiederholt; bei Wiederholung dieselbe `id`.
+
+## Theme (`src/theme.ts`, Handoff k12)
+- `tenant.json` `theme`: `{ tokens?, dunkel?, schriften? }`. Namen ohne `--`, nur die aus `webLab/design/tokens.css` (Farben `bg text text-soft accent glow on-accent`, dazu Schrift, Größen, Abstände `s1–s7`, `gutter`, `max`, `line`). Unbekannter Name, `; { } < > \ @`, `url()` → Kernel startet nicht. `dunkel` nur Farben.
+- Ohne `dunkel` behält der Dunkel-Look die Farben, die der Mandant hell gesetzt hat; der Rest kommt aus dem Standard-Dunkel.
+- `schriften: [{ familie, datei: "/fonts/x.woff2", gewicht?, stil? }]` → `@font-face` mit `font-display: swap`, nur selbst gehostet.
+- `GET /api/kernel/theme.css` (öffentlich, `Cache-Control: public, max-age=300`, ETag/304), `kernel.theme.css`. Ohne Flackern: per `<link>` im `<head>`, hell/dunkel über `prefers-color-scheme`, `<html data-look>` überschreibt, kein Skript nötig.
+- Host: `new Antwort(status, Buffer, { "Content-Type": … })` sendet rohe Bytes.
+- Alte S4-`tenant.json` (`theme.default`, `--color-*`) passt nicht: bei der Umstellung (u03) umschreiben.
 
 ## Grenzen (bewusst)
 - Migrationen laufen als `mylib_migrator` mit CREATEROLE: eine Migration könnte Rollen anlegen. Sie werden reviewt wie Code.

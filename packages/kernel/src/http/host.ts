@@ -97,7 +97,9 @@ export interface Host {
 function sende(res: ServerResponse, status: number, body: unknown, headers: Readonly<Record<string, string>> = {}): void {
   if (res.headersSent) { res.destroy(); return; }
   for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
-  if (body === undefined || status === 204) { res.writeHead(status).end(); return; }
+  if (body === undefined || status === 204 || status === 304) { res.writeHead(status).end(); return; }
+  // Rohe Bytes (CSS, Dateien): Content-Type kommt aus den Headern der Antwort.
+  if (Buffer.isBuffer(body)) { res.writeHead(status).end(body); return; }
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.writeHead(status).end(JSON.stringify(body));
 }

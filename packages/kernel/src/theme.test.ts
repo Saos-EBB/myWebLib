@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { erstelleHost } from "./http/host";
+import { KernelStartFehler, ladeKernel } from "./kernel";
+import { baueTheme } from "./theme";
+
+describe("Theme (k12)", () => {
+  test("Standard: alle Tokens, hell als :root, dunkel per prefers-color-scheme und data-look", () => {
+    const t = baueTheme();
+    assert.match(t.css, /^:root\{--font-display:system-ui, sans-serif;.*--line:color-mix/m);
+    assert.match(t.css, /^:root,:root\[data-look="hell"\]\{--bg:#f7f7f5;--text:#1a1a1a;/m);
+    assert.match(t.css, /^@media \(prefers-color-scheme:dark\)\{:root:not\(\[data-look="hell"\]\)\{--bg:#121212;/m);
+    assert.match(t.css, /^:root\[data-look="dunkel"\]\{--bg:#121212;/m);
+    assert.equal(t.dunkel.s3, "16px");
+  });
+
+  test("Mandant überschreibt; ohne dunkel bleibt seine Marke auch im Dunkel-Look; Schrift selbst gehostet", () => {
+    const t = baueTheme({ tokens: { accent: "#c0392b", s3: "18px" }, schriften: [{ familie: "Inter", datei: "/fonts/inter.woff2", gewicht: "100 900" }] });
+    assert.equal(t.hell.accent, "#c0392b");
+    assert.equal(t.dunkel.accent, "#c0392b");
+    assert.equal(t.dunkel.bg, "#121212");
+    assert.match(t.css, /--s3:18px/);
+    assert.match(t.css, /^@font-face\{font-family:"Inter";src:url\("\/fonts\/inter.woff2"\) format\("woff2"\);font-weight:100 900;font-style:normal;font-display:swap\}/m);
+    assert.equal(baueTheme({ tokens: { accent: "#c0392b" }, dunkel: { bg: "#000000" } }).dunkel.accent, "#6aa8ff");
+  });
+
+  test("tenant.json: Tippfehler, CSS-Ausbruch, url(), fremde Schrift-URL → Startfehler mit allen Zeilen", async () => {
+    await assert.rejects(ladeKernel({
+      manifeste: [], log: () => {},
+      tenant: { module: {}, theme: { tokens: { akzent: "#fff", bg: "red;}body{x:y", text: "url(https://x)" }, dunkel: { s3: "1px" }, schriften: [{ familie: "X", datei: "https://fonts.googleapis.com/x.woff2" }] } },
+    }), (e: unknown) => {
+      assert.ok(e instanceof KernelStartFehler);
+      const z = e.fehler.join("\n");
+      assert.match(z, /theme\.tokens\.akzent: unbekanntes Token 'akzent'/);
+      assert.match(z, /theme\.tokens\.bg: Zeichen/);
+      assert.match(z, /theme\.tokens\.text: url\(\)/);
+      assert.match(z, /theme\.dunkel\.s3: unbekanntes Token 's3'/);
+      assert.match(z, /theme\.schriften\.0\.datei: nur \/fonts/);
+      return true;
+    });
+  });
+
+  test("GET /api/kernel/theme.css: text/css, cachebar, ETag → 304", async () => {
+    const k = await ladeKernel({ manifeste: [], tenant: { module: {}, theme: { tokens: { accent: "#123456" } } }, log: () => {} });
+    const host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: (r) => k.authentifiziere(r) });
+    const { port } = await host.starten(0);
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/api/kernel/theme.css`);
+      assert.equal(r.status, 200);
+      assert.equal(r.headers.get("content-type"), "text/css; charset=utf-8");
+      assert.equal(r.headers.get("cache-control"), "public, max-age=300");
+      assert.equal(await r.text(), k.theme.css);
+      assert.match(k.theme.css, /--accent:#123456/);
+      const etag = r.headers.get("etag")!;
+      const nochmal = await fetch(`http://127.0.0.1:${port}/api/kernel/theme.css`, { headers: { "if-none-match": etag } });
+      assert.equal(nochmal.status, 304);
+      assert.equal(await nochmal.text(), "");
+    } finally {
+      await host.stoppen();
+      await k.stoppen();
+    }
+  });
+});

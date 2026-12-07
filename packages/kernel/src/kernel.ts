@@ -13,6 +13,7 @@ import type { IncomingMessage } from "node:http";
 import type { Nutzer } from "./http/host";
 import { authentifiziere, KONTO, kontoModul, type KontoConfig } from "./konto";
 import { Altcha } from "./http/formularschutz";
+import { baueTheme, themeRoute, ThemeSchema, type ThemeErgebnis } from "./theme";
 import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
 
 /**
@@ -56,6 +57,8 @@ export interface Kernel {
   authentifiziere(req: IncomingMessage): Promise<Nutzer | null>;
   /** k13: aus KERNEL_ALTCHA_SCHLUESSEL, für erstelleHost({ altcha }). Aufgabe unter GET /api/kernel/altcha. */
   readonly altcha: Altcha | undefined;
+  /** k12: Tokens aus tenant.json als CSS, auch unter GET /api/kernel/theme.css. */
+  readonly theme: ThemeErgebnis;
   /** k14: smoke() aller Module in Startreihenfolge, auch unter POST /api/kernel/smoke (Recht kernel.admin). */
   smoke(timeoutMs?: number): Promise<SmokeBericht>;
   stoppen(): Promise<void>;
@@ -108,8 +111,12 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   // 2. tenant.json
   const t = TenantSchema.safeParse(opt.tenant);
   if (!t.success) fehler.push(...zodZeilen("tenant.json: ", t.error));
+  // k12: theme ist optional, Tippfehler in Token-Namen fallen hier auf.
+  const th = ThemeSchema.optional().safeParse(t.success ? t.data.theme : undefined);
+  if (!th.success) fehler.push(...zodZeilen("tenant.json theme.", th.error));
   if (fehler.length) throw new KernelStartFehler(fehler);
   const tenant = t.data!;
+  const theme = baueTheme(th.data);
 
   // 3. Reihenfolge (wirft bei unbekanntem, fehlendem braucht, Zyklus)
   // Kernel-Module sind immer aktiv und stehen vorne; Module dürfen sie trotzdem in braucht nennen.
@@ -197,6 +204,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     // f01: aktive Module und Navigation fürs Frontend
     router.add(uiRoute(geladen.map((g) => g.manifest)));
     router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
+    router.add(themeRoute(theme));
     // k13: Altcha nur mit Schlüssel; eine Route mit altcha ohne Schlüssel startet nicht.
     const altchaSchluessel = env.KERNEL_ALTCHA_SCHLUESSEL;
     if (altchaSchluessel) {
@@ -227,6 +235,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     queue,
     ablaufplan: ablaufplan!,
     altcha,
+    theme,
     authentifiziere: (req) => authentifiziere(kontoKontext, req, rechte),
     smoke: (timeoutMs) => fuehreSmokeAus(geladen, timeoutMs),
     async stoppen() {
