@@ -16,12 +16,14 @@ Schutz für alle Module gleich.
 1. Lastabwurf + Schotten
 2. Altcha
 3. Webhooks
+4. SSRF-Schutz für ausgehende Webhooks (private/Loopback/Link-local, DNS-Rebinding, keine Weiterleitung)
 
 ## Abnahme
 
 - `npm run typecheck && npm test` grün, Tests gegen echtes Postgres wo DB im Spiel ist
 - Überlast → 503 statt Timeout
 - Webhook mit falscher Signatur → 400
+- Webhook an 127.0.0.1, 169.254.169.254, localhost oder per 3xx umgeleitet → Fehler, keine Verbindung
 
 ## Snippets aus Reusable
 

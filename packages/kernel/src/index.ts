@@ -19,7 +19,7 @@ export { fuehreSmokeAus, smokeRoute, smokeText, SMOKE_TIMEOUT_MS, type SmokeBeri
 export { modulImporte, fkOhneIndex, type ImportVerstoss, type FkOhneIndex } from "./struktur";
 export { Fehlerbremse, STANDARD_LASTSCHUTZ, type Lastschutz, type FehlerbremseOptionen } from "./http/lastschutz";
 export { Altcha, Ratenbremse, clientIp, type AltchaAufgabe, type AltchaOptionen, type Rate } from "./http/formularschutz";
-export { signiereWebhook, standardWebhookPruefer, sendeWebhook, type PrueferOptionen } from "./http/webhook";
+export { signiereWebhook, standardWebhookPruefer, sendeWebhook, istGesperrteIp, type PrueferOptionen } from "./http/webhook";
 export { baueTheme, kontrast, kontrastWarnungen, MIN_KONTRAST, themeRoute, ThemeSchema, FARBEN_HELL, FARBEN_DUNKEL, ALLGEMEIN, type Theme, type ThemeErgebnis } from "./theme";
 export { baueTexte, formatiere, texteRoute, woerterbuch, TexteSchema, type Texte, type TexteErgebnis } from "./texte";
 export { dsgvoModul, DSGVO, Einwilligung, sammleExport, loescheUeberall, EXPORT_TAGE, type DsgvoOptionen, type DsgvoModulInfo } from "./dsgvo";
