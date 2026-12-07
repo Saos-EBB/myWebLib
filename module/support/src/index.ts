@@ -4,9 +4,9 @@ import { Antwort, defineModul, HttpFehler, type ModulKontext, type Nutzer } from
 import type { PoolClient } from "pg";
 
 /**
- * Modul `support` (Handoff docs/kernel/module/support.md), Schritt 1: Tickets und Antworten.
+ * Modul `support` (Handoff docs/kernel/module/support.md): Tickets und Antworten (Schritt 1), Mail bei Antwort (Schritt 2).
  * Gäste dürfen ein Ticket anlegen: wer gesperrt ist, kommt nicht mehr ins Konto (Herkunft: S4 core/support, Kontakt vom Login).
- * Mail bei Antwort kommt mit Schritt 2 (ctx.mail).
+ * Die Antwort des Teams geht als Mail an die Adresse im Ticket, auch an Gäste: die können das Ticket nicht lesen.
  */
 
 export const BEARBEITEN = "support.bearbeiten";
@@ -18,6 +18,9 @@ export const SupportConfig = z.object({
   ticketsProStunde: z.number().int().positive().default(5),
 }).strict();
 export type SupportConfig = z.output<typeof SupportConfig>;
+
+export const AntwortMail = z.object({ betreff: z.string(), text: z.string() }).strict();
+export const AntwortEvent = z.object({ ticketId: z.uuid(), userId: z.uuid() }).strict();
 
 /** Geschlossene Tickets werden nach so vielen Tagen gelöscht (Handoff: Vorschlag 12 Monate nach Abschluss). */
 export const AUFBEWAHRUNG_TAGE = 365;
@@ -57,7 +60,24 @@ export default defineModul({
   rechte: [BEARBEITEN],
   migrationen: join(__dirname, "..", "sql"),
   ui: {},
+  mails: {
+    antwort: {
+      daten: AntwortMail,
+      erstelle: (d: z.output<typeof AntwortMail>, ctx) => ({
+        betreff: `Antwort auf deine Anfrage: ${d.betreff}`,
+        ...ctx.mail.layout({
+          titel: "Antwort vom Support",
+          vorschau: d.text.slice(0, 90),
+          oberzeile: d.betreff,
+          inhalt: d.text.split(/\n{2,}/).map((a) => ctx.mail.bausteine.absatz(a)),
+          grund: "Du bekommst diese Mail, weil du uns eine Support-Anfrage geschickt hast.",
+        }),
+      }),
+    },
+  },
   events: {
+    // Für benachrichtigungen; nur bei Tickets mit Konto (Gäste haben keine ID).
+    sendet: { "support.antwort": AntwortEvent },
     hoert: {
       // Idempotent. Gast-Tickets (ohne user_id) hängen an keiner Konto-ID und laufen über die Aufbewahrung aus.
       "konto.geloescht": async (d, ctx) => { await entfernen(ctx, z.object({ id: z.uuid() }).parse(d).id); },
@@ -91,7 +111,8 @@ export default defineModul({
     },
     {
       // Öffentlich: auch ohne Konto (gesperrt, Passwort vergessen). Angemeldet hängt das Ticket am Konto.
-      methode: "POST", pfad: "/api/support", oeffentlich: true, rate: { max: ctx.config.ticketsProStunde, fensterSek: 3600 },
+      // Altcha + Grenze: öffentlich und die Antwort geht per Mail an die eingegebene Adresse (Spam, Mail-Bombing).
+      methode: "POST", pfad: "/api/support", oeffentlich: true, altcha: true, rate: { max: ctx.config.ticketsProStunde, fensterSek: 3600 },
       body: z.object({ email: Email, kategorie: z.string().regex(KATEGORIE), betreff: z.string().trim().min(1).max(200), text: Text }).strict(),
       handler: async ({ body, nutzer }) => {
         if (!ctx.config.kategorien.includes(body.kategorie)) throw new HttpFehler("ungueltig", "Unbekannte Kategorie");
@@ -137,9 +158,14 @@ export default defineModul({
         const t = await sichtbar(c, params.id!, nutzer);
         const team = t.userId !== nutzer!.id;
         if (t.status === "geschlossen") throw new HttpFehler("ungueltig", "Ticket ist geschlossen");
-        await c.query("INSERT INTO nachrichten (ticket_id, von, vom_team, text) VALUES ($1, $2, $3, $4)", [t.id, nutzer!.id, team, body.text]);
+        const n = await c.query<{ id: string }>("INSERT INTO nachrichten (ticket_id, von, vom_team, text) VALUES ($1, $2, $3, $4) RETURNING id", [t.id, nutzer!.id, team, body.text]);
         await c.query("UPDATE tickets SET status = $2, geaendert = now() WHERE id = $1", [t.id, team ? "beantwortet" : "offen"]);
-        if (team) await ctx.audit.log(c, { aktion: "geantwortet", ziel: t.id });
+        if (team) {
+          await ctx.audit.log(c, { aktion: "geantwortet", ziel: t.id });
+          // In derselben tx: Rollback = keine Mail, kein Event. Schlüssel = Nachricht, also höchstens eine Mail je Antwort.
+          await ctx.mail.senden(c, "antwort", t.email as string, { betreff: t.betreff as string, text: body.text }, { schluessel: `antwort:${n.rows[0]!.id}` });
+          if (t.userId) await ctx.events.senden(c, "support.antwort", { ticketId: t.id, userId: t.userId });
+        }
         return new Antwort(201, { status: team ? "beantwortet" : "offen" });
       }),
     },

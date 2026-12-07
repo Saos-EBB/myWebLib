@@ -1,15 +1,26 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { after, before, describe, test } from "node:test";
-import { erstelleHost, fkOhneIndex, ladeKernel, pruefeManifest, type Host, type Kernel } from "@mylib/kernel";
+import { defineModul, erstelleHost, fkOhneIndex, ladeKernel, pruefeManifest, Trockenlauf, type AltchaAufgabe, type Host, type Kernel } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
 import support from "./index";
+
+const ALTCHA = "k".repeat(40);
+function loese(a: AltchaAufgabe): string {
+  let n = 0;
+  while (createHash("sha256").update(a.salt + n).digest("hex") !== a.challenge) n++;
+  return Buffer.from(JSON.stringify({ algorithm: a.algorithm, challenge: a.challenge, number: n, salt: a.salt, signature: a.signature })).toString("base64");
+}
 
 describe("support ohne DB", () => {
   test("Manifest gültig, Kernel lädt es ohne DB", async () => {
     assert.deepEqual(pruefeManifest(support), []);
-    const k = await ladeKernel({ manifeste: [support], tenant: { module: { support: {} } }, log: () => {} });
+    const k = await ladeKernel({ manifeste: [support], tenant: { module: { support: {} } }, env: { KERNEL_ALTCHA_SCHLUESSEL: ALTCHA }, log: () => {} });
     assert.ok(k.module.some((m) => m.manifest.name === "support"));
     await k.stoppen();
+  });
+  test("ohne Altcha-Schlüssel startet der Kernel nicht", async () => {
+    await assert.rejects(ladeKernel({ manifeste: [support], tenant: { module: { support: {} } }, env: {}, log: () => {} }), /ALTCHA/i);
   });
 });
 
@@ -21,14 +32,21 @@ describe("support gegen Postgres", { skip }, () => {
   let k: Kernel;
   let host: Host;
   let url = "";
+  const post = new Trockenlauf();
+  const events: unknown[] = [];
+  const hoerer = defineModul({
+    name: "hoerer", version: "0.1.0", zweck: "Hört auf Support-Antworten.", braucht: [], rechte: [], routen: () => [],
+    migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
+    events: { hoert: { "support.antwort": async (d) => { events.push(d); } } },
+  });
 
   before(async () => {
-    t = await testDb(DB, ["konto", "support"]);
+    t = await testDb(DB, ["konto", "support", "hoerer"]);
     k = await ladeKernel({
-      manifeste: [support], log: () => {}, db: t.db,
-      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, support: { ticketsProStunde: 7 } } },
+      manifeste: [support, hoerer], log: () => {}, db: t.db, mailTransport: post, env: { KERNEL_ALTCHA_SCHLUESSEL: ALTCHA },
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, support: { ticketsProStunde: 8 }, hoerer: {} } },
     });
-    host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
+    host = erstelleHost({ router: k.router, altcha: k.altcha, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
   });
   after(async () => {
@@ -37,9 +55,13 @@ describe("support gegen Postgres", { skip }, () => {
     await t?.abraeumen();
   });
 
-  const senden = (pfad: string, body?: unknown, cookie?: string) => fetch(url + pfad, {
+  // Neue Tickets brauchen eine Altcha-Lösung; jede gilt nur einmal.
+  const senden = async (pfad: string, body?: unknown, cookie?: string, altcha = pfad === "/api/support") => fetch(url + pfad, {
     method: "POST",
-    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(cookie ? { cookie } : {}) },
+    headers: {
+      ...(body === undefined ? {} : { "content-type": "application/json" }), ...(cookie ? { cookie } : {}),
+      ...(altcha ? { "x-altcha": loese(await (await fetch(`${url}/api/kernel/altcha`)).json()) } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const holen = (pfad: string, cookie?: string) => fetch(url + pfad, { headers: cookie ? { cookie } : {} });
@@ -55,7 +77,7 @@ describe("support gegen Postgres", { skip }, () => {
   let team: { id: string; cookie: string };
   let ticket = "";
 
-  // Die Grenze zählt jeden Versuch pro IP, auch abgelehnte: 8. Versuch bei 7 → 429.
+  // Die Grenze zählt jeden Versuch pro IP, auch abgelehnte (ohne Altcha, falsche Kategorie): 9. Versuch bei 8 → 429.
   test("anlegen: Gast ohne ID, angemeldet mit ID, unbekannte Kategorie 400, Grenze pro Stunde 429", async () => {
     anna = await konto("anna@example.at");
     ben = await konto("ben@example.at");
@@ -64,6 +86,9 @@ describe("support gegen Postgres", { skip }, () => {
     await admin(`INSERT INTO konto.nutzer_rollen (nutzer_id, rolle) VALUES ('${team.id}', 'support')`, DB);
 
     const neu = { email: " Anna@Example.at ", kategorie: "konto", betreff: "Login geht nicht", text: "Ich bin gesperrt." };
+    const ohne = await senden("/api/support", neu, undefined, false);
+    assert.equal(ohne.status, 400);
+    assert.equal((await ohne.json()).fehler.code, "altcha");
     const g = await senden("/api/support", neu);
     assert.equal(g.status, 201);
     assert.deepEqual(await g.json(), { angelegt: true });
@@ -108,6 +133,31 @@ describe("support gegen Postgres", { skip }, () => {
     assert.equal(d.nachrichten.length, 3);
     const audit = (await admin("SELECT akteur, aktion, ziel FROM kernel.audit WHERE modul = 'support' ORDER BY id", DB)).rows;
     assert.deepEqual(audit, [{ akteur: team.id, aktion: "geantwortet", ziel: ticket }, { akteur: team.id, aktion: "geschlossen", ziel: ticket }]);
+  });
+
+  const warte = async (bis: () => boolean) => {
+    await k.queue!.verteilen();
+    for (let i = 0; i < 150 && !bis(); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(bis(), "Zeitüberschreitung");
+  };
+
+  test("Team-Antwort: Mail an die Adresse im Ticket (auch Gast), Event nur mit Konto, eigene Antwort ohne Mail", async () => {
+    await warte(() => post.gesendet.length >= 1 && events.length >= 1);
+    assert.equal(post.gesendet.length, 1, "nur die Team-Antwort, nicht Annas eigene");
+    assert.equal(post.gesendet[0]!.an, "anna@example.at");
+    assert.equal(post.gesendet[0]!.betreff, "Antwort auf deine Anfrage: Frage");
+    assert.match(post.gesendet[0]!.text, /Wir schauen nach\./);
+    assert.match(post.gesendet[0]!.html ?? "", /Wir schauen nach\./);
+    assert.deepEqual(events, [{ ticketId: ticket, userId: anna.id }]);
+
+    const gast = (await admin("SELECT id FROM support.tickets WHERE user_id IS NULL ORDER BY erstellt LIMIT 1", DB)).rows[0].id as string;
+    assert.equal((await senden(`/api/support/${gast}/antwort`, { text: "Bitte <b>neu</b> anmelden." }, team.cookie)).status, 201);
+    await warte(() => post.gesendet.length >= 2);
+    assert.equal(post.gesendet[1]!.an, "anna@example.at");
+    assert.ok(!(post.gesendet[1]!.html ?? "").includes("<b>neu</b>"), "Text wird escapt");
+    await k.queue!.verteilen();
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(events.length, 1, "Gast-Ticket: kein Event");
   });
 
   test("Export, Aufräum-Job, Löschen, konto.geloescht, Smoke, FK-Index", async () => {
