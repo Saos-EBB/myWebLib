@@ -1,0 +1,110 @@
+import { join } from "node:path";
+import { z } from "zod";
+import { defineModul, HttpFehler, type ModulKontext } from "@mylib/kernel";
+
+/**
+ * Modul `benachrichtigungen` (Handoff docs/kernel/module/benachrichtigungen.md), Schritt 1: Glocke ohne Live-Auslieferung.
+ * Hört auf Events anderer Module und legt je Person eine Benachrichtigung an. Ungelesene zum selben Bezug werden
+ * zusammengeführt (eine Zeile, neuer Zeitstempel): so bleibt der Hörer idempotent, obwohl Events mindestens einmal kommen.
+ * Auslieferung per SSE kommt mit Schritt 2, sobald Module ctx.echtzeit haben.
+ */
+
+/** Events, auf die das Modul hört, mit ihrem Schema: nur solche, deren Sender es schon gibt. */
+const QUELLEN = {
+  "support.antwort": { schema: z.object({ ticketId: z.uuid(), userId: z.uuid() }), an: (d: { userId: string; ticketId: string }) => ({ userId: d.userId, bezug: d.ticketId, daten: { ticketId: d.ticketId } }) },
+} as const;
+type Quelle = keyof typeof QUELLEN;
+const NAMEN = Object.keys(QUELLEN) as Quelle[];
+
+export const BenachrichtigungenConfig = z.object({
+  /** Welche Events eine Benachrichtigung auslösen. Standard: alle bekannten. */
+  events: z.array(z.enum(NAMEN as [Quelle, ...Quelle[]])).default(NAMEN),
+}).strict();
+export type BenachrichtigungenConfig = z.output<typeof BenachrichtigungenConfig>;
+
+/** Nach so vielen Tagen ohne Änderung gelöscht (Handoff: Vorschlag 90 Tage). */
+export const AUFBEWAHRUNG_TAGE = 90;
+
+function db(ctx: ModulKontext<BenachrichtigungenConfig>) {
+  if (!ctx.db) throw new Error("benachrichtigungen braucht eine Datenbank");
+  return ctx.db;
+}
+
+const SPALTEN = `id, typ, bezug, daten, erstellt, aktualisiert, gelesen`;
+
+function hoerer(name: Quelle) {
+  return async (d: unknown, ctx: ModulKontext<BenachrichtigungenConfig>) => {
+    if (!ctx.config.events.includes(name)) return;
+    const q = QUELLEN[name];
+    const { userId, bezug, daten } = q.an(q.schema.parse(d));
+    await db(ctx).tx(null, (c) => c.query(
+      `INSERT INTO benachrichtigungen (user_id, typ, bezug, daten) VALUES ($1, $2, $3, $4::jsonb)
+       ON CONFLICT (user_id, typ, bezug) WHERE gelesen IS NULL DO UPDATE SET daten = EXCLUDED.daten, aktualisiert = now()`,
+      [userId, name, bezug, JSON.stringify(daten)]));
+  };
+}
+
+async function entfernen(ctx: ModulKontext<BenachrichtigungenConfig>, id: string) {
+  await db(ctx).tx(null, (c) => c.query("DELETE FROM benachrichtigungen WHERE user_id = $1", [id]));
+}
+
+export default defineModul({
+  name: "benachrichtigungen",
+  version: "0.1.0",
+  zweck: "Glocke in der App: sammelt Events anderer Module, liefert per Kernel-SSE aus.",
+  braucht: [],
+  config: BenachrichtigungenConfig,
+  rechte: [],
+  migrationen: join(__dirname, "..", "sql"),
+  ui: {},
+  events: {
+    hoert: {
+      ...Object.fromEntries(NAMEN.map((n) => [n, hoerer(n)])),
+      "konto.geloescht": async (d, ctx) => { await entfernen(ctx, z.object({ id: z.uuid() }).parse(d).id); },
+    },
+  },
+  jobs: {
+    "alte-loeschen": {
+      cron: "41 3 * * *",
+      handler: async (_d, ctx) => {
+        await db(ctx).tx(null, (c) => c.query("DELETE FROM benachrichtigungen WHERE aktualisiert < now() - make_interval(days => $1)", [AUFBEWAHRUNG_TAGE]));
+      },
+    },
+  },
+  daten: [
+    { tabelle: "benachrichtigungen", personenbezug: ["user_id", "Inhalt (Bezug, Daten)"], zweck: "Hinweise an Nutzer", aufbewahrung: { tage: AUFBEWAHRUNG_TAGE } },
+  ],
+  export: async (id, ctx) => db(ctx).tx(id, async (c) => ({
+    benachrichtigungen: (await c.query(`SELECT ${SPALTEN} FROM benachrichtigungen WHERE user_id = $1 ORDER BY aktualisiert`, [id])).rows,
+  })),
+  loeschen: async (id, ctx) => { await entfernen(ctx, id); },
+  smoke: async (ctx) => { await ctx.db?.tx(null, (c) => c.query("SELECT 1 FROM benachrichtigungen LIMIT 1")); },
+  routen: (ctx) => [
+    {
+      // Nur eigene; geprüft hier, weil es kein Recht dafür gibt.
+      methode: "GET", pfad: "/api/benachrichtigungen", oeffentlich: true,
+      query: z.object({ ungelesen: z.literal("1").optional() }).strict(),
+      handler: async ({ query, nutzer }) => {
+        if (!nutzer) throw new HttpFehler("nicht_angemeldet", "Anmeldung nötig");
+        return db(ctx).tx(nutzer.id, async (c) => ({
+          benachrichtigungen: (await c.query(
+            `SELECT ${SPALTEN} FROM benachrichtigungen WHERE user_id = $1 AND ($2 = false OR gelesen IS NULL) ORDER BY aktualisiert DESC LIMIT 100`,
+            [nutzer.id, query.ungelesen === "1"])).rows,
+          ungelesen: (await c.query<{ n: number }>("SELECT count(*)::int AS n FROM benachrichtigungen WHERE user_id = $1 AND gelesen IS NULL", [nutzer.id])).rows[0]!.n,
+        }));
+      },
+    },
+    {
+      // Ohne ids: alle eigenen als gelesen. Fremde IDs ändern nichts.
+      methode: "POST", pfad: "/api/benachrichtigungen/gelesen", oeffentlich: true,
+      body: z.object({ ids: z.array(z.uuid()).max(500).optional() }).strict(),
+      handler: async ({ body, nutzer }) => {
+        if (!nutzer) throw new HttpFehler("nicht_angemeldet", "Anmeldung nötig");
+        const r = await db(ctx).tx(nutzer.id, (c) => c.query(
+          "UPDATE benachrichtigungen SET gelesen = now() WHERE user_id = $1 AND gelesen IS NULL AND ($2::uuid[] IS NULL OR id = ANY ($2))",
+          [nutzer.id, body.ids ?? null]));
+        return { gelesen: r.rowCount };
+      },
+    },
+  ],
+});

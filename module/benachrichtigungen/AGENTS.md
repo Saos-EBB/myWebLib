@@ -1,0 +1,10 @@
+# @mylib/modul-benachrichtigungen
+
+Glocke in der App. Handoff: `docs/kernel/module/benachrichtigungen.md`.
+
+Stand: Schritt 1 (Tabelle, Hörer, Routen). Offen: Live-Auslieferung per SSE (Schritt 2; `ctx.echtzeit` gibt es für Module noch nicht, nur `kernel.echtzeit`), Glocke/Liste im Frontend.
+
+- Tabelle `benachrichtigungen.benachrichtigungen` (user_id ohne FK, `typ` = Event-Name, `bezug`, `daten` jsonb, `gelesen`). Ungelesene zum selben (user, typ, bezug) werden zusammengeführt (Unique-Index + `ON CONFLICT`): so bleibt der Hörer idempotent.
+- Hört heute nur auf `support.antwort` (Bezug = Ticket). Weitere Quellen (`chat.nachricht_gesendet`, `matching.treffer`, `board.antwort`) kommen in `QUELLEN` in `src/index.ts`, sobald ihre Sender und Schemas existieren. Config `events` wählt aus den bekannten; unbekannte Namen → Kernel startet nicht.
+- `GET /api/benachrichtigungen?ungelesen=1` (eigene, max. 100, plus Zähler `ungelesen`), `POST /api/benachrichtigungen/gelesen { ids? }` (ohne ids alle eigenen). Sitzung nötig.
+- 90 Tage nach letzter Änderung gelöscht (Job `alte-loeschen` 03:41). `konto.geloescht`/`loeschen` entfernen alle der Person.
