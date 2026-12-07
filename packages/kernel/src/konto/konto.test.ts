@@ -179,3 +179,91 @@ describe("Konto gegen Postgres", { skip }, () => {
     await assert.rejects(ladeKernel({ manifeste: [{ ...hoerer, name: "konto" }], tenant: { module: {} }, log: () => {} }), /Name gehört zum Kernel/);
   });
 });
+
+describe("Setup und Rechte gegen Postgres", { skip }, () => {
+  const DB2 = "kernel_konto2_test";
+  const TOKEN = "a".repeat(64);
+  let t: TestDb;
+  let k: Kernel;
+  let host: Host;
+  let url = "";
+  const geheim = defineModul({
+    name: "geheim", version: "0.1.0", zweck: "Hat eine Route mit Recht.", braucht: [], rechte: ["geheim.lesen", "geheim.schreiben"],
+    routen: () => [{ methode: "GET", pfad: "/api/geheim", recht: "geheim.lesen", handler: () => ({ ok: true }) }],
+    migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
+  });
+
+  before(async () => {
+    t = await testDb(DB2, ["konto", "geheim"]);
+    k = await ladeKernel({
+      manifeste: [geheim], log: () => {}, db: t.db, env: { SETUP_TOKEN: TOKEN },
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true }, geheim: {} } },
+    });
+    host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
+    url = `http://127.0.0.1:${(await host.starten(0)).port}`;
+  });
+  after(async () => {
+    await host?.stoppen();
+    await k?.stoppen();
+    await t?.abraeumen();
+  });
+
+  const post = (pfad: string, body: unknown, headers: Record<string, string> = {}) => fetch(url + pfad, {
+    method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body),
+  });
+  const owner = { email: "owner@example.at", passwort: "owner-passwort-1" };
+
+  test("Setup: ohne oder mit falschem Token 403, zwei gleichzeitige → genau ein Owner, danach gesperrt", async () => {
+    assert.equal((await post("/api/konto/setup", owner)).status, 403);
+    assert.equal((await post("/api/konto/setup", owner, { "x-setup-token": "falsch" })).status, 403);
+    const [a, b] = await Promise.all([
+      post("/api/konto/setup", owner, { "x-setup-token": TOKEN }),
+      post("/api/konto/setup", { ...owner, email: "zweiter@example.at" }, { "x-setup-token": TOKEN }),
+    ]);
+    assert.deepEqual([a.status, b.status].sort(), [201, 403]);
+    const n = await admin("SELECT n.email FROM konto.nutzer n JOIN konto.nutzer_rollen r ON r.nutzer_id = n.id WHERE r.rolle = 'owner'", DB2);
+    assert.equal(n.rowCount, 1);
+    const spaet = await post("/api/konto/setup", { ...owner, email: "dritter@example.at" }, { "x-setup-token": TOKEN });
+    assert.equal(spaet.status, 403);
+    assert.match((await spaet.json()).fehler.nachricht, /bereits abgeschlossen/);
+  });
+
+  test("Owner hat alle Rechte aller aktiven Module", async () => {
+    const email = (await admin("SELECT n.email FROM konto.nutzer n JOIN konto.nutzer_rollen r ON r.nutzer_id = n.id", DB2)).rows[0].email;
+    const r = await post("/api/konto/anmelden", { email, passwort: owner.passwort });
+    const cookie = r.headers.get("set-cookie")!.split(";")[0]!;
+    const ich = await (await fetch(`${url}/api/konto/ich`, { headers: { cookie } })).json();
+    assert.deepEqual(ich.rechte, ["geheim.lesen", "geheim.schreiben", "kernel.admin"]);
+    assert.equal((await fetch(`${url}/api/geheim`, { headers: { cookie } })).status, 200);
+  });
+
+  test("Route ohne Recht → 403; Rolle gibt das Recht; Rechte ohne aktives Modul fallen weg", async () => {
+    await post("/api/konto/registrieren", { email: "leser@example.at", passwort: "leser-passwort-1" });
+    const cookie = (await post("/api/konto/anmelden", { email: "leser@example.at", passwort: "leser-passwort-1" })).headers.get("set-cookie")!.split(";")[0]!;
+    assert.equal((await fetch(`${url}/api/geheim`)).status, 401);
+    assert.equal((await fetch(`${url}/api/geheim`, { headers: { cookie } })).status, 403);
+    await admin("INSERT INTO konto.rollen (name, rechte) VALUES ('leser', '{geheim.lesen,altes-modul.x}')", DB2);
+    await admin("INSERT INTO konto.nutzer_rollen SELECT id, 'leser' FROM konto.nutzer WHERE email = 'leser@example.at'", DB2);
+    assert.equal((await fetch(`${url}/api/geheim`, { headers: { cookie } })).status, 200);
+    assert.deepEqual((await (await fetch(`${url}/api/konto/ich`, { headers: { cookie } })).json()).rechte, ["geheim.lesen"]);
+    await assert.rejects(admin("UPDATE konto.rollen SET rechte = '{geheim.lesen}' WHERE name = 'owner'", DB2), /check/);
+  });
+
+  test("ohne SETUP_TOKEN bleibt /setup zu; nach 10 Fehlversuchen auch mit richtigem Token", async () => {
+    for (const env of [{}, { SETUP_TOKEN: TOKEN }]) {
+      const k2 = await ladeKernel({ manifeste: [], tenant: { module: {} }, log: () => {}, env });
+      const h2 = erstelleHost({ router: k2.router, log: () => {} });
+      const u2 = `http://127.0.0.1:${(await h2.starten(0)).port}/api/konto/setup`;
+      const versuch = (token: string) => fetch(u2, { method: "POST", headers: { "content-type": "application/json", "x-setup-token": token }, body: JSON.stringify(owner) });
+      try {
+        if (!("SETUP_TOKEN" in env)) { assert.equal((await versuch(TOKEN)).status, 403); continue; }
+        for (let i = 0; i < 10; i++) assert.equal((await versuch("falsch")).status, 403);
+        const r = await versuch(TOKEN);
+        assert.equal(r.status, 403);
+        assert.match((await r.json()).fehler.nachricht, /gesperrt/);
+      } finally {
+        await h2.stoppen();
+      }
+    }
+  });
+});

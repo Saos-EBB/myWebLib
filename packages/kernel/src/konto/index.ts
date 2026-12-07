@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { z } from "zod";
@@ -12,6 +13,17 @@ import { dummyHash, hashePasswort, passwortGeleakt, pruefePasswort, PASSWORT_MAX
  * Konto (Handoff k05): der Kernel besitzt die Nutzer. Gebaut als Modul `konto` mit eigenem Schema und eigener Rolle,
  * damit es dieselben Wege nutzt wie jedes Modul (Migrator, ctx.db, Events `konto.*`). Der Kernel lädt es immer zuerst.
  */
+
+export const KONTO = "konto";
+/** Rolle mit allen Rechten aller aktiven Module. Legt nur /setup an (Schritt 2). */
+export const OWNER = "owner";
+
+export interface KontoOptionen {
+  /** Umgebung des Kernels; gelesen wird nur SETUP_TOKEN. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** Alle Rechte der aktiven Module (steht erst nach dem Laden fest). */
+  readonly alleRechte: () => ReadonlySet<string>;
+}
 
 export const KontoConfig = z.object({
   /** Offene Registrierung. Aus: Konten legt nur der Owner an (Admin, Schritt 5). */
@@ -52,18 +64,41 @@ export async function neueSitzung(ctx: Ctx, nutzerId: string): Promise<string> {
   return cookieSetzen(token, tage * 86_400, ctx.config.cookieUnsicher);
 }
 
-/** Für den Host: Session-Cookie → Nutzer oder null. Ohne DB immer null. */
-export async function authentifiziere(ctx: Ctx, req: IncomingMessage): Promise<Nutzer | null> {
+/**
+ * Für den Host: Session-Cookie → Nutzer mit Rechten aus seinen Rollen, oder null. Ohne DB immer null.
+ * Rechte, die kein aktives Modul mehr hat, fallen weg; `owner` hat alle.
+ */
+export async function authentifiziere(ctx: Ctx, req: IncomingMessage, alleRechte: ReadonlySet<string>): Promise<Nutzer | null> {
   const token = leseCookie(req.headers.cookie);
   if (!token || !ctx.db) return null;
-  const { rows } = await ctx.db.tx(null, (c) =>
-    c.query<{ id: string }>("SELECT nutzer_id AS id FROM sitzungen WHERE token_hash = $1 AND ablauf > now()", [tokenHash(token)]));
-  const id = rows[0]?.id;
-  return id ? { id, rechte: new Set() } : null;
+  const { rows } = await ctx.db.tx(null, (c) => c.query<{ id: string; owner: boolean; rechte: string[] }>(
+    `SELECT s.nutzer_id AS id,
+            coalesce(bool_or(nr.rolle = $2), false) AS owner,
+            coalesce(array_agg(DISTINCT x.recht) FILTER (WHERE x.recht IS NOT NULL), '{}') AS rechte
+       FROM sitzungen s
+       LEFT JOIN nutzer_rollen nr ON nr.nutzer_id = s.nutzer_id
+       LEFT JOIN rollen r ON r.name = nr.rolle
+       LEFT JOIN LATERAL unnest(r.rechte) AS x (recht) ON true
+      WHERE s.token_hash = $1 AND s.ablauf > now()
+      GROUP BY s.nutzer_id`, [tokenHash(token), OWNER]));
+  const n = rows[0];
+  if (!n) return null;
+  return { id: n.id, rechte: n.owner ? new Set(alleRechte) : new Set(n.rechte.filter((r) => alleRechte.has(r))) };
 }
 
-export const konto = defineModul({
-  name: "konto",
+const sha = (v: string) => createHash("sha256").update(v).digest();
+/** Vergleich über SHA-256 beider Werte: gleiche Länge, keine Zeit-Lücke (Reusable erster-owner-nur-mit-setup-token). */
+export function setupTokenOk(gegeben: string | undefined, erwartet: string | undefined): boolean {
+  if (!erwartet || !gegeben) return false;
+  return timingSafeEqual(sha(gegeben), sha(erwartet));
+}
+/** Nach so vielen falschen Tokens bleibt /setup bis zum Neustart zu. Global statt pro IP: hinter Caddy ist die IP immer dieselbe. */
+export const SETUP_MAX_FEHLVERSUCHE = 10;
+
+export function kontoModul(opt: KontoOptionen) {
+  let fehlversuche = 0;
+  return defineModul({
+  name: KONTO,
   version: "0.1.0",
   zweck: "Nutzer, Anmeldung und Sitzungen; gehört zum Kernel.",
   braucht: [],
@@ -85,10 +120,12 @@ export const konto = defineModul({
   },
   daten: [
     { tabelle: "nutzer", personenbezug: ["email", "name", "passwort-hash"], zweck: "Anmeldung und Zuordnung aller Daten zum Konto", aufbewahrung: "bis-loeschung" },
+    { tabelle: "nutzer_rollen", personenbezug: ["nutzer_id", "Rolle"], zweck: "Rechte im System", aufbewahrung: "bis-loeschung" },
     { tabelle: "sitzungen", personenbezug: ["nutzer_id", "Anmeldezeit"], zweck: "Angemeldet bleiben", aufbewahrung: { tage: 90 } },
   ],
   export: async (id, ctx) => db(ctx).tx(id, async (c) => ({
     nutzer: (await c.query("SELECT id, email, name, erstellt FROM nutzer WHERE id = $1", [id])).rows[0] ?? null,
+    rollen: (await c.query("SELECT rolle FROM nutzer_rollen WHERE nutzer_id = $1 ORDER BY rolle", [id])).rows.map((r) => r.rolle as string),
     sitzungen: (await c.query("SELECT erstellt, ablauf FROM sitzungen WHERE nutzer_id = $1 ORDER BY erstellt", [id])).rows,
   })),
   loeschen: async (id, ctx) => {
@@ -150,5 +187,38 @@ export const konto = defineModul({
         return new Antwort(202, REGISTRIERT);
       },
     },
+    {
+      methode: "POST", pfad: "/api/konto/setup", oeffentlich: true,
+      body: z.object({ email: Email, passwort: Passwort, name: z.string().trim().max(100).default("") }).strict(),
+      handler: async ({ body, req, log }) => {
+        // Ohne SETUP_TOKEN in der Umgebung bleibt /setup zu.
+        if (fehlversuche >= SETUP_MAX_FEHLVERSUCHE) throw new HttpFehler("verboten", "Setup gesperrt (zu viele Fehlversuche), Neustart nötig");
+        const t = req.headers["x-setup-token"];
+        if (!setupTokenOk(typeof t === "string" ? t : undefined, opt.env.SETUP_TOKEN)) {
+          fehlversuche++;
+          log("warn", "Setup mit falschem oder fehlendem Token", { fehlversuche });
+          throw new HttpFehler("verboten", "Setup-Token fehlt oder ist falsch");
+        }
+        const hash = await hashePasswort(body.passwort);
+        await pruefeNeuesPasswort(ctx, body.passwort);
+        const id = await db(ctx).tx(null, async (c) => {
+          // Zwei gleichzeitige Setups: das zweite wartet hier und sieht dann den Owner.
+          await c.query("SELECT pg_advisory_xact_lock(hashtext('konto.setup'))");
+          const da = await c.query("SELECT 1 FROM nutzer_rollen WHERE rolle = $1 LIMIT 1", [OWNER]);
+          if (da.rowCount) throw new HttpFehler("verboten", "Setup bereits abgeschlossen");
+          const r = await c.query<{ id: string }>(
+            `INSERT INTO nutzer (email, name, passwort) VALUES ($1, $2, $3)
+             ON CONFLICT (email) DO UPDATE SET passwort = excluded.passwort RETURNING id, (xmax = 0) AS neu`,
+            [body.email, body.name, hash]);
+          const n = r.rows[0] as { id: string; neu: boolean };
+          await c.query("INSERT INTO nutzer_rollen (nutzer_id, rolle) VALUES ($1, $2)", [n.id, OWNER]);
+          if (n.neu) await ctx.events.senden(c, "konto.angelegt", { id: n.id });
+          return n.id;
+        });
+        log("info", "Erster Owner angelegt", { nutzer: id });
+        return new Antwort(201, { nutzer: { id } }, { "Set-Cookie": await neueSitzung(ctx, id) });
+      },
+    },
   ],
-});
+  });
+}

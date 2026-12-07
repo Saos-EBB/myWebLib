@@ -11,10 +11,7 @@ import { uiRoute } from "./ui";
 import { erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
 import type { IncomingMessage } from "node:http";
 import type { Nutzer } from "./http/host";
-import { authentifiziere, konto, type KontoConfig } from "./konto";
-
-/** Gehören zum Kernel: immer aktiv, starten zuerst, ihr Name ist für Module gesperrt. Config optional in tenant.json. */
-const KERNEL_MODULE: readonly ModulManifest<any>[] = [konto];
+import { authentifiziere, KONTO, kontoModul, type KontoConfig } from "./konto";
 import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
 
 /**
@@ -96,6 +93,9 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   const fehler: string[] = [];
 
   // 1. Manifeste
+  // Gehören zum Kernel: immer aktiv, starten zuerst, ihr Name ist für Module gesperrt. Config optional in tenant.json.
+  let rechte: ReadonlySet<string> = new Set();
+  const KERNEL_MODULE: readonly ModulManifest<any>[] = [kontoModul({ env, alleRechte: () => rechte })];
   const kernelNamen = new Set(KERNEL_MODULE.map((m) => m.name));
   for (const m of opt.manifeste) {
     const name = (m as { name?: unknown }).name;
@@ -202,15 +202,16 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     throw e;
   }
 
-  const kontoKontext = geladen.find((g) => g.manifest.name === konto.name)!.kontext as ModulKontext<KontoConfig>;
+  const kontoKontext = geladen.find((g) => g.manifest.name === KONTO)!.kontext as ModulKontext<KontoConfig>;
+  rechte = new Set(["kernel.admin", ...geladen.flatMap((g) => g.manifest.rechte)]);
   log("info", "Kernel geladen", { module: geladen.map((g) => g.manifest.name) });
   return {
     module: geladen,
     router,
-    rechte: new Set(["kernel.admin", ...geladen.flatMap((g) => g.manifest.rechte)]),
+    rechte,
     queue,
     ablaufplan: ablaufplan!,
-    authentifiziere: (req) => authentifiziere(kontoKontext, req),
+    authentifiziere: (req) => authentifiziere(kontoKontext, req, rechte),
     smoke: (timeoutMs) => fuehreSmokeAus(geladen, timeoutMs),
     async stoppen() {
       await queue?.stoppen();

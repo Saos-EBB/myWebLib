@@ -59,7 +59,7 @@ describe("Ablaufplan", () => {
     assert.doesNotMatch(p, /\*\*bestellung\*\*/);
     assert.match(p, /keine Events zwischen den aktiven Modulen/);
     assert.match(p, /ohne Hörer in diesem Mandanten: `konto.angelegt`, `konto.geloescht`, `katalog.produkt_geaendert`, `zahlung.eingegangen`/);
-    assert.match(p, /## Personendaten \(Auszug Verarbeitungsverzeichnis\)\n\n- `konto.nutzer`: [^\n]+\n- `konto.sitzungen`: [^\n]+\n\n/);
+    assert.match(p, /## Personendaten \(Auszug Verarbeitungsverzeichnis\)\n\n(- `konto\.[^\n]+\n)+\n/);
   });
 
   test("Datei und Route mit Recht kernel.admin", async () => {

@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritt 1 (k05: Nutzer, Sitzungen, Login). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritte 1–2 (k05: Nutzer, Sitzungen, Login, Setup, Rollen). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -16,8 +16,10 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Sitzung: Cookie `mylib_sitzung` (HttpOnly, SameSite=Lax, Secure) mit 32-Byte-Zufallstoken, in `konto.sitzungen` nur dessen SHA-256. Kein JWT: Abmelden wirkt sofort. Abgelaufene löscht der Job `sitzungen-aufraeumen` (03:17).
 - Host verdrahten: `erstelleHost({ router: kernel.router, authentifiziere: kernel.authentifiziere })`.
 - Passwort: scrypt N=2^15 aus `node:crypto`, Format `scrypt$N$salt$hash`. Unbekannte Mail rechnet einen Dummy-Hash (gleich schnell, gleiche Meldung). Registrierung: Hash zuerst, gleiche Antwort 202 für neu und vorhanden, HIBP fail-open mit 2 s Timeout.
-- Routen: `POST /api/konto/anmelden`, `POST /api/konto/abmelden`, `GET /api/konto/ich` (401 ohne Sitzung), `POST /api/konto/registrieren`.
-- Noch nicht: Rollen/Rechte (Nutzer haben vorerst keine Rechte), Setup-Token, TOTP, Passkeys, Admin, Bestätigungsmail (k10), Login-Drossel (k13).
+- Routen: `POST /api/konto/anmelden`, `POST /api/konto/abmelden`, `GET /api/konto/ich` (401 ohne Sitzung, liefert Rechte), `POST /api/konto/registrieren`, `POST /api/konto/setup`.
+- Rollen (`konto.rollen`, `konto.nutzer_rollen`): Bündel von Rechten aus den Manifesten. `authentifiziere` lädt Sitzung + Rechte in einer Abfrage; Rechte ohne aktives Modul fallen weg. Rolle `owner` hat immer alle Rechte (`kernel.rechte`), ihr `rechte`-Feld bleibt leer (CHECK).
+- Setup: `kontoModul({ env, alleRechte })` liest `SETUP_TOKEN` aus der Kernel-Umgebung (kein Pflicht-Secret: ohne bleibt `/setup` zu). Header `x-setup-token`, Vergleich über SHA-256 + `timingSafeEqual`. Gibt es einen Owner, 403. Zwei gleichzeitige Setups: `pg_advisory_xact_lock`. Nach 10 falschen Tokens zu bis zum Neustart (global, weil hinter Caddy jede IP gleich ist). Löscht der letzte Owner sein Konto, ist Setup wieder offen.
+- Noch nicht: TOTP, Passkeys, Admin, Bestätigungsmail (k10), Login-Drossel (k13).
 
 ## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
 - `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.

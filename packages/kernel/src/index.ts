@@ -12,7 +12,7 @@ export { starteQueue, erstelleEvents, erstelleJobs, evQueue, jobQueue, EventFehl
 export type { Events, Jobs, JobOptionen, JobDefinition } from "./manifest";
 export { erstelleAblaufplan, ablaufplanRoute, type Ablaufplan, type PlanModul } from "./ablaufplan";
 export { erstelleUi, uiRoute, type UiAntwort, type UiModul, type UiNavigation } from "./ui";
-export { konto, KontoConfig, REGISTRIERT, authentifiziere, neueSitzung } from "./konto";
+export { kontoModul, KONTO, OWNER, KontoConfig, REGISTRIERT, SETUP_MAX_FEHLVERSUCHE, authentifiziere, neueSitzung, setupTokenOk, type KontoOptionen } from "./konto";
 export { hashePasswort, pruefePasswort, passwortGeleakt, PASSWORT_MIN, PASSWORT_MAX } from "./konto/passwort";
 export { COOKIE, leseCookie } from "./konto/cookie";
 export { fuehreSmokeAus, smokeRoute, smokeText, SMOKE_TIMEOUT_MS, type SmokeBericht, type SmokeErgebnis } from "./smoke";
