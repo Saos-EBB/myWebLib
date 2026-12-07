@@ -5,7 +5,7 @@ import { Antwort, defineModul, HttpFehler, type ModulKontext, type Route } from 
 /**
  * Modul `kontakt`: Kontaktformular, Anfragen, Angebote (Handoff docs/kernel/module/kontakt.md).
  * Schritt 1: Manifest, Tabelle `anfragen`, öffentliches Formular mit Altcha + Rate-Limit, Mail an den Empfänger.
- * Admin-Liste und Angebote: Schritt 2. Fristen-Job: Schritt 3.
+ * Schritt 2: Admin-Liste, Angebot per Mail, Entscheidung eintragen (Audit k07). Fristen-Job: Schritt 3.
  * Herkunft: S2 contact.module.ts (Idee), Reusable oeffentliches-formular-absichern.
  */
 
@@ -29,7 +29,19 @@ export const AnfrageBody = z.object({
   nachricht: z.string().trim().min(1).max(5000),
 }).strict();
 
+const AngebotBody = z.object({
+  text: z.string().trim().min(1).max(10000),
+  betragCent: z.number().int().min(0).max(100_000_000).optional(),
+}).strict();
+const AngebotMail = z.object({ name: z.string(), text: z.string(), betragCent: z.number().int().nullable() }).strict();
+const euro = new Intl.NumberFormat("de-AT", { style: "currency", currency: "EUR" });
+
 const NeueAnfrage = z.object({ id: z.uuid(), name: z.string(), email: z.string(), telefon: z.string().nullable(), nachricht: z.string() }).strict();
+
+function uuid(v: string | undefined): string {
+  if (!v || !z.uuid().safeParse(v).success) throw new HttpFehler("ungueltig", "ID ungültig");
+  return v;
+}
 
 function db(ctx: ModulKontext<KontaktConfig>) {
   if (!ctx.db) throw new HttpFehler("intern", "kontakt läuft ohne DB");
@@ -58,6 +70,58 @@ function routen(ctx: ModulKontext<KontaktConfig>): Route<any, any>[] {
         return new Antwort(202, { ok: true });
       },
     },
+    {
+      methode: "GET", pfad: "/api/kontakt/anfragen", recht: "kontakt.lesen",
+      query: z.object({ status: z.enum(["neu", "beantwortet", "abgeschlossen"]).optional() }).strict(),
+      handler: async ({ query, nutzer }) => {
+        const status = (query as { status?: string }).status ?? null;
+        const r = await db(ctx).tx(nutzer?.id ?? null, (c) => c.query(
+          `SELECT a.id, a.name, a.email, a.telefon, a.nachricht, a.status, a.erstellt,
+                  COALESCE(json_agg(json_build_object('id', g.id, 'text', g.text, 'betragCent', g.betrag_cent, 'status', g.status, 'erstellt', g.erstellt)
+                    ORDER BY g.erstellt) FILTER (WHERE g.id IS NOT NULL), '[]') AS angebote
+           FROM anfragen a LEFT JOIN angebote g ON g.anfrage_id = a.id
+           WHERE $1::text IS NULL OR a.status = $1
+           GROUP BY a.id ORDER BY a.erstellt DESC LIMIT 500`, [status]));
+        return { anfragen: r.rows };
+      },
+    },
+    {
+      methode: "POST", pfad: "/api/kontakt/anfragen/:id/angebot", recht: "kontakt.beantworten", body: AngebotBody,
+      handler: async ({ params, body, nutzer }) => {
+        const id = uuid(params.id);
+        const b = body as z.output<typeof AngebotBody>;
+        return db(ctx).tx(nutzer?.id ?? null, async (c) => {
+          const a = await c.query<{ name: string; email: string }>(
+            "UPDATE anfragen SET status = 'beantwortet' WHERE id = $1 AND status <> 'abgeschlossen' RETURNING name, email", [id]);
+          if (!a.rows[0]) throw new HttpFehler("nicht_gefunden", "Anfrage gibt es nicht oder sie ist abgeschlossen");
+          const g = await c.query<{ id: string }>(
+            "INSERT INTO angebote (anfrage_id, text, betrag_cent) VALUES ($1, $2, $3) RETURNING id", [id, b.text, b.betragCent ?? null]);
+          const angebotId = g.rows[0]!.id;
+          await ctx.mail.senden(c, "angebot", a.rows[0].email, { name: a.rows[0].name, text: b.text, betragCent: b.betragCent ?? null }, { schluessel: `angebot-${angebotId}` });
+          await ctx.audit.log(c, { aktion: "angebot_gesendet", ziel: id, details: { angebot: angebotId, betragCent: b.betragCent ?? null } });
+          return new Antwort(201, { id: angebotId });
+        });
+      },
+    },
+    {
+      // Der Betrieb trägt die Antwort der Person ein. Angenommen oder abgelehnt schließt die Anfrage ab.
+      methode: "PUT", pfad: "/api/kontakt/angebote/:id/entscheidung", recht: "kontakt.beantworten",
+      body: z.object({ status: z.enum(["angenommen", "abgelehnt"]) }).strict(),
+      handler: async ({ params, body, nutzer }) => {
+        const id = uuid(params.id);
+        const status = (body as { status: "angenommen" | "abgelehnt" }).status;
+        return db(ctx).tx(nutzer?.id ?? null, async (c) => {
+          const g = await c.query<{ anfrage_id: string }>(
+            "UPDATE angebote SET status = $2, entschieden = now() WHERE id = $1 AND status = 'offen' RETURNING anfrage_id", [id, status]);
+          if (!g.rows[0]) throw new HttpFehler("nicht_gefunden", "Offenes Angebot gibt es nicht");
+          const anfrageId = g.rows[0].anfrage_id;
+          await c.query("UPDATE anfragen SET status = 'abgeschlossen' WHERE id = $1", [anfrageId]);
+          if (status === "angenommen") await ctx.events.senden(c, "kontakt.angebot_angenommen", { angebot: id, anfrage: anfrageId });
+          await ctx.audit.log(c, { aktion: status === "angenommen" ? "angebot_angenommen" : "angebot_abgelehnt", ziel: anfrageId, details: { angebot: id } });
+          return { ok: true };
+        });
+      },
+    },
   ];
 }
 
@@ -67,11 +131,16 @@ export default defineModul({
   zweck: "Kontaktformular, Anfragen und Angebote (Anfrage → Angebot → angenommen/abgelehnt).",
   braucht: [],
   config: KontaktConfig,
-  rechte: [],
+  rechte: ["kontakt.lesen", "kontakt.beantworten"],
   routen,
   migrationen: join(__dirname, "..", "sql"),
   ui: {},
-  events: { sendet: { "kontakt.anfrage_eingegangen": z.object({ id: z.uuid() }).strict() } },
+  events: {
+    sendet: {
+      "kontakt.anfrage_eingegangen": z.object({ id: z.uuid() }).strict(),
+      "kontakt.angebot_angenommen": z.object({ angebot: z.uuid(), anfrage: z.uuid() }).strict(),
+    },
+  },
   mails: {
     "neue-anfrage": {
       daten: NeueAnfrage,
@@ -90,20 +159,45 @@ export default defineModul({
         };
       },
     },
+    angebot: {
+      daten: AngebotMail,
+      erstelle: (d: z.output<typeof AngebotMail>, ctx) => {
+        const b = ctx.mail.bausteine;
+        return {
+          betreff: "Unser Angebot zu deiner Anfrage",
+          ...ctx.mail.layout({
+            titel: "Unser Angebot",
+            vorschau: d.text.slice(0, 80),
+            grund: "Du bekommst diese Mail, weil du uns über das Kontaktformular angefragt hast.",
+            inhalt: [
+              b.absatz(`Hallo ${d.name},`),
+              ...d.text.split(/\n{2,}/).map((a) => b.absatz(a)),
+              ...(d.betragCent !== null ? [b.fakten([["Betrag", euro.format(d.betragCent / 100)]])] : []),
+              b.klein("Antworte einfach auf diese Mail, wenn du annehmen möchtest oder Fragen hast."),
+            ],
+          }),
+        };
+      },
+    },
   },
   daten: [
     // Manifest ist statisch: die Frist hier ist der Standard, die wirksame steht in config.aufbewahrungTage.
     { tabelle: "anfragen", personenbezug: ["name", "email", "telefon", "nachricht"], zweck: "Anfrage beantworten", aufbewahrung: { tage: 365 } },
+    { tabelle: "angebote", personenbezug: ["text", "betrag_cent"], zweck: "Angebot erstellen", aufbewahrung: { tage: 365 } },
   ],
   // Zuordnung über das Konto (nutzer_id), nicht über die Mail-Adresse: eine Adresse beweist nicht, wem sie gehört.
   export: async (personId, ctx) => {
     if (!ctx.db) return { anfragen: [] };
     const r = await ctx.db.tx(null, (c) => c.query(
-      "SELECT id, name, email, telefon, nachricht, status, erstellt FROM anfragen WHERE nutzer_id = $1 ORDER BY erstellt", [personId]));
+      `SELECT a.id, a.name, a.email, a.telefon, a.nachricht, a.status, a.erstellt,
+              COALESCE(json_agg(json_build_object('text', g.text, 'betragCent', g.betrag_cent, 'status', g.status, 'erstellt', g.erstellt)
+                ORDER BY g.erstellt) FILTER (WHERE g.id IS NOT NULL), '[]') AS angebote
+       FROM anfragen a LEFT JOIN angebote g ON g.anfrage_id = a.id WHERE a.nutzer_id = $1 GROUP BY a.id ORDER BY a.erstellt`, [personId]));
     return { anfragen: r.rows };
   },
   loeschen: async (personId, ctx) => {
     if (!ctx.db) return;
+    // angebote hängen per ON DELETE CASCADE dran.
     await ctx.db.tx(null, (c) => c.query("DELETE FROM anfragen WHERE nutzer_id = $1", [personId]));
   },
   smoke: async (ctx) => {

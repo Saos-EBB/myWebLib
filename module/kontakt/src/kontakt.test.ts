@@ -127,6 +127,61 @@ describe("kontakt gegen Postgres", { skip: TEST_PG ? false : "KERNEL_TEST_PG feh
     assert.deepEqual(((await kontakt.export!(ownerId, m.kontext as never)) as { anfragen: unknown[] }).anfragen, []);
   });
 
+  test("Admin: Liste nur mit kontakt.lesen, Filter nach Status", async () => {
+    assert.equal((await fetch(`${url}/api/kontakt/anfragen`)).status, 401);
+    const r = await fetch(`${url}/api/kontakt/anfragen`, { headers: { cookie } });
+    assert.equal(r.status, 200);
+    const { anfragen } = await r.json();
+    assert.ok(anfragen.length >= 6);
+    assert.deepEqual(anfragen[0].angebote, []);
+    const neu = await (await fetch(`${url}/api/kontakt/anfragen?status=abgeschlossen`, { headers: { cookie } })).json();
+    assert.deepEqual(neu.anfragen, []);
+    assert.equal((await fetch(`${url}/api/kontakt/anfragen?status=quatsch`, { headers: { cookie } })).status, 400);
+  });
+
+  test("Angebot: Mail an die anfragende Person, Status beantwortet, Audit; Entscheidung schließt ab, Event nur bei angenommen", async () => {
+    const json = { "content-type": "application/json", cookie };
+    const anfragen = (await (await fetch(`${url}/api/kontakt/anfragen?status=neu`, { headers: { cookie } })).json()).anfragen as { id: string; email: string }[];
+    const [a1, a2] = anfragen;
+    assert.equal((await fetch(`${url}/api/kontakt/anfragen/kaputt/angebot`, { method: "POST", headers: json, body: '{"text":"x"}' })).status, 400);
+    assert.equal((await fetch(`${url}/api/kontakt/anfragen/${crypto.randomUUID()}/angebot`, { method: "POST", headers: json, body: '{"text":"x"}' })).status, 404);
+    const r = await fetch(`${url}/api/kontakt/anfragen/${a1!.id}/angebot`, { method: "POST", headers: json, body: JSON.stringify({ text: "Hocker aus Eiche, 6 Wochen.", betragCent: 48000 }) });
+    assert.equal(r.status, 201);
+    const { id: g1 } = await r.json();
+    const mail = (await admin(`SELECT an, vorlage, daten FROM kernel.mail_outbox WHERE schluessel = 'angebot-${g1}'`, DB)).rows;
+    assert.deepEqual(mail, [{ an: a1!.email, vorlage: "angebot", daten: { name: "Anna Muster", text: "Hocker aus Eiche, 6 Wochen.", betragCent: 48000 } }]);
+    assert.equal((await admin(`SELECT status FROM kontakt.anfragen WHERE id = '${a1!.id}'`, DB)).rows[0].status, "beantwortet");
+
+    const g2 = (await (await fetch(`${url}/api/kontakt/anfragen/${a2!.id}/angebot`, { method: "POST", headers: json, body: JSON.stringify({ text: "Ohne Preis." }) })).json()).id;
+    const entscheide = (id: string, status: string) => fetch(`${url}/api/kontakt/angebote/${id}/entscheidung`, { method: "PUT", headers: json, body: JSON.stringify({ status }) });
+    assert.equal((await entscheide(g1, "vielleicht")).status, 400);
+    assert.equal((await entscheide(g1, "angenommen")).status, 200);
+    assert.equal((await entscheide(g1, "abgelehnt")).status, 404, "schon entschieden");
+    assert.equal((await entscheide(g2, "abgelehnt")).status, 200);
+    const st = (await admin(`SELECT id, status FROM kontakt.anfragen WHERE id IN ('${a1!.id}', '${a2!.id}')`, DB)).rows;
+    assert.deepEqual(st.map((x) => x.status), ["abgeschlossen", "abgeschlossen"]);
+    assert.equal((await fetch(`${url}/api/kontakt/anfragen/${a1!.id}/angebot`, { method: "POST", headers: json, body: '{"text":"nochmal"}' })).status, 404, "abgeschlossen");
+    const ev = (await admin("SELECT daten FROM kernel.outbox WHERE name = 'kontakt.angebot_angenommen'", DB)).rows;
+    assert.deepEqual(ev.map((e) => e.daten), [{ angebot: g1, anfrage: a1!.id }]);
+    const audit = (await admin("SELECT aktion, ziel, akteur::text AS akteur FROM kernel.audit WHERE modul = 'kontakt' ORDER BY id", DB)).rows;
+    assert.deepEqual(audit.map((x) => [x.aktion, x.ziel, x.akteur]), [
+      ["angebot_gesendet", a1!.id, ownerId], ["angebot_gesendet", a2!.id, ownerId],
+      ["angebot_angenommen", a1!.id, ownerId], ["angebot_abgelehnt", a2!.id, ownerId],
+    ]);
+    const liste = (await (await fetch(`${url}/api/kontakt/anfragen?status=abgeschlossen`, { headers: { cookie } })).json()).anfragen;
+    assert.equal(liste.find((x: { id: string }) => x.id === a1!.id).angebote[0].status, "angenommen");
+  });
+
+  test("Angebots-Mail: Betrag in Euro, ohne Betrag keine Zeile, HTML escaped", async () => {
+    const ctx = k.module.find((m) => m.manifest.name === "kontakt")!.kontext;
+    const v = kontakt.mails!.angebot!;
+    const mit = await v.erstelle(v.daten.parse({ name: "Anna <i>", text: "Text", betragCent: 48000 }), ctx as never);
+    assert.match(mit.text, /480,00/);
+    assert.match(mit.html!, /Anna &lt;i&gt;/);
+    const ohne = await v.erstelle(v.daten.parse({ name: "Anna", text: "Text", betragCent: null }), ctx as never);
+    assert.doesNotMatch(ohne.text, /Betrag/);
+  });
+
   test("Modul-Rolle liest kein fremdes Schema; smoke grün", async () => {
     await assert.rejects(admin("SET ROLE kontakt; SELECT * FROM konto.nutzer", DB), /permission denied/);
     assert.equal((await k.smoke()).ok, true);
