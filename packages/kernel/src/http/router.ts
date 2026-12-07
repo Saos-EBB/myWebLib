@@ -1,0 +1,101 @@
+import type { ZodType } from "zod";
+import type { Anfrage } from "./host";
+
+export const METHODEN = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
+export type Methode = (typeof METHODEN)[number];
+
+/**
+ * Eine Route. Genau eins von `recht` oder `oeffentlich` ist Pflicht: so kann es keine Route geben,
+ * die aus Versehen ohne Login erreichbar ist (Reusable testing/…/test-jede-route-braucht-login,
+ * hier schon beim Registrieren erzwungen).
+ */
+export interface Route<Q = unknown, B = unknown> {
+  readonly methode: Methode;
+  /** Nur feste Segmente und `:name`. Keine Regex (Chat Nachr. 23: path-to-regexp-Lücke). */
+  readonly pfad: string;
+  readonly recht?: string;
+  readonly oeffentlich?: true;
+  readonly query?: ZodType<Q>;
+  /** Ohne Schema nimmt die Route keinen Body an. JSON ist der einzige Medientyp. */
+  readonly body?: ZodType<B>;
+  readonly handler: (a: Anfrage<Q, B>) => unknown | Promise<unknown>;
+}
+
+const SEGMENT = /^[a-z0-9][a-z0-9._-]*$/;
+const PARAM = /^:[a-z][a-zA-Z0-9]*$/;
+
+interface Eintrag {
+  readonly route: Route<any, any>;
+  readonly teile: readonly string[];
+  readonly params: number;
+}
+
+export interface Treffer {
+  readonly route: Route<any, any>;
+  readonly params: Readonly<Record<string, string>>;
+}
+
+export class RoutenFehler extends Error {
+  override name = "RoutenFehler";
+}
+
+function zerlege(pfad: string): string[] {
+  if (pfad === "/") return [];
+  if (!pfad.startsWith("/") || pfad.endsWith("/")) throw new RoutenFehler(`Pfad muss mit / beginnen und darf nicht mit / enden: ${pfad}`);
+  return pfad.slice(1).split("/");
+}
+
+export class Router {
+  readonly #eintraege: Eintrag[] = [];
+
+  add<Q, B>(route: Route<Q, B>): this {
+    if (!METHODEN.includes(route.methode)) throw new RoutenFehler(`Methode nicht erlaubt: ${route.methode}`);
+    if ((route.recht === undefined) === (route.oeffentlich !== true)) {
+      throw new RoutenFehler(`${route.methode} ${route.pfad}: genau eins von recht oder oeffentlich angeben`);
+    }
+    if (route.methode === "GET" && route.body) throw new RoutenFehler(`GET ${route.pfad}: GET hat keinen Body`);
+    const teile = zerlege(route.pfad);
+    const namen = new Set<string>();
+    for (const t of teile) {
+      if (PARAM.test(t)) {
+        if (namen.has(t)) throw new RoutenFehler(`${route.pfad}: Parameter doppelt: ${t}`);
+        namen.add(t);
+      } else if (!SEGMENT.test(t)) {
+        throw new RoutenFehler(`${route.pfad}: Segment nicht erlaubt: ${t} (nur a-z 0-9 . _ - oder :name)`);
+      }
+    }
+    const form = teile.map((t) => (t.startsWith(":") ? ":" : t)).join("/");
+    for (const e of this.#eintraege) {
+      if (e.route.methode === route.methode && e.teile.map((t) => (t.startsWith(":") ? ":" : t)).join("/") === form) {
+        throw new RoutenFehler(`Route doppelt: ${route.methode} ${route.pfad} und ${e.route.pfad}`);
+      }
+    }
+    this.#eintraege.push({ route, teile, params: namen.size });
+    // Feste Segmente vor Parametern: /a/neu gewinnt gegen /a/:id.
+    this.#eintraege.sort((a, b) => a.params - b.params);
+    return this;
+  }
+
+  get routen(): readonly Route<any, any>[] {
+    return this.#eintraege.map((e) => e.route);
+  }
+
+  /** `segmente` sind schon dekodiert. Liefert die Route oder die erlaubten Methoden für 405. */
+  finde(methode: string, segmente: readonly string[]): Treffer | { erlaubt: Methode[] } | undefined {
+    const erlaubt: Methode[] = [];
+    for (const e of this.#eintraege) {
+      if (e.teile.length !== segmente.length) continue;
+      const params: Record<string, string> = {};
+      let passt = true;
+      for (let i = 0; i < e.teile.length; i++) {
+        const t = e.teile[i]!;
+        if (t.startsWith(":")) params[t.slice(1)] = segmente[i]!;
+        else if (t !== segmente[i]) { passt = false; break; }
+      }
+      if (!passt) continue;
+      if (e.route.methode === methode) return { route: e.route, params };
+      erlaubt.push(e.route.methode);
+    }
+    return erlaubt.length ? { erlaubt } : undefined;
+  }
+}

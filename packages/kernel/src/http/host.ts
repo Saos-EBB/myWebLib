@@ -1,0 +1,243 @@
+import { randomUUID } from "node:crypto";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { ZodError } from "zod";
+import { HttpFehler, fehlerKoerper } from "./fehler";
+import type { Router } from "./router";
+
+/** Wer angemeldet ist. Kommt mit k05 (Konto) aus der Session, bis dahin von außen. */
+export interface Nutzer {
+  readonly id: string;
+  readonly rechte: ReadonlySet<string>;
+}
+
+export interface Anfrage<Q = unknown, B = unknown> {
+  readonly requestId: string;
+  readonly nutzer: Nutzer | null;
+  readonly params: Readonly<Record<string, string>>;
+  readonly query: Q;
+  readonly body: B;
+  readonly req: IncomingMessage;
+  readonly log: Log;
+}
+
+/** Eine Antwort mit eigenem Status/Headern. Sonst: Rückgabewert = 200 JSON, undefined = 204. */
+export class Antwort {
+  constructor(
+    readonly status: number,
+    readonly body?: unknown,
+    readonly headers: Readonly<Record<string, string>> = {},
+  ) {}
+}
+
+export type Log = (stufe: "info" | "warn" | "error", nachricht: string, daten?: Record<string, unknown>) => void;
+
+export const jsonLog: Log = (stufe, nachricht, daten) => {
+  const zeile = JSON.stringify({ zeit: new Date().toISOString(), stufe, nachricht, ...daten });
+  (stufe === "info" ? process.stdout : process.stderr).write(zeile + "\n");
+};
+
+export interface HostOptionen {
+  readonly router: Router;
+  /** Liest die Session. null = nicht angemeldet. */
+  readonly authentifiziere?: (req: IncomingMessage) => Promise<Nutzer | null>;
+  /** Origins, von denen schreibende Browser-Anfragen kommen dürfen, z. B. https://halde.at. */
+  readonly erlaubteOrigins?: readonly string[];
+  readonly log?: Log;
+  readonly limits?: Partial<Limits>;
+}
+
+export interface Limits {
+  readonly bodyBytes: number;
+  readonly headerBytes: number;
+  /** Ganze Anfrage inkl. Body. */
+  readonly requestMs: number;
+  readonly headersMs: number;
+  /** Länger als der Leerlauf von Caddy, damit immer Caddy die Verbindung schließt (Reusable graceful-shutdown-keepalive). */
+  readonly keepAliveMs: number;
+  /** Notbremse beim Stoppen. */
+  readonly stoppMs: number;
+}
+
+export const STANDARD_LIMITS: Limits = {
+  bodyBytes: 1_000_000,
+  headerBytes: 16_384,
+  requestMs: 30_000,
+  headersMs: 66_000,
+  keepAliveMs: 65_000,
+  stoppMs: 8_000,
+};
+
+const SICHERHEITS_HEADER: Readonly<Record<string, string>> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "X-Frame-Options": "DENY",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "Cache-Control": "no-store",
+};
+
+const SCHREIBEND = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+export interface Host {
+  readonly server: Server;
+  /** Lauscht nur intern; TLS und HTTP/2 macht Caddy (Chat Nachr. 23 Regel 1). */
+  starten(port: number, host?: string): Promise<AddressInfo>;
+  /** Keine neuen Verbindungen, laufende Anfragen werden fertig, danach `beiStopp` der Reihe nach. */
+  stoppen(): Promise<void>;
+  beiStopp(fn: () => void | Promise<void>): void;
+}
+
+function sende(res: ServerResponse, status: number, body: unknown, headers: Readonly<Record<string, string>> = {}): void {
+  if (res.headersSent) { res.destroy(); return; }
+  for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
+  if (body === undefined || status === 204) { res.writeHead(status).end(); return; }
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.writeHead(status).end(JSON.stringify(body));
+}
+
+function segmente(pfad: string): string[] {
+  if (pfad === "/") return [];
+  const roh = pfad.slice(1).split("/");
+  try {
+    return roh.map((s) => decodeURIComponent(s));
+  } catch {
+    throw new HttpFehler("ungueltig", "Pfad ist nicht gültig kodiert");
+  }
+}
+
+function queryObjekt(sp: URLSearchParams): Record<string, string | string[]> {
+  const q: Record<string, string | string[]> = Object.create(null);
+  for (const [k, v] of sp) {
+    const alt = q[k];
+    q[k] = alt === undefined ? v : Array.isArray(alt) ? [...alt, v] : [alt, v];
+  }
+  return { ...q };
+}
+
+/** Schreibende Browser-Anfragen nur vom eigenen Origin (Reusable formular-csrf-trotz-samesite). Ohne beide Header ist es kein Browser. */
+function pruefeUrsprung(req: IncomingMessage, erlaubt: readonly string[]): void {
+  const site = req.headers["sec-fetch-site"];
+  if (typeof site === "string") {
+    if (site !== "same-origin" && site !== "none") throw new HttpFehler("fremder_ursprung", "Anfrage von fremder Seite");
+    return;
+  }
+  const origin = req.headers.origin;
+  if (typeof origin === "string" && !erlaubt.includes(origin)) throw new HttpFehler("fremder_ursprung", "Anfrage von fremder Seite");
+}
+
+async function leseBody(req: IncomingMessage, max: number): Promise<unknown> {
+  const typ = req.headers["content-type"] ?? "";
+  const laenge = Number(req.headers["content-length"] ?? "NaN");
+  if (Number.isFinite(laenge) && laenge > max) throw new HttpFehler("zu_gross", `Body größer als ${max} Bytes`);
+  const teile: Buffer[] = [];
+  let groesse = 0;
+  for await (const stueck of req) {
+    groesse += (stueck as Buffer).length;
+    if (groesse > max) throw new HttpFehler("zu_gross", `Body größer als ${max} Bytes`);
+    teile.push(stueck as Buffer);
+  }
+  if (groesse === 0) return undefined;
+  if (!/^application\/json(\s*;|$)/i.test(typ)) throw new HttpFehler("medientyp", "Nur application/json");
+  try {
+    return JSON.parse(Buffer.concat(teile).toString("utf8"));
+  } catch {
+    throw new HttpFehler("json_kaputt", "Body ist kein gültiges JSON");
+  }
+}
+
+function zodDetails(e: ZodError): { pfad: string; nachricht: string }[] {
+  return e.issues.map((i) => ({ pfad: i.path.join("."), nachricht: i.message }));
+}
+
+export function erstelleHost(opt: HostOptionen): Host {
+  const limits: Limits = { ...STANDARD_LIMITS, ...opt.limits };
+  const log = opt.log ?? jsonLog;
+  const erlaubt = opt.erlaubteOrigins ?? [];
+  const stoppHooks: (() => void | Promise<void>)[] = [];
+  const offen = new Set<ServerResponse>();
+  let stoppt = false;
+
+  async function bearbeite(req: IncomingMessage, res: ServerResponse, requestId: string): Promise<void> {
+    // req.url ist nur Pfad + Query. Kein req.headersDistinct (Chat Nachr. 23: __proto__-Absturz März 2026).
+    const url = new URL(req.url ?? "/", "http://intern");
+    const treffer = opt.router.finde(req.method ?? "", segmente(url.pathname));
+    if (!treffer) throw new HttpFehler("nicht_gefunden", "Route gibt es nicht");
+    if ("erlaubt" in treffer) {
+      res.setHeader("Allow", treffer.erlaubt.join(", "));
+      throw new HttpFehler("methode_falsch", "Methode nicht erlaubt");
+    }
+    const { route, params } = treffer;
+    if (SCHREIBEND.has(route.methode)) pruefeUrsprung(req, erlaubt);
+
+    let nutzer: Nutzer | null = null;
+    if (!route.oeffentlich || opt.authentifiziere) nutzer = (await opt.authentifiziere?.(req)) ?? null;
+    if (!route.oeffentlich) {
+      if (!nutzer) throw new HttpFehler("nicht_angemeldet", "Anmeldung nötig");
+      if (!nutzer.rechte.has(route.recht!)) throw new HttpFehler("verboten", `Recht fehlt: ${route.recht}`);
+    }
+
+    const query = route.query ? route.query.parse(queryObjekt(url.searchParams)) : undefined;
+    const roh = await leseBody(req, limits.bodyBytes);
+    if (roh !== undefined && !route.body) throw new HttpFehler("ungueltig", "Diese Route nimmt keinen Body");
+    const body = route.body ? route.body.parse(roh) : undefined;
+
+    const ergebnis = await route.handler({ requestId, nutzer, params, query, body, req, log });
+    if (ergebnis instanceof Antwort) sende(res, ergebnis.status, ergebnis.body, ergebnis.headers);
+    else if (ergebnis === undefined) sende(res, 204, undefined);
+    else sende(res, 200, ergebnis);
+  }
+
+  const server = createServer({ maxHeaderSize: limits.headerBytes }, (req, res) => {
+    const requestId = randomUUID();
+    offen.add(res);
+    res.on("close", () => offen.delete(res));
+    res.setHeader("X-Request-Id", requestId);
+    for (const [k, v] of Object.entries(SICHERHEITS_HEADER)) res.setHeader(k, v);
+    if (stoppt) res.setHeader("Connection", "close");
+
+    bearbeite(req, res, requestId).catch((e: unknown) => {
+      let f: HttpFehler;
+      if (e instanceof HttpFehler) f = e;
+      else if (e instanceof ZodError) f = new HttpFehler("ungueltig", "Eingabe ungültig", zodDetails(e));
+      else {
+        log("error", "Fehler in Route", { requestId, methode: req.method, pfad: req.url, fehler: e instanceof Error ? e.stack : String(e) });
+        f = new HttpFehler("intern", "Interner Fehler");
+      }
+      // Nach 413 den Rest nicht mehr lesen: Verbindung nach der Antwort schließen.
+      if (f.code === "zu_gross") res.setHeader("Connection", "close");
+      sende(res, f.status, fehlerKoerper(f, requestId));
+    });
+  });
+  server.requestTimeout = limits.requestMs;
+  server.headersTimeout = limits.headersMs;
+  server.keepAliveTimeout = limits.keepAliveMs;
+
+  return {
+    server,
+    starten(port, host = "127.0.0.1") {
+      return new Promise((ok, fehler) => {
+        server.once("error", fehler);
+        server.listen(port, host, () => {
+          server.off("error", fehler);
+          ok(server.address() as AddressInfo);
+        });
+      });
+    },
+    beiStopp(fn) {
+      stoppHooks.push(fn);
+    },
+    async stoppen() {
+      if (stoppt) return;
+      stoppt = true;
+      for (const res of offen) if (!res.headersSent) res.setHeader("Connection", "close");
+      await new Promise<void>((ok) => {
+        const notbremse = setTimeout(() => { server.closeAllConnections(); }, limits.stoppMs);
+        notbremse.unref();
+        server.close(() => { clearTimeout(notbremse); ok(); });
+        server.closeIdleConnections();
+      });
+      for (const fn of stoppHooks) await fn();
+    },
+  };
+}
