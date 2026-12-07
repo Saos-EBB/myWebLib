@@ -5,7 +5,8 @@ import { Antwort, defineModul, HttpFehler, type ModulKontext, type Route } from 
 /**
  * Modul `kontakt`: Kontaktformular, Anfragen, Angebote (Handoff docs/kernel/module/kontakt.md).
  * Schritt 1: Manifest, Tabelle `anfragen`, öffentliches Formular mit Altcha + Rate-Limit, Mail an den Empfänger.
- * Schritt 2: Admin-Liste, Angebot per Mail, Entscheidung eintragen (Audit k07). Fristen-Job: Schritt 3.
+ * Schritt 2: Admin-Liste, Angebot per Mail, Entscheidung eintragen (Audit k07).
+ * Schritt 3: Job `fristen-loeschen` löscht Anfragen (samt Angeboten), deren letzte Änderung älter als die Frist ist.
  * Herkunft: S2 contact.module.ts (Idee), Reusable oeffentliches-formular-absichern.
  */
 
@@ -92,7 +93,7 @@ function routen(ctx: ModulKontext<KontaktConfig>): Route<any, any>[] {
         const b = body as z.output<typeof AngebotBody>;
         return db(ctx).tx(nutzer?.id ?? null, async (c) => {
           const a = await c.query<{ name: string; email: string }>(
-            "UPDATE anfragen SET status = 'beantwortet' WHERE id = $1 AND status <> 'abgeschlossen' RETURNING name, email", [id]);
+            "UPDATE anfragen SET status = 'beantwortet', aktualisiert = now() WHERE id = $1 AND status <> 'abgeschlossen' RETURNING name, email", [id]);
           if (!a.rows[0]) throw new HttpFehler("nicht_gefunden", "Anfrage gibt es nicht oder sie ist abgeschlossen");
           const g = await c.query<{ id: string }>(
             "INSERT INTO angebote (anfrage_id, text, betrag_cent) VALUES ($1, $2, $3) RETURNING id", [id, b.text, b.betragCent ?? null]);
@@ -115,7 +116,7 @@ function routen(ctx: ModulKontext<KontaktConfig>): Route<any, any>[] {
             "UPDATE angebote SET status = $2, entschieden = now() WHERE id = $1 AND status = 'offen' RETURNING anfrage_id", [id, status]);
           if (!g.rows[0]) throw new HttpFehler("nicht_gefunden", "Offenes Angebot gibt es nicht");
           const anfrageId = g.rows[0].anfrage_id;
-          await c.query("UPDATE anfragen SET status = 'abgeschlossen' WHERE id = $1", [anfrageId]);
+          await c.query("UPDATE anfragen SET status = 'abgeschlossen', aktualisiert = now() WHERE id = $1", [anfrageId]);
           if (status === "angenommen") await ctx.events.senden(c, "kontakt.angebot_angenommen", { angebot: id, anfrage: anfrageId });
           await ctx.audit.log(c, { aktion: status === "angenommen" ? "angebot_angenommen" : "angebot_abgelehnt", ziel: anfrageId, details: { angebot: id } });
           return { ok: true };
@@ -123,6 +124,16 @@ function routen(ctx: ModulKontext<KontaktConfig>): Route<any, any>[] {
       },
     },
   ];
+}
+
+/** Löscht Anfragen, die seit `aufbewahrungTage` nicht mehr geändert wurden (Angebote per Kaskade). Idempotent. */
+export async function loescheAbgelaufene(ctx: ModulKontext<KontaktConfig>): Promise<number> {
+  return db(ctx).tx(null, async (c) => {
+    const r = await c.query("DELETE FROM anfragen WHERE aktualisiert < now() - make_interval(days => $1)", [ctx.config.aufbewahrungTage]);
+    const n = r.rowCount ?? 0;
+    if (n > 0) await ctx.audit.log(c, { aktion: "abgelaufene_geloescht", details: { anzahl: n, tage: ctx.config.aufbewahrungTage } });
+    return n;
+  });
 }
 
 export default defineModul({
@@ -140,6 +151,10 @@ export default defineModul({
       "kontakt.anfrage_eingegangen": z.object({ id: z.uuid() }).strict(),
       "kontakt.angebot_angenommen": z.object({ angebot: z.uuid(), anfrage: z.uuid() }).strict(),
     },
+  },
+  jobs: {
+    // Täglich nachts (Europe/Vienna).
+    "fristen-loeschen": { cron: "23 3 * * *", policy: "singleton", handler: async (_d, ctx) => { await loescheAbgelaufene(ctx as ModulKontext<KontaktConfig>); } },
   },
   mails: {
     "neue-anfrage": {

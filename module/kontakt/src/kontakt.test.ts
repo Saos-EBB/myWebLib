@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { erstelleHost, ladeKernel, modulImporte, pruefeManifest, type AltchaAufgabe, type Host, type Kernel } from "@mylib/kernel";
+import { erstelleHost, ladeKernel, modulImporte, pruefeManifest, type AltchaAufgabe, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
-import kontakt from "./index";
+import kontakt, { loescheAbgelaufene, type KontaktConfig } from "./index";
 
 const ALTCHA = "k".repeat(40);
 const EMPF = "buero@example.at";
@@ -180,6 +180,35 @@ describe("kontakt gegen Postgres", { skip: TEST_PG ? false : "KERNEL_TEST_PG feh
     assert.match(mit.html!, /Anna &lt;i&gt;/);
     const ohne = await v.erstelle(v.daten.parse({ name: "Anna", text: "Text", betragCent: null }), ctx as never);
     assert.doesNotMatch(ohne.text, /Betrag/);
+  });
+
+  test("Fristen-Job: löscht nur Anfragen, deren letzte Änderung älter als die Frist ist, samt Angeboten; Audit; zweiter Lauf 0", async () => {
+    const ctx = k.module.find((m) => m.manifest.name === "kontakt")!.kontext as ModulKontext<KontaktConfig>;
+    const alle = (await admin("SELECT id FROM kontakt.anfragen ORDER BY erstellt", DB)).rows.map((r) => r.id as string);
+    const [alt, grenze] = alle;
+    // alt: 366 Tage, grenze: 364 Tage seit der letzten Änderung; die mit Angebot (abgeschlossen) ebenfalls alt
+    await admin(`UPDATE kontakt.anfragen SET aktualisiert = now() - interval '366 days' WHERE id = '${alt}'`, DB);
+    await admin(`UPDATE kontakt.anfragen SET aktualisiert = now() - interval '364 days' WHERE id = '${grenze}'`, DB);
+    const mitAngebot = (await admin("SELECT anfrage_id FROM kontakt.angebote LIMIT 1", DB)).rows[0].anfrage_id as string;
+    await admin(`UPDATE kontakt.anfragen SET aktualisiert = now() - interval '400 days' WHERE id = '${mitAngebot}'`, DB);
+    const vorher = alle.length;
+    assert.equal(await loescheAbgelaufene(ctx), 2);
+    const rest = (await admin("SELECT id FROM kontakt.anfragen", DB)).rows.map((r) => r.id);
+    assert.equal(rest.length, vorher - 2);
+    assert.ok(!rest.includes(alt) && !rest.includes(mitAngebot) && rest.includes(grenze));
+    assert.equal((await admin(`SELECT count(*)::int AS n FROM kontakt.angebote WHERE anfrage_id = '${mitAngebot}'`, DB)).rows[0].n, 0);
+    assert.equal(await loescheAbgelaufene(ctx), 0);
+    const audit = (await admin("SELECT akteur, details FROM kernel.audit WHERE aktion = 'abgelaufene_geloescht'", DB)).rows;
+    assert.deepEqual(audit, [{ akteur: null, details: { anzahl: 2, tage: 365 } }]);
+    assert.deepEqual(Object.keys(kontakt.jobs!), ["fristen-loeschen"]);
+  });
+
+  test("Status-Änderung setzt aktualisiert neu", async () => {
+    const id = (await admin("SELECT id FROM kontakt.anfragen WHERE status = 'neu' LIMIT 1", DB)).rows[0].id;
+    await admin(`UPDATE kontakt.anfragen SET aktualisiert = now() - interval '300 days' WHERE id = '${id}'`, DB);
+    const r = await fetch(`${url}/api/kontakt/anfragen/${id}/angebot`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: '{"text":"x"}' });
+    assert.equal(r.status, 201);
+    assert.equal((await admin(`SELECT aktualisiert > now() - interval '1 minute' AS frisch FROM kontakt.anfragen WHERE id = '${id}'`, DB)).rows[0].frisch, true);
   });
 
   test("Modul-Rolle liest kein fremdes Schema; smoke grün", async () => {
