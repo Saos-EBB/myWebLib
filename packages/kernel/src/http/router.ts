@@ -18,6 +18,8 @@ export interface Route<Q = unknown, B = unknown> {
   readonly query?: ZodType<Q>;
   /** Ohne Schema nimmt die Route keinen Body an. JSON ist der einzige Medientyp. */
   readonly body?: ZodType<B>;
+  /** Schott (k13): eigenes Limit für gleichzeitige Anfragen, z. B. "export" oder "webhook". Standard "standard". */
+  readonly klasse?: string;
   readonly handler: (a: Anfrage<Q, B>) => unknown | Promise<unknown>;
 }
 
@@ -53,6 +55,7 @@ export class Router {
     if ((route.recht === undefined) === (route.oeffentlich !== true)) {
       throw new RoutenFehler(`${route.methode} ${route.pfad}: genau eins von recht oder oeffentlich angeben`);
     }
+    if (route.klasse !== undefined && !/^[a-z][a-z0-9-]*$/.test(route.klasse)) throw new RoutenFehler(`${route.pfad}: Klasse nur a-z 0-9 -`);
     if (route.methode === "GET" && route.body) throw new RoutenFehler(`GET ${route.pfad}: GET hat keinen Body`);
     const teile = zerlege(route.pfad);
     const namen = new Set<string>();

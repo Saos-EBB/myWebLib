@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritt 1 (k05: Nutzer, Sitzungen, Login). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritt 1 (k05: Nutzer, Sitzungen, Login). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -62,6 +62,11 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Schreibende Anfragen: `Sec-Fetch-Site` muss `same-origin`/`none` sein, sonst muss `Origin` in `erlaubteOrigins` stehen. Ohne beide Header (curl, Webhooks) durch.
 - Nie `req.headersDistinct` lesen (Node-Absturz mit Header `__proto__`, März 2026).
 - `stoppen()`: keine neuen Verbindungen, laufende bekommen `Connection: close` und werden fertig, dann `beiStopp`-Hooks der Reihe nach. SIGTERM verdrahtet die App, nicht der Host.
+
+## Lastschutz (`src/http/lastschutz.ts`, Handoff k13)
+- Route kann `klasse` haben (z. B. `export`, `webhook`), ohne Angabe `standard`. `erstelleHost({ lastschutz: { schotten: { standard: 200, export: 2 } } })`: Schott voll → sofort 503 `ueberlastet` mit `Retry-After: 1` und `Connection: close`, andere Klassen laufen weiter. Klasse ohne Schott → Fehler beim Erstellen des Hosts.
+- Lastabwurf: ein Timer misst, wie spät er feuert. Hängt die Event-Loop länger als `maxLagMs` (500), bekommen neue Anfragen 503, bis sie wieder läuft. Geprüft vor Auth und Body.
+- `new Fehlerbremse(name, { schwelle: 5, pauseMs: 30000 })`, `aufruf(fn)`: nach `schwelle` Fehlern in Folge sofort 503 statt Timeout, nach der Pause ein Probeaufruf. Für externe Dienste (SMTP, Zahlung, LLM). Pro Prozess im Speicher.
 
 ## Grenzen (bewusst)
 - Migrationen laufen als `mylib_migrator` mit CREATEROLE: eine Migration könnte Rollen anlegen. Sie werden reviewt wie Code.

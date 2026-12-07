@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { lastmesser, type Lastschutz, STANDARD_LASTSCHUTZ } from "./lastschutz";
 import { ZodError } from "zod";
 import { HttpFehler, fehlerKoerper } from "./fehler";
-import type { Router } from "./router";
+import type { Route, Router } from "./router";
 
 /** Wer angemeldet ist. Kommt mit k05 (Konto) aus der Session, bis dahin von außen. */
 export interface Nutzer {
@@ -45,6 +46,8 @@ export interface HostOptionen {
   readonly erlaubteOrigins?: readonly string[];
   readonly log?: Log;
   readonly limits?: Partial<Limits>;
+  /** k13: Schotten je Routenklasse und Lastabwurf bei blockierter Event-Loop. */
+  readonly lastschutz?: Partial<Lastschutz>;
 }
 
 export interface Limits {
@@ -157,6 +160,12 @@ export function erstelleHost(opt: HostOptionen): Host {
   const stoppHooks: (() => void | Promise<void>)[] = [];
   const offen = new Set<ServerResponse>();
   let stoppt = false;
+  const schutz: Lastschutz = { ...STANDARD_LASTSCHUTZ, ...opt.lastschutz, schotten: { ...STANDARD_LASTSCHUTZ.schotten, ...opt.lastschutz?.schotten } };
+  for (const r of opt.router.routen) {
+    if (r.klasse !== undefined && schutz.schotten[r.klasse] === undefined) throw new Error(`${r.methode} ${r.pfad}: Klasse '${r.klasse}' hat kein Schott (lastschutz.schotten)`);
+  }
+  const belegt = new Map<string, number>();
+  const messer = lastmesser(schutz.messIntervallMs);
 
   async function bearbeite(req: IncomingMessage, res: ServerResponse, requestId: string): Promise<void> {
     // req.url ist nur Pfad + Query. Kein req.headersDistinct (Chat Nachr. 23: __proto__-Absturz März 2026).
@@ -168,6 +177,22 @@ export function erstelleHost(opt: HostOptionen): Host {
       throw new HttpFehler("methode_falsch", "Methode nicht erlaubt");
     }
     const { route, params } = treffer;
+    // Lastabwurf vor allem anderen (Auth, Body): schnell 503 statt langsam Timeout (Reusable lastabwurf-503).
+    const klasse = schutz.schotten[route.klasse ?? "standard"] === undefined ? "standard" : (route.klasse ?? "standard");
+    const n = belegt.get(klasse) ?? 0;
+    if (messer.lagMs() > schutz.maxLagMs || n >= schutz.schotten[klasse]!) {
+      res.setHeader("Retry-After", "1");
+      throw new HttpFehler("ueberlastet", "Gerade überlastet, bitte gleich nochmal");
+    }
+    belegt.set(klasse, n + 1);
+    try {
+      await bearbeiteRoute(req, res, requestId, route, params, url);
+    } finally {
+      belegt.set(klasse, belegt.get(klasse)! - 1);
+    }
+  }
+
+  async function bearbeiteRoute(req: IncomingMessage, res: ServerResponse, requestId: string, route: Route<any, any>, params: Readonly<Record<string, string>>, url: URL): Promise<void> {
     if (SCHREIBEND.has(route.methode)) pruefeUrsprung(req, erlaubt);
 
     let nutzer: Nutzer | null = null;
@@ -205,7 +230,7 @@ export function erstelleHost(opt: HostOptionen): Host {
         f = new HttpFehler("intern", "Interner Fehler");
       }
       // Nach 413 den Rest nicht mehr lesen: Verbindung nach der Antwort schließen.
-      if (f.code === "zu_gross") res.setHeader("Connection", "close");
+      if (f.code === "zu_gross" || f.code === "ueberlastet") res.setHeader("Connection", "close");
       sende(res, f.status, fehlerKoerper(f, requestId));
     });
   });
@@ -237,6 +262,7 @@ export function erstelleHost(opt: HostOptionen): Host {
         server.close(() => { clearTimeout(notbremse); ok(); });
         server.closeIdleConnections();
       });
+      messer.stoppen();
       for (const fn of stoppHooks) await fn();
     },
   };
