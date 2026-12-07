@@ -10,3 +10,4 @@ export { defineModul, pruefeManifest, ManifestSchema, type ModulManifest, type M
 export { ladeKernel, leseTenant, TenantSchema, KernelStartFehler, type Kernel, type GeladenesModul, type LadeOptionen, type Tenant } from "./kernel";
 export { starteQueue, erstelleEvents, erstelleJobs, evQueue, jobQueue, EventFehler, QUEUE_SCHEMA, type Queue, type QueueOptionen } from "./queue";
 export type { Events, Jobs, JobOptionen, JobDefinition } from "./manifest";
+export { erstelleAblaufplan, ablaufplanRoute, type Ablaufplan, type PlanModul } from "./ablaufplan";

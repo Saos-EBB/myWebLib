@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04). Ablaufplan (k03) folgt.
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Kernel-Basis fertig; k05 ff. in eigenen Threads.
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -11,6 +11,11 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - `ladeKernel({ manifeste, tenant, env, db? })`: prüft Manifeste und `tenant.json` (`{ "module": { "<name>": {config} } }`), sortiert (Loader), prüft Config gegen `config` (ohne Schema: leeres strict-Objekt) und `secrets` gegen die Umgebung, migriert (nur mit `db`), baut `ctx` und hängt Routen ein. Routen nur unter `/api/<name>` oder `/<name>`, Rechte nur aus `rechte`. Sammelt alle Fehler und wirft einen `KernelStartFehler`.
 - Den Host baut die App: `erstelleHost({ router: kernel.router, … })`.
 - Noch nicht: Strukturtest „kein Modul importiert ein anderes“ (kommt mit dem ersten Modul-Ordner).
+
+## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
+- `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.
+- `GET /api/kernel/ablaufplan` mit Recht `kernel.admin` (steht immer in `kernel.rechte`). Mit `ablaufplanDatei` auch als Datei.
+- Admin-Seite im Frontend kommt mit f01.
 
 ## Events, Queue, Cron (`src/queue.ts`, `db/kernel/002.sql`, Handoff k04)
 - pg-boss 12 im Schema `kernel_queue` (legt `db/init.sql` an, gehört `mylib_kernel`; pg-boss mit `createSchema: false`). Kein Redis.

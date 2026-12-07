@@ -1,11 +1,12 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { z, type ZodType } from "zod";
 import { jsonLog, type Log } from "./http/host";
-import { Router } from "./http/router";
+import { Router, type Route } from "./http/router";
 import { ModuleDb } from "./db/module-db";
 import { migrate } from "./db/migrator";
 import { resolve, type Resolved } from "./loader";
 import { pruefeManifest, type ModulKontext, type ModulManifest } from "./manifest";
+import { ablaufplanRoute, erstelleAblaufplan, type Ablaufplan } from "./ablaufplan";
 import { erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
 
 /**
@@ -31,6 +32,8 @@ export interface GeladenesModul {
   readonly kontext: ModulKontext;
   /** Aktive Module, auf die es wartet (für den Ablaufplan). */
   readonly nach: readonly string[];
+  /** Eingehängte Routen (für den Ablaufplan). */
+  readonly routen: readonly Route<any, any>[];
 }
 
 export interface Kernel {
@@ -41,6 +44,8 @@ export interface Kernel {
   readonly rechte: ReadonlySet<string>;
   /** Nur mit db. */
   readonly queue: Queue | undefined;
+  /** k03: aus den geladenen Modulen erzeugt, auch unter GET /api/kernel/ablaufplan (Recht kernel.admin). */
+  readonly ablaufplan: Ablaufplan;
   stoppen(): Promise<void>;
 }
 
@@ -58,6 +63,8 @@ export interface LadeOptionen {
     readonly kernelUrl: string;
   };
   readonly zeitzone?: string;
+  /** Schreibt den Ablaufplan als Markdown hierhin (z. B. ins Log-Verzeichnis). */
+  readonly ablaufplanDatei?: string;
   readonly log?: Log;
 }
 
@@ -126,6 +133,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   const geladen: GeladenesModul[] = [];
   const pools: ModuleDb[] = [];
   let queue: Queue | undefined;
+  let ablaufplan: Ablaufplan | undefined;
   try {
     for (const { module: m, after } of reihenfolge) {
       const db = opt.db ? new ModuleDb({ url: opt.db.modulUrl, module: m.name, moduleSecret: opt.db.moduleSecret }) : undefined;
@@ -135,7 +143,8 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
         name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
         events: erstelleEvents(m), jobs: erstelleJobs(m, () => queue?.boss),
       };
-      for (const route of m.routen(kontext)) {
+      const routen = m.routen(kontext);
+      for (const route of routen) {
         const p = route.pfad;
         if (!(p === `/api/${m.name}` || p.startsWith(`/api/${m.name}/`) || p === `/${m.name}` || p.startsWith(`/${m.name}/`))) {
           fehler.push(`Modul '${m.name}': Route ${route.methode} ${p} liegt nicht unter /api/${m.name} oder /${m.name}`);
@@ -151,10 +160,15 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
           fehler.push(`Modul '${m.name}': ${(e as Error).message}`);
         }
       }
-      geladen.push({ manifest: m, kontext, nach: after });
+      geladen.push({ manifest: m, kontext, nach: after, routen });
     }
     if (fehler.length) throw new KernelStartFehler(fehler);
-    // 7. Queue, Cron, Event-Verteiler (k04)
+    // 7. Ablaufplan (k03)
+    const slug = typeof tenant.slug === "string" ? tenant.slug : undefined;
+    ablaufplan = erstelleAblaufplan(geladen, slug ? `Ablaufplan ${slug}` : "Ablaufplan");
+    router.add(ablaufplanRoute(ablaufplan));
+    if (opt.ablaufplanDatei) await writeFile(opt.ablaufplanDatei, ablaufplan.markdown);
+    // 8. Queue, Cron, Event-Verteiler (k04)
     if (opt.db) queue = await starteQueue({ kernelUrl: opt.db.kernelUrl, module: geladen, log, zeitzone: opt.zeitzone });
   } catch (e) {
     await queue?.stoppen().catch(() => {});
@@ -166,8 +180,9 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   return {
     module: geladen,
     router,
-    rechte: new Set(geladen.flatMap((g) => g.manifest.rechte)),
+    rechte: new Set(["kernel.admin", ...geladen.flatMap((g) => g.manifest.rechte)]),
     queue,
+    ablaufplan: ablaufplan!,
     async stoppen() {
       await queue?.stoppen();
       await Promise.all(pools.map((p) => p.end()));
