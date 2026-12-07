@@ -1,7 +1,7 @@
 {
   "name": "mylib",
   "private": true,
-  "workspaces": ["packages/*", "webLab/*", "skeletons/*/web", "skeletons/*/api", "clients/*"],
+  "workspaces": ["packages/*", "module/*", "webLab/*", "skeletons/*/web", "skeletons/*/api", "clients/*"],
   "scripts": {
     "build:packages": "npm run build -w packages/core -w packages/payment -w packages/mail -w packages/kernel -w packages/betrieb -w packages/web",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
