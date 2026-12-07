@@ -8,10 +8,10 @@ Kein App-Modul, sondern Werkzeug außerhalb der App (Nachr. 41 „Betrieb“). L
 
 ## Schritte
 
-1. CI testet gegen alle echten tenant.json (umbau-konzept CI-Matrix)
-2. Image signieren (cosign)
-3. Wellen-Skript mit Smoke + Rollback
-4. Selbst gehostete: Lizenz-Key fragt Updates ab
+1. CI testet gegen alle echten tenant.json (umbau-konzept CI-Matrix): **übernimmt k14** (Schritt 3 dort, gleiche Matrix). Kernel-`tenant.json` gibt es erst ab den Umstellungen u01–u04, Actions läuft zurzeit nicht.
+2. ✓ Image signieren (#58, `bin/image-signieren.sh`; CI-Job, sobald es ein Kernel-Image gibt)
+3. ✓ Wellen-Skript mit Smoke + Rollback (#56, `bin/update-welle.sh`)
+4. ✓ Selbst gehostete: Lizenz-Key fragt Updates ab (#60, `update-server.ts`, `bin/update-selbst.sh`)
 
 ## Abnahme
 

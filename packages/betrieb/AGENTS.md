@@ -24,7 +24,7 @@ Anleitung: `docs/sicherung-wegholen.md`.
 
 Anleitung: `docs/betrieb.md`.
 
-Offen: Kernel-Anbindung von `melde` an `llm.missbrauch_verdacht` braucht k04 (Events) und das Modul `llm`.
+Offen: Kernel-Anbindung von `melde` an `llm.missbrauch_verdacht`, sobald das Modul `llm` existiert (Events gibt es seit k04).
 
 ## Updates
 | Schritt | Werkzeug |
@@ -34,3 +34,5 @@ Offen: Kernel-Anbindung von `melde` an `llm.missbrauch_verdacht` braucht k04 (Ev
 | Selbst gehostet: Lizenz-Key → Image | Server `src/update-server.ts` (`lizenzen.json` mit sha256 der Keys, `releases.json`), Kunde `bin/update-selbst.sh` → `update-welle.sh` |
 
 Anleitung: `docs/betrieb.md` „Updates“.
+
+Offen: CI gegen alle echten `tenant.json` macht k14 (Smoke-Runner + Matrix), nicht dieses Paket.

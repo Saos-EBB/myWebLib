@@ -8,9 +8,9 @@ Kein App-Modul, sondern Werkzeug außerhalb der App (Nachr. 41 „Betrieb“). L
 
 ## Schritte
 
-1. Gatus-Config aus allen tenant.json erzeugen
-2. ntfy für Alarme
-3. Kernel meldet `llm.missbrauch_verdacht` und Rollbacks nur mit Mandant/Art/Zeit
+1. ✓ Gatus-Config aus allen Mandanten erzeugen (#54, `packages/betrieb/src/gatus.ts`)
+2. ✓ ntfy für Alarme (#55, `compose/waechter.yml`)
+3. ✓ Rollbacks melden nur Mandant/Art/Zeit (#55, #56). Offen: `llm.missbrauch_verdacht` → `melde()` aus `packages/betrieb/src/alarm.ts` anbinden, sobald das Modul `llm` existiert (Events stehen seit k04)
 
 ## Abnahme
 

@@ -8,9 +8,9 @@ Kein App-Modul, sondern Werkzeug außerhalb der App (Nachr. 41 „Betrieb“). L
 
 ## Schritte
 
-1. pg_dump pro Mandant + Abholen per rrsync
-2. restic außer Haus
-3. monatliche Probe-Wiederherstellung mit Smoke-Test
+1. ✓ pg_dump pro Mandant + Abholen per rrsync (gab es schon: `skeletons/*/deploy/backup.sh`, `bin/backup-pull.sh`)
+2. ✓ restic außer Haus (#50, `bin/backup-offsite.sh`)
+3. ✓ monatliche Probe-Wiederherstellung mit Smoke-Test (#52, `bin/backup-restore-test.sh` mit `SMOKE_CMD`; App-Smoke einhängen, sobald k14 steht)
 
 ## Abnahme
 
