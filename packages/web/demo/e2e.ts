@@ -63,7 +63,20 @@ try {
   await seite.goto(`${basis}/blog/neu`);
   await seite.getByRole("heading", { name: "Neuer Beitrag" }).waitFor();
   assert.deepEqual(await seite.locator("nav a").allTextContents(), ["Start", "Blog", "Schreiben"], "Navigation nur mit Recht");
-  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor");
+  assert.equal(await seite.locator('nav a[aria-current="page"]').textContent(), "Schreiben");
+
+  // Navigation: Desktop oben, Handy unten, gleiche Liste
+  await seite.setViewportSize({ width: 1200, height: 800 });
+  const oben = (await seite.locator("nav").boundingBox())!;
+  assert.equal(oben.y, 0, "Desktop: oben");
+  await seite.setViewportSize({ width: 390, height: 844 });
+  const unten = (await seite.locator("nav").boundingBox())!;
+  assert.equal(Math.round(unten.y + unten.height), 844, "Handy: unten");
+  assert.equal(await seite.locator("nav").count(), 1);
+  await seite.screenshot({ path: join(dir, "dist", "nav-handy.png") });
+  await seite.setViewportSize({ width: 1200, height: 800 });
+  await seite.screenshot({ path: join(dir, "dist", "nav-desktop.png") });
+  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor, Navigation oben/unten");
 } finally {
   await browser.close();
   web.kill();

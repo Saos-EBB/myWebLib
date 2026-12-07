@@ -1,0 +1,15 @@
+/* @mylib/web Navigation: oben, bis 600px (--bp-narrow in webLab/design/tokens.css) Leiste unten. Nur Tokens. */
+.mylib-nav { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); font-family: var(--font-body); }
+.mylib-nav ul { display: flex; gap: var(--s2); margin: 0 auto; padding: var(--s2) var(--gutter); max-width: var(--max); list-style: none; }
+.mylib-nav a { display: block; padding: var(--s2) var(--s3); color: var(--text-soft); text-decoration: none; border-radius: var(--s1); font-size: var(--fs-small); }
+.mylib-nav a:hover { color: var(--text); }
+.mylib-nav a[aria-current="page"] { color: var(--on-accent); background: var(--accent); }
+.mylib-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .mylib-nav { position: fixed; top: auto; bottom: 0; left: 0; right: 0; border-bottom: 0; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .mylib-nav ul { gap: 0; padding: 0; overflow-x: auto; }
+  .mylib-nav li { flex: 1 0 auto; }
+  .mylib-nav a { min-height: 3rem; display: flex; align-items: center; justify-content: center; border-radius: 0; }
+  body:has(.mylib-nav) { padding-bottom: calc(3rem + env(safe-area-inset-bottom)); }
+}

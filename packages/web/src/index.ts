@@ -3,3 +3,4 @@ export { ladeSeiten, quellenAusGlob, type LadeSeitenOptionen, type Seite, type S
 export { GAST, SpaRouter, darf, sichererZurueck, type Ort, type RouterOptionen, type Status, type Treffer, type Umgebung, type Zugang } from "./router.js";
 export { Ansicht, Link, RouterProvider, useRouter, useWert } from "./react.js";
 export { ApiFehler, erstelleApi, ladeUi, type Anfrage, type Api, type ApiFehlerCode, type ApiOptionen, type UiDaten } from "./api.js";
+export { Navigation, aktiverEintrag, type NavEintrag } from "./navigation.js";

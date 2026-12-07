@@ -2,7 +2,7 @@
 
 Frontend-Stack für alle Mandanten: Vite + React (später Preact über `preact/compat`), eigener kleiner Router, State über Signals (`@preact/signals-core`). Plan: `docs/kernel/frontend/f01-vite-router.md`.
 
-Stand: f01 Schritte 1–2 (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper).
+Stand: f01 Schritte 1–3 (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation).
 
 ## Seiten aus Manifesten (`src/seiten.ts`)
 - Ein Modul mit `ui.seiten` im Manifest legt `<modul>/ui/seiten.tsx` an: `export const seiten: SeiteDef[] = [{ pfad, ansicht }]`.
@@ -27,6 +27,11 @@ Stand: f01 Schritte 1–2 (Router + Seiten aus Manifesten, Wächter + fetch-Wrap
 - CSRF: kein Token. Der Kernel prüft `Sec-Fetch-Site`/`Origin` (k01), der Browser setzt beide selbst.
 - `ladeUi(api)` holt `/api/kernel/ui`.
 
+## Navigation (`src/navigation.tsx`, `css/navigation.css`)
+- `<Navigation eintraege={[…, ...ui.navigation]} />`: eine Liste für beide Größen. Oben (sticky), bis 600px (`--bp-narrow`) Leiste unten mit Safe-Area. CSS einbinden: `import "@mylib/web/css/navigation.css"`.
+- Einträge kommen schon nach Recht gefiltert vom Kernel. Aktiver Eintrag (genau oder längster Präfix, `/` nur genau) bekommt `aria-current="page"`.
+- CSS nur mit Tokens aus `webLab/design/tokens.css`; ein Test lehnt feste Farbwerte ab.
+
 ## Demo und E2E (`demo/`)
 - `demo/server.ts`: Kernel mit `blog` (aktiv) und `shop` (inaktiv), Demo-Anmeldung per Cookie `demo=autor|leser`. `demo/main.tsx`: App wie oben.
 - `npm run build -w packages/web && npm run demo:build -w packages/web && npm run e2e -w packages/web`: echter Kernel + `vite preview` + Chromium. Braucht ein installiertes `playwright` (keine Paket-Abhängigkeit).
@@ -35,4 +40,4 @@ Stand: f01 Schritte 1–2 (Router + Seiten aus Manifesten, Wächter + fetch-Wrap
 `npm test -w packages/web` (Node 26, nach `build`). React wird mit `react-dom/server` geprüft, kein DOM nötig.
 
 ## Noch nicht
-Navigation oben/unten mobil (3), Admin-Shell (4).
+Admin-Shell (4).
