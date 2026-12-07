@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Client } from "pg";
 import { quoteIdent } from "./ident";
 import { modulePassword, PASSWORD_FORMAT } from "./passwords";
-import { MODULE_NAME, isReservedName } from "../module";
+import { pruefeName, schemaName } from "../module";
 
 /**
  * Fester, beliebiger Schlüssel für pg_advisory_lock: starten zwei Instanzen, migriert nur eine.
@@ -68,9 +68,10 @@ export async function migrate(opts: MigrateOptions): Promise<void> {
         PRIMARY KEY (module, version))`);
       await migrateOne(c, "kernel", KERNEL_MIGRATIONS, log);
       for (const m of opts.modules) {
-        if (!MODULE_NAME.test(m.name) || isReservedName(m.name)) throw new MigrationError(`Modulname '${m.name}' ungültig`);
-        await setUpModule(c, m.name, opts.moduleSecret);
-        await migrateOne(c, m.name, m.migrations, log);
+        if (pruefeName(m.name)) throw new MigrationError(`Modulname '${m.name}' ungültig`);
+        // Rolle und Schema heißen wie das Modul, mit _ statt - (module.ts schemaName).
+        await setUpModule(c, schemaName(m.name), opts.moduleSecret);
+        await migrateOne(c, schemaName(m.name), m.migrations, log);
       }
     } finally {
       // Ist die Verbindung tot, ist der Lock ohnehin weg; der eigentliche Fehler soll nicht verdeckt werden.

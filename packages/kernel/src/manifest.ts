@@ -1,0 +1,132 @@
+import { z, type ZodType } from "zod";
+import type { Log } from "./http/host";
+import type { Route } from "./http/router";
+import type { ModuleDb } from "./db/module-db";
+import { MODULE_NAME } from "./module";
+
+/**
+ * Manifest eines Moduls: der Vertrag mit dem Kernel (Chat „Tschobbot“ Nachr. 27–39, docs/kernel/manifest.md).
+ * Ein Modul ohne gültiges Manifest wird nicht geladen.
+ */
+
+/** Was ein Modul beim Start vom Kernel bekommt. Weitere Dienste (events, jobs, mail …) kommen mit k04–k10 dazu. */
+export interface ModulKontext<C = unknown> {
+  readonly name: string;
+  readonly config: C;
+  /** Nur gesetzt, wenn der Kernel mit DB startet. */
+  readonly db: ModuleDb | undefined;
+  readonly secrets: Readonly<Record<string, string>>;
+  readonly log: Log;
+}
+
+export type Aufbewahrung = "gesetzlich" | "bis-loeschung" | { readonly tage: number };
+
+export interface DatenEintrag {
+  readonly tabelle: string;
+  readonly personenbezug: readonly string[];
+  readonly zweck: string;
+  readonly aufbewahrung: Aufbewahrung;
+}
+
+export interface NavigationsEintrag {
+  readonly label: string;
+  readonly pfad: string;
+  readonly recht?: string;
+}
+
+export interface ModulManifest<S extends ZodType = ZodType> {
+  readonly name: string;
+  readonly version: string;
+  readonly zweck: string;
+  readonly braucht: readonly string[];
+  readonly nutzt?: readonly string[];
+  readonly config?: S;
+  readonly rechte: readonly string[];
+  /** Pfade unter /api/<name> oder /<name>. Jede Route mit einem Recht aus `rechte` oder `oeffentlich`. */
+  readonly routen: (ctx: ModulKontext<z.output<S>>) => readonly Route<any, any>[];
+  /** Ordner mit NNN.sql oder [] für keine Tabellen. */
+  readonly migrationen: string | readonly [];
+  readonly ui: {
+    readonly seiten?: string;
+    readonly navigation?: readonly NavigationsEintrag[];
+    readonly bloecke?: string;
+    readonly layouts?: string;
+    readonly admin?: string;
+  };
+  readonly events?: {
+    readonly sendet?: Readonly<Record<string, ZodType>>;
+    readonly hoert?: readonly string[];
+  };
+  readonly daten: "keine" | readonly DatenEintrag[];
+  readonly export?: (personId: string, ctx: ModulKontext<z.output<S>>) => Promise<unknown>;
+  readonly loeschen?: (personId: string, ctx: ModulKontext<z.output<S>>) => Promise<void>;
+  readonly smoke: (ctx: ModulKontext<z.output<S>>) => Promise<void>;
+  /** Namen von Umgebungsvariablen, z. B. STRIPE_SECRET_KEY. Fehlt eine, startet der Kernel nicht. */
+  readonly secrets?: readonly string[];
+}
+
+/** Nur für die Typen: `export default defineModul({...})`. Geprüft wird beim Laden (pruefeManifest). */
+export function defineModul<S extends ZodType = z.ZodObject<{}>>(m: ModulManifest<S>): ModulManifest<S> {
+  return m;
+}
+
+const EVENT = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_]*$/;
+const RECHT = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_]*$/;
+const SECRET = /^[A-Z][A-Z0-9_]*$/;
+const fn = z.custom<(...a: never[]) => unknown>((v) => typeof v === "function", "muss eine Funktion sein");
+const schema = z.custom<ZodType>((v) => v instanceof z.ZodType, "muss ein zod-Schema sein");
+
+const DatenSchema = z.object({
+  tabelle: z.string().min(1),
+  personenbezug: z.array(z.string().min(1)).min(1),
+  zweck: z.string().min(1),
+  aufbewahrung: z.union([z.literal("gesetzlich"), z.literal("bis-loeschung"), z.object({ tage: z.number().int().positive() }).strict()]),
+}).strict();
+
+export const ManifestSchema = z.object({
+  name: z.string().regex(MODULE_NAME),
+  version: z.string().regex(/^\d+\.\d+\.\d+$/, "semver x.y.z"),
+  zweck: z.string().trim().min(1),
+  braucht: z.array(z.string()),
+  nutzt: z.array(z.string()).optional(),
+  config: schema.optional(),
+  rechte: z.array(z.string().regex(RECHT, "Recht als <modul>.<aktion>")),
+  routen: fn,
+  migrationen: z.union([z.string().min(1), z.tuple([])]),
+  ui: z.object({
+    seiten: z.string().optional(),
+    navigation: z.array(z.object({ label: z.string().min(1), pfad: z.string().startsWith("/"), recht: z.string().optional() }).strict()).optional(),
+    bloecke: z.string().optional(),
+    layouts: z.string().optional(),
+    admin: z.string().optional(),
+  }).strict(),
+  events: z.object({
+    sendet: z.record(z.string().regex(EVENT, "Event als <modul>.<ereignis>"), schema).optional(),
+    hoert: z.array(z.string().regex(EVENT, "Event als <modul>.<ereignis>")).optional(),
+  }).strict().optional(),
+  daten: z.union([z.literal("keine"), z.array(DatenSchema).min(1)]),
+  export: fn.optional(),
+  loeschen: fn.optional(),
+  smoke: fn,
+  secrets: z.array(z.string().regex(SECRET, "Secret in GROSSBUCHSTABEN_MIT_UNTERSTRICH")).optional(),
+}).strict().superRefine((m, ctx) => {
+  const eigen = (x: string) => x.startsWith(m.name + ".");
+  m.rechte.forEach((r, i) => { if (!eigen(r)) ctx.addIssue({ code: "custom", path: ["rechte", i], message: `Recht '${r}' muss mit '${m.name}.' beginnen` }); });
+  for (const e of Object.keys(m.events?.sendet ?? {})) {
+    if (!eigen(e)) ctx.addIssue({ code: "custom", path: ["events", "sendet", e], message: `Event '${e}' muss mit '${m.name}.' beginnen` });
+  }
+  for (const [i, n] of (m.ui.navigation ?? []).entries()) {
+    if (n.recht !== undefined && !m.rechte.includes(n.recht)) ctx.addIssue({ code: "custom", path: ["ui", "navigation", i, "recht"], message: `Recht '${n.recht}' steht nicht in rechte` });
+  }
+  if (m.daten !== "keine") {
+    if (!m.export) ctx.addIssue({ code: "custom", path: ["export"], message: "Pflicht, weil das Modul Personendaten speichert (Art. 15)" });
+    if (!m.loeschen) ctx.addIssue({ code: "custom", path: ["loeschen"], message: "Pflicht, weil das Modul Personendaten speichert (Art. 17)" });
+  }
+});
+
+/** Liefert alle Fehler als lesbare Zeilen, leer = gültig. */
+export function pruefeManifest(m: unknown): string[] {
+  const r = ManifestSchema.safeParse(m);
+  if (r.success) return [];
+  return r.error.issues.map((i) => `${i.path.join(".") || "(manifest)"}: ${i.message}`);
+}

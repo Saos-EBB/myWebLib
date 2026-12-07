@@ -1,6 +1,6 @@
 import { Pool, type PoolClient } from "pg";
 import { modulePassword } from "./passwords";
-import { MODULE_NAME, isReservedName } from "../module";
+import { pruefeName, schemaName } from "../module";
 
 export interface ModuleDbOptions {
   /** Basis-URL ohne Benutzer und Passwort, z. B. postgres://db:5432/shop. */
@@ -19,12 +19,12 @@ export class ModuleDb {
   private readonly pool: Pool;
 
   constructor(opts: ModuleDbOptions) {
-    if (!MODULE_NAME.test(opts.module) || isReservedName(opts.module)) throw new Error(`Modulname '${opts.module}' ungültig`);
-    const role = opts.module;
+    if (pruefeName(opts.module)) throw new Error(`Modulname '${opts.module}' ungültig`);
+    const role = schemaName(opts.module);
     const url = new URL(opts.url);
     url.username = role;
     url.password = modulePassword(opts.moduleSecret, role);
-    this.pool = new Pool({ connectionString: url.toString(), max: opts.poolSize ?? 3, options: `-c search_path=${opts.module}` });
+    this.pool = new Pool({ connectionString: url.toString(), max: opts.poolSize ?? 3, options: `-c search_path=${role}` });
     // Bricht eine ruhende Verbindung weg (DB-Neustart), wirft pg sonst einen unbehandelten Fehler und beendet den Prozess.
     this.pool.on("error", (e) => console.error(`[kernel] DB-Verbindung von Modul ${opts.module} verloren: ${e.message}`));
   }

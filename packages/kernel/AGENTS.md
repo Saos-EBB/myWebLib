@@ -2,11 +2,18 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01). Manifest (k02) folgt.
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02). Events/Queue (k04) folgen.
+
+## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
+- Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
+- Name `^[a-z][a-z0-9-]{1,30}$`; Schema und DB-Rolle = `schemaName(name)` (`-` → `_`). Reserviert: `kernel*`, `pg-*`, `public`, `postgres`, `information_schema`.
+- Rechte und gesendete Events beginnen mit `<name>.`. Bei `daten` ≠ `"keine"` sind `export` und `loeschen` Pflicht. Ohne `daten` lädt das Modul nicht.
+- `ladeKernel({ manifeste, tenant, env, db? })`: prüft Manifeste und `tenant.json` (`{ "module": { "<name>": {config} } }`), sortiert (Loader), prüft Config gegen `config` (ohne Schema: leeres strict-Objekt) und `secrets` gegen die Umgebung, migriert (nur mit `db`), baut `ctx` und hängt Routen ein. Routen nur unter `/api/<name>` oder `/<name>`, Rechte nur aus `rechte`. Sammelt alle Fehler und wirft einen `KernelStartFehler`.
+- Den Host baut die App: `erstelleHost({ router: kernel.router, … })`.
+- Noch nicht: Strukturtest „kein Modul importiert ein anderes“ (kommt mit dem ersten Modul-Ordner), events/jobs verdrahten (k04).
 
 ## Loader (`src/loader.ts`)
-- `ModuleMeta`: `name` (`^[a-z][a-z0-9_]{1,30}$`, nicht reserviert: `kernel`, `public`, `information_schema`, `postgres`, `mylib_*`-Rollen, alles mit `pg_`), `describe` (Pflicht), `requires`, `uses`.
-- `resolve(active, found)`: Kahn, Gleichstand alphabetisch, `after` = requires + aktive uses. Fehler als `ModuleError`.
+- `resolve(active, found)`: Kahn, Gleichstand alphabetisch, `after` = braucht + aktive nutzt. Fehler als `ModuleError`.
 
 ## DB (`src/db/`, `db/`)
 - `db/init.sql` einmal als Superuser in der leeren DB: Rollen `mylib_migrator` (CREATEROLE, Eigentümer der DB) und `mylib_kernel`, `public` für niemanden.

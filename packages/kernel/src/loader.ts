@@ -1,31 +1,31 @@
-import { MODULE_NAME, isReservedName, type ModuleMeta } from "./module";
+import { pruefeName, type ModulKopf } from "./module";
 
 export class ModuleError extends Error {
   override name = "ModuleError";
 }
 
 /** Grund, warum ein Modul an seiner Stelle startet (für den Ablaufplan). */
-export interface Resolved<M extends ModuleMeta> {
+export interface Resolved<M extends ModulKopf> {
   readonly module: M;
-  /** Aktive Module, auf die es wartet: requires plus aktive uses. */
+  /** Aktive Module, auf die es wartet: braucht plus aktive nutzt. */
   readonly after: readonly string[];
 }
 
 /**
  * Wählt aus allen gefundenen Modulen die aktiven aus und sortiert sie so, dass jedes nach seinen
- * requires und aktiven uses startet. Gleichstand alphabetisch, damit die Reihenfolge nie zufällig ist.
+ * braucht und aktiven nutzt startet. Gleichstand alphabetisch, damit die Reihenfolge nie zufällig ist.
  * Vorbild: yb-java ModuleLoader.java (Kahn mit TreeSet).
  *
  * Fehler: ungültiger oder reservierter Name, doppelter Name, aktives Modul nicht gefunden,
- * unbekannter Name in requires/uses, requires nicht aktiv, Selbstbezug, Zyklus.
+ * unbekannter Name in braucht/nutzt, braucht nicht aktiv, Selbstbezug, Zyklus.
  */
-export function resolve<M extends ModuleMeta>(active: readonly string[], found: readonly M[]): Resolved<M>[] {
+export function resolve<M extends ModulKopf>(active: readonly string[], found: readonly M[]): Resolved<M>[] {
   const byName = new Map<string, M>();
   for (const m of found) {
-    if (!MODULE_NAME.test(m.name)) throw new ModuleError(`Modulname '${m.name}' ungültig (erlaubt: ${MODULE_NAME.source})`);
-    if (isReservedName(m.name)) throw new ModuleError(`Modulname '${m.name}' ist reserviert`);
+    const fehler = pruefeName(m.name);
+    if (fehler) throw new ModuleError(fehler);
     if (byName.has(m.name)) throw new ModuleError(`Modul '${m.name}' doppelt gefunden`);
-    if (!m.describe || !m.describe.trim()) throw new ModuleError(`Modul '${m.name}': describe fehlt`);
+    if (!m.zweck || !m.zweck.trim()) throw new ModuleError(`Modul '${m.name}': zweck fehlt`);
     byName.set(m.name, m);
   }
 
@@ -40,13 +40,13 @@ export function resolve<M extends ModuleMeta>(active: readonly string[], found: 
   for (const name of [...activeSet].sort()) {
     const m = byName.get(name)!;
     const after = new Set<string>();
-    for (const r of [...(m.requires ?? [])].sort()) {
-      if (r === name) throw new ModuleError(`Modul '${name}' verlangt sich selbst`);
-      if (!byName.has(r)) throw new ModuleError(`Modul '${name}' verlangt unbekanntes Modul '${r}'`);
-      if (!activeSet.has(r)) throw new ModuleError(`Modul '${name}' verlangt '${r}', das ist nicht aktiv`);
+    for (const r of [...(m.braucht ?? [])].sort()) {
+      if (r === name) throw new ModuleError(`Modul '${name}' braucht sich selbst`);
+      if (!byName.has(r)) throw new ModuleError(`Modul '${name}' braucht unbekanntes Modul '${r}'`);
+      if (!activeSet.has(r)) throw new ModuleError(`Modul '${name}' braucht '${r}', das ist nicht aktiv`);
       after.add(r);
     }
-    for (const u of [...(m.uses ?? [])].sort()) {
+    for (const u of [...(m.nutzt ?? [])].sort()) {
       if (u === name) throw new ModuleError(`Modul '${name}' nutzt sich selbst`);
       if (!byName.has(u)) throw new ModuleError(`Modul '${name}' nutzt unbekanntes Modul '${u}'`);
       if (activeSet.has(u)) after.add(u);

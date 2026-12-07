@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { Client } from "pg";
 import { migrate, MigrationError, type MigrateModule } from "./migrator";
 import { ModuleDb } from "./module-db";
+import { ladeKernel } from "../kernel";
+import { defineModul } from "../manifest";
 
 // Braucht einen Postgres-Superuser: KERNEL_TEST_PG=postgres://postgres:pw@localhost:5432/postgres
 // Ohne die Variable werden die Tests übersprungen (CI-Job "kernel" setzt sie).
@@ -14,7 +16,7 @@ const ADMIN = process.env.KERNEL_TEST_PG;
 const skip = ADMIN ? false : "KERNEL_TEST_PG nicht gesetzt";
 const DB = "kernel_migrator_test";
 const SECRET = "s".repeat(40);
-const ROLES = ["shop", "blog", "evil", "member", "nomig", "mylib_kernel", "mylib_migrator"];
+const ROLES = ["shop", "blog", "evil", "member", "nomig", "mail_eingang", "mylib_kernel", "mylib_migrator"];
 
 let dir = "";
 let dbUrl = "";       // Basis-URL der Test-DB ohne Benutzer
@@ -146,4 +148,26 @@ test("zu kurzes Modul-Secret wird abgelehnt", { skip }, async () => {
 test("ungültiger Modulname wird vor jeder Rolle abgelehnt", { skip }, async () => {
   await assert.rejects(run([{ name: "public" }]), /Modulname 'public' ungültig/);
   await assert.rejects(run([{ name: 'x"; DROP' }]), /ungültig/);
+});
+
+test("Modul mit Bindestrich: Rolle und Schema mit Unterstrich, ladeKernel migriert und gibt ctx.db", { skip }, async () => {
+  sqlFile("mail-eingang", 1, "-- legt eingang an\nCREATE TABLE eingang (id int PRIMARY KEY);\nGRANT SELECT, INSERT ON eingang TO mail_eingang;\n");
+  const modul = defineModul({
+    name: "mail-eingang", version: "0.1.0", zweck: "Testmodul mit Bindestrich.", braucht: [], rechte: [],
+    routen: () => [], migrationen: join(dir, "mail-eingang"), ui: {}, daten: "keine", smoke: async () => {},
+  });
+  const k = await ladeKernel({
+    manifeste: [modul], tenant: { module: { "mail-eingang": {} } }, log: () => {},
+    db: { migratorUrl, modulUrl: dbUrl, moduleSecret: SECRET },
+  });
+  try {
+    const db = k.module[0]!.kontext.db!;
+    await db.tx(null, (c) => c.query("INSERT INTO eingang VALUES (1)"));
+    const n = await db.tx(null, (c) => c.query("SELECT count(*)::int AS n FROM eingang"));
+    assert.equal(n.rows[0].n, 1);
+    const schema = (await admin("SELECT schema_name FROM information_schema.schemata WHERE schema_name = 'mail_eingang'", DB)).rowCount;
+    assert.equal(schema, 1);
+  } finally {
+    await k.stoppen();
+  }
 });

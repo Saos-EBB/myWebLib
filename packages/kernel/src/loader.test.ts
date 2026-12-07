@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolve, type ModuleMeta } from "./index";
+import { resolve, type ModulKopf } from "./index";
 
-const m = (name: string, requires: string[] = [], uses: string[] = []): ModuleMeta => ({ name, describe: `Modul ${name}`, requires, uses });
-const names = (r: { module: ModuleMeta }[]) => r.map((x) => x.module.name);
+const m = (name: string, requires: string[] = [], uses: string[] = []): ModulKopf => ({ name, zweck: `Modul ${name}`, braucht: requires, nutzt: uses });
+const names = (r: { module: ModulKopf }[]) => r.map((x) => x.module.name);
 
 // Graph wie yb-java (Module.java der Module, requires/uses abgeschrieben).
 const all = [
@@ -38,13 +38,13 @@ test("Zyklus nennt nur die Module im Kreis", () => {
 test("Fehler bei falschen Angaben", () => {
   assert.throws(() => resolve(["legal"], [m("Legal")]), /ungültig/);
   assert.throws(() => resolve(["kernel"], [m("kernel")]), /reserviert/);
-  assert.throws(() => resolve(["pg_x"], [m("pg_x")]), /reserviert/);
+  assert.throws(() => resolve(["pg-x"], [m("pg-x")]), /reserviert/);
   assert.throws(() => resolve([], [m("aa"), m("aa")]), /doppelt gefunden/);
   assert.throws(() => resolve(["aa", "aa"], [m("aa")]), /doppelt in der Modulliste/);
   assert.throws(() => resolve(["xx"], [m("aa")]), /nicht vorhanden/);
   assert.throws(() => resolve(["aa"], [m("aa", ["zz"])]), /unbekanntes Modul 'zz'/);
   assert.throws(() => resolve(["aa"], [m("aa", [], ["zz"])]), /nutzt unbekanntes Modul 'zz'/);
-  assert.throws(() => resolve(["aa"], [m("aa", ["bb"]), m("bb")]), /verlangt 'bb', das ist nicht aktiv/);
-  assert.throws(() => resolve(["aa"], [m("aa", ["aa"])]), /verlangt sich selbst/);
-  assert.throws(() => resolve(["aa"], [{ name: "aa", describe: " " }]), /describe fehlt/);
+  assert.throws(() => resolve(["aa"], [m("aa", ["bb"]), m("bb")]), /braucht 'bb', das ist nicht aktiv/);
+  assert.throws(() => resolve(["aa"], [m("aa", ["aa"])]), /braucht sich selbst/);
+  assert.throws(() => resolve(["aa"], [{ name: "aa", zweck: " " }]), /zweck fehlt/);
 });

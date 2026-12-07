@@ -1,0 +1,156 @@
+import { readFile } from "node:fs/promises";
+import { z, type ZodType } from "zod";
+import { jsonLog, type Log } from "./http/host";
+import { Router } from "./http/router";
+import { ModuleDb } from "./db/module-db";
+import { migrate } from "./db/migrator";
+import { resolve, type Resolved } from "./loader";
+import { pruefeManifest, type ModulKontext, type ModulManifest } from "./manifest";
+
+/**
+ * Start: Manifeste + tenant.json → geprüfte, sortierte Module mit Kontext und ein Router (Handoff k02).
+ * Was in keinem der beiden steht, gibt es für den Kernel nicht (Chat Nachr. 33).
+ */
+
+/** Nur `module` ist Pflicht; andere Felder (slug, theme …) gehören anderen Teilen des Kernels. */
+export const TenantSchema = z.looseObject({
+  module: z.record(z.string(), z.unknown()),
+});
+export type Tenant = z.infer<typeof TenantSchema>;
+
+export class KernelStartFehler extends Error {
+  override name = "KernelStartFehler";
+  constructor(readonly fehler: readonly string[]) {
+    super(`Kernel startet nicht:\n- ${fehler.join("\n- ")}`);
+  }
+}
+
+export interface GeladenesModul {
+  readonly manifest: ModulManifest;
+  readonly kontext: ModulKontext;
+  /** Aktive Module, auf die es wartet (für den Ablaufplan). */
+  readonly nach: readonly string[];
+}
+
+export interface Kernel {
+  /** In Startreihenfolge. */
+  readonly module: readonly GeladenesModul[];
+  readonly router: Router;
+  /** Alle Rechte der aktiven Module. */
+  readonly rechte: ReadonlySet<string>;
+  stoppen(): Promise<void>;
+}
+
+export interface LadeOptionen {
+  readonly manifeste: readonly ModulManifest<any>[];
+  readonly tenant: unknown;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** Ohne db: kein Migrieren, ctx.db bleibt leer (Tests, Ablaufplan ohne DB). */
+  readonly db?: { readonly migratorUrl: string; readonly modulUrl: string; readonly moduleSecret: string };
+  readonly log?: Log;
+}
+
+export async function leseTenant(pfad: string): Promise<unknown> {
+  return JSON.parse(await readFile(pfad, "utf8"));
+}
+
+function zodZeilen(prefix: string, e: z.ZodError): string[] {
+  return e.issues.map((i) => `${prefix}${i.path.length ? i.path.join(".") + ": " : ""}${i.message}`);
+}
+
+export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
+  const log = opt.log ?? jsonLog;
+  const env = opt.env ?? process.env;
+  const fehler: string[] = [];
+
+  // 1. Manifeste
+  for (const m of opt.manifeste) {
+    for (const z of pruefeManifest(m)) fehler.push(`Modul '${(m as { name?: unknown }).name ?? "?"}': ${z}`);
+  }
+  // 2. tenant.json
+  const t = TenantSchema.safeParse(opt.tenant);
+  if (!t.success) fehler.push(...zodZeilen("tenant.json: ", t.error));
+  if (fehler.length) throw new KernelStartFehler(fehler);
+  const tenant = t.data!;
+
+  // 3. Reihenfolge (wirft bei unbekanntem, fehlendem braucht, Zyklus)
+  let reihenfolge: Resolved<ModulManifest>[];
+  try {
+    reihenfolge = resolve(Object.keys(tenant.module), opt.manifeste as ModulManifest[]);
+  } catch (e) {
+    throw new KernelStartFehler([(e as Error).message]);
+  }
+
+  // 4. Config und Secrets je aktivem Modul. Alle Fehler sammeln, nicht beim ersten abbrechen.
+  const configs = new Map<string, unknown>();
+  const secrets = new Map<string, Record<string, string>>();
+  for (const { module: m } of reihenfolge) {
+    const roh = tenant.module[m.name] ?? {};
+    const s: ZodType = m.config ?? z.object({}).strict();
+    const r = s.safeParse(roh);
+    if (r.success) configs.set(m.name, r.data);
+    else fehler.push(...zodZeilen(`tenant.json module.${m.name}: `, r.error));
+    const werte: Record<string, string> = {};
+    for (const name of m.secrets ?? []) {
+      const v = env[name];
+      if (v === undefined || v === "") fehler.push(`Modul '${m.name}': Secret ${name} fehlt in der Umgebung`);
+      else werte[name] = v;
+    }
+    secrets.set(m.name, werte);
+  }
+  if (fehler.length) throw new KernelStartFehler(fehler);
+
+  // 5. Migrationen in Startreihenfolge
+  if (opt.db) {
+    await migrate({
+      url: opt.db.migratorUrl,
+      moduleSecret: opt.db.moduleSecret,
+      modules: reihenfolge.map(({ module: m }) => ({ name: m.name, migrations: typeof m.migrationen === "string" ? m.migrationen : undefined })),
+      log: (zeile) => log("info", zeile),
+    });
+  }
+
+  // 6. Kontext und Routen
+  const router = new Router();
+  const geladen: GeladenesModul[] = [];
+  const pools: ModuleDb[] = [];
+  try {
+    for (const { module: m, after } of reihenfolge) {
+      const db = opt.db ? new ModuleDb({ url: opt.db.modulUrl, module: m.name, moduleSecret: opt.db.moduleSecret }) : undefined;
+      if (db) pools.push(db);
+      const modulLog: Log = (stufe, nachricht, daten) => log(stufe, nachricht, { modul: m.name, ...daten });
+      const kontext: ModulKontext = { name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog };
+      for (const route of m.routen(kontext)) {
+        const p = route.pfad;
+        if (!(p === `/api/${m.name}` || p.startsWith(`/api/${m.name}/`) || p === `/${m.name}` || p.startsWith(`/${m.name}/`))) {
+          fehler.push(`Modul '${m.name}': Route ${route.methode} ${p} liegt nicht unter /api/${m.name} oder /${m.name}`);
+          continue;
+        }
+        if (route.recht !== undefined && !m.rechte.includes(route.recht)) {
+          fehler.push(`Modul '${m.name}': Route ${route.methode} ${p} nutzt Recht '${route.recht}', das nicht in rechte steht`);
+          continue;
+        }
+        try {
+          router.add(route);
+        } catch (e) {
+          fehler.push(`Modul '${m.name}': ${(e as Error).message}`);
+        }
+      }
+      geladen.push({ manifest: m, kontext, nach: after });
+    }
+    if (fehler.length) throw new KernelStartFehler(fehler);
+  } catch (e) {
+    await Promise.all(pools.map((p) => p.end()));
+    throw e;
+  }
+
+  log("info", "Kernel geladen", { module: geladen.map((g) => g.manifest.name) });
+  return {
+    module: geladen,
+    router,
+    rechte: new Set(geladen.flatMap((g) => g.manifest.rechte)),
+    async stoppen() {
+      await Promise.all(pools.map((p) => p.end()));
+    },
+  };
+}
