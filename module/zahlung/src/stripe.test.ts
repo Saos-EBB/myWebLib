@@ -11,7 +11,8 @@ import { zahlungModul, type ZahlungConfig } from "./index";
 // Webhooks werden mit der Testfunktion der Stripe-Bibliothek signiert.
 const SK = "sk_test_nur_lokal";
 const WHSEC = "whsec_nur_lokal_" + "x".repeat(24);
-const TENANT = { anbieter: "stripe", erfolgUrl: "https://shop.example/danke", abbruchUrl: "https://shop.example/kasse" };
+const TENANT = { anbieter: "stripe", erfolgUrl: "https://shop.example/danke", abbruchUrl: "https://shop.example/kasse", abos: { basis: { stripePreis: "price_basis" } } };
+const NUTZER = "00000000-0000-4000-8000-00000000b001";
 
 describe("zahlung mit Stripe ohne DB", () => {
   test("ohne Secrets oder URLs startet der Kernel nicht", async () => {
@@ -23,12 +24,17 @@ describe("zahlung mit Stripe ohne DB", () => {
       ladeKernel({ manifeste: [zahlungModul({ env: { STRIPE_SECRET_KEY: SK, STRIPE_WEBHOOK_SECRET: WHSEC } }).manifest], tenant: { module: { zahlung: { anbieter: "stripe" } } }, log: () => {} }),
       /erfolgUrl: Pflicht bei anbieter stripe/,
     );
+    await assert.rejects(
+      ladeKernel({ manifeste: [zahlungModul({ env: { STRIPE_SECRET_KEY: SK, STRIPE_WEBHOOK_SECRET: WHSEC } }).manifest], tenant: { module: { zahlung: { ...TENANT, abos: { basis: {} } } } }, log: () => {} }),
+      /abos\.basis\.stripePreis: Pflicht bei anbieter stripe/,
+    );
   });
 
   test("mit Stripe gibt es keine Testkasse, auch in Produktion", async () => {
     const k = await ladeKernel({ manifeste: [zahlungModul({ env: { NODE_ENV: "production", STRIPE_SECRET_KEY: SK, STRIPE_WEBHOOK_SECRET: WHSEC } }).manifest], tenant: { module: { zahlung: TENANT } }, log: () => {} });
     const pfade = k.router.routen.filter((r) => r.pfad.startsWith("/api/zahlung")).map((r) => `${r.methode} ${r.pfad}`);
-    assert.deepEqual(pfade, ["POST /api/zahlung/webhook", "POST /api/zahlung/:id/erstatten"]);
+    assert.ok(pfade.includes("POST /api/zahlung/webhook"));
+    assert.deepEqual(pfade.filter((p) => p.includes("/fake/")), []);
     await k.stoppen();
   });
 });
@@ -47,11 +53,12 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
   let starte: ReturnType<typeof zahlungModul>["starteZahlung"];
   const refundsListe: unknown[] = [];
   let stripeKaputt = false;
-  const anStripe: { body: string; schluessel: string | undefined }[] = [];
+  const anStripe: { body: string; schluessel: string | undefined; methode?: string; pfad?: string }[] = [];
   const sitzungen = new Map<string, string>();
   const eingegangen: unknown[] = [];
   const fehlgeschlagen: unknown[] = [];
   const erstattet: any[] = [];
+  const aboGeaendert: any[] = [];
   const logs: string[] = [];
   const hoerer = defineModul({
     name: "hoerer", version: "0.1.0", zweck: "Hört auf Zahlungs-Events.", braucht: ["zahlung"], rechte: [], routen: () => [],
@@ -60,6 +67,7 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
       "zahlung.eingegangen": async (d) => { eingegangen.push(d); },
       "zahlung.fehlgeschlagen": async (d) => { fehlgeschlagen.push(d); },
       "zahlung.erstattet": async (d) => { erstattet.push(d); },
+      "zahlung.abo_geaendert": async (d) => { aboGeaendert.push(d); },
     } },
   });
 
@@ -70,10 +78,16 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
       req.on("data", (d) => (b += d));
       req.on("end", () => {
         const schluessel = req.headers["idempotency-key"] as string | undefined;
-        anStripe.push({ body: decodeURIComponent(b), schluessel });
+        anStripe.push({ body: decodeURIComponent(b), schluessel, methode: req.method!, pfad: req.url! });
         if (req.method === "GET" && req.url!.startsWith("/v1/refunds")) {
           res.writeHead(200, { "content-type": "application/json" });
           res.end(JSON.stringify({ object: "list", data: refundsListe, has_more: false, url: "/v1/refunds" }));
+          return;
+        }
+        if (req.url!.startsWith("/v1/subscriptions/")) {
+          const sub = req.url!.split("/")[3];
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ id: sub, object: "subscription", status: req.method === "DELETE" ? "canceled" : "active", cancel_at_period_end: req.method === "POST" }));
           return;
         }
         if (stripeKaputt) { res.writeHead(400, { "content-type": "application/json" }); res.end(JSON.stringify({ error: { type: "invalid_request_error", message: "kaputt" } })); return; }
@@ -97,7 +111,7 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
       log: (_s, n) => { logs.push(n); },
     });
     ctx = k.module.find((x) => x.manifest.name === "zahlung")!.kontext as ModulKontext<ZahlungConfig>;
-    host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
+    host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: async (req) => (req.headers["x-test-nutzer"] ? { id: NUTZER, rechte: new Set<string>() } : null) });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
   });
   after(async () => {
@@ -108,8 +122,8 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
   });
 
   let ereignisNr = 0;
-  const ereignis = (typ: string, sitzung: Record<string, unknown>, id = `evt_${++ereignisNr}`) =>
-    JSON.stringify({ id, object: "event", type: typ, data: { object: { object: "checkout.session", ...sitzung } } });
+  const ereignis = (typ: string, sitzung: Record<string, unknown>, id = `evt_${++ereignisNr}`, created = Math.floor(Date.now() / 1000)) =>
+    JSON.stringify({ id, object: "event", type: typ, created, data: { object: { object: typ.startsWith("customer.subscription") ? "subscription" : "checkout.session", ...sitzung } } });
   const webhook = (payload: string, signatur = Stripe.webhooks.generateTestHeaderString({ payload, secret: WHSEC })) =>
     fetch(url + "/api/zahlung/webhook", { method: "POST", headers: { "content-type": "application/json; charset=utf-8", "stripe-signature": signatur }, body: payload });
   const warte = async (bis: () => boolean) => {
@@ -232,5 +246,46 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
     assert.deepEqual(e.rows, [{ quelle: "extern", status: "erledigt", betrag_cent: 800, anbieter_id: "re_dash_1" }]);
     assert.equal((await admin("SELECT count(*)::int AS n FROM zahlung.erstattungen WHERE anbieter_id = 're_fremd'", DB)).rows[0].n, 0);
     await warte(() => erstattet.some((x) => x.zahlungId === a.id && x.quelle === "extern"));
+  });
+
+  test("Abo über Stripe: Checkout im Abo-Modus, Ereignisse in falscher Reihenfolge, beendet bleibt beendet, kündigen, löschen", async () => {
+    const r = await fetch(url + "/api/zahlung/abos", { method: "POST", headers: { "content-type": "application/json", "x-test-nutzer": "1" }, body: JSON.stringify({ plan: "basis" }) });
+    assert.equal(r.status, 200);
+    const a = await r.json();
+    const co = anStripe.at(-1)!;
+    assert.equal(co.schluessel, `zahlung-abo-checkout-${a.id}`);
+    for (const teil of ["mode=subscription", "line_items[0][price]=price_basis", `subscription_data[metadata][abo_id]=${a.id}`]) assert.ok(co.body.includes(teil), teil);
+    const sitzung = a.url.split("/").pop()!;
+    const t0 = Math.floor(Date.now() / 1000);
+    const sub = (status: string, extra: Record<string, unknown> = {}) => ({ id: "sub_1", customer: "cus_1", status, cancel_at_period_end: false, metadata: { abo_id: a.id }, items: { object: "list", data: [{ current_period_end: t0 + 30 * 86_400 }] }, ...extra });
+    const stat = async () => (await admin(`SELECT status, kuendigt, anbieter_id, kunden_id, user_id FROM zahlung.abos WHERE id = '${a.id}'`, DB)).rows[0];
+    // updated (aktiv) kommt vor created (incomplete, älter) und vor checkout.completed
+    assert.equal((await webhook(ereignis("customer.subscription.updated", sub("active"), undefined, t0 + 2))).status, 200);
+    assert.equal((await webhook(ereignis("customer.subscription.created", sub("incomplete"), undefined, t0 + 1))).status, 200);
+    assert.equal((await webhook(ereignis("checkout.session.completed", { id: sitzung, mode: "subscription", subscription: "sub_1", customer: "cus_1", payment_status: "paid", metadata: { abo_id: a.id } }, undefined, t0 + 1))).status, 200);
+    assert.deepEqual(await stat(), { status: "aktiv", kuendigt: false, anbieter_id: "sub_1", kunden_id: "cus_1", user_id: NUTZER });
+    // Fremdes Stripe-Abo mit derselben abo_id: ignoriert
+    await webhook(ereignis("customer.subscription.deleted", sub("canceled", { id: "sub_fremd" }), undefined, t0 + 3));
+    assert.equal((await stat()).status, "aktiv");
+    // kündigen: Stripe bekommt cancel_at_period_end
+    const kd = await (await fetch(url + `/api/zahlung/abos/${a.id}/kuendigen`, { method: "POST", headers: { "x-test-nutzer": "1" } })).json();
+    assert.equal(kd.kuendigt, true);
+    assert.ok(anStripe.some((x) => x.methode === "POST" && x.pfad === "/v1/subscriptions/sub_1" && x.body.includes("cancel_at_period_end=true")));
+    await webhook(ereignis("customer.subscription.deleted", sub("canceled"), undefined, t0 + 4));
+    await webhook(ereignis("customer.subscription.updated", sub("active"), undefined, t0 + 5));
+    assert.equal((await stat()).status, "beendet", "beendet bleibt beendet");
+    await warte(() => aboGeaendert.some((e) => e.aboId === a.id && e.status === "beendet"));
+    assert.deepEqual(aboGeaendert.filter((e) => e.aboId === a.id).map((e) => [e.status, e.kuendigt]), [["aktiv", false], ["aktiv", true], ["beendet", false]]);
+  });
+
+  test("Kontolöschung beendet ein laufendes Stripe-Abo sofort", async () => {
+    const m = modul.manifest;
+    const a = await modul.starteAbo(ctx, NUTZER, "basis");
+    const t0 = Math.floor(Date.now() / 1000);
+    await webhook(ereignis("customer.subscription.updated", { id: "sub_2", customer: "cus_1", status: "active", cancel_at_period_end: false, metadata: { abo_id: a.id }, items: { object: "list", data: [{ current_period_end: t0 + 86_400 }] } }, undefined, t0));
+    await m.loeschen!(NUTZER, ctx);
+    assert.ok(anStripe.some((x) => x.methode === "DELETE" && x.pfad === "/v1/subscriptions/sub_2"));
+    const r = await admin(`SELECT status, user_id FROM zahlung.abos WHERE id = '${a.id}'`, DB);
+    assert.deepEqual(r.rows[0], { status: "beendet", user_id: null });
   });
 });

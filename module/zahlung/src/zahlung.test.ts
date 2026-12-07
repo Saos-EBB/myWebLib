@@ -14,7 +14,7 @@ describe("zahlung ohne DB", () => {
     assert.deepEqual(pruefeManifest(zahlung), []);
     const k = await ladeKernel({ manifeste: [zahlung], tenant: { module: { zahlung: { anbieter: "fake" } } }, log: () => {} });
     const ctx = k.module.find((m) => m.manifest.name === "zahlung")!.kontext;
-    assert.deepEqual(ctx.config, { anbieter: "fake", waehrung: "EUR" });
+    assert.deepEqual(ctx.config, { anbieter: "fake", waehrung: "EUR", abos: {} });
     await k.stoppen();
   });
 
@@ -54,6 +54,7 @@ describe("zahlung gegen Postgres", { skip }, () => {
   const eingegangen: unknown[] = [];
   const fehlgeschlagen: unknown[] = [];
   const erstattet: unknown[] = [];
+  const aboGeaendert: any[] = [];
   const hoerer = defineModul({
     name: "hoerer", version: "0.1.0", zweck: "Hört auf Zahlungs-Events.", braucht: ["zahlung"], rechte: [], routen: () => [],
     migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
@@ -61,6 +62,7 @@ describe("zahlung gegen Postgres", { skip }, () => {
       "zahlung.eingegangen": async (d) => { eingegangen.push(d); },
       "zahlung.fehlgeschlagen": async (d) => { fehlgeschlagen.push(d); },
       "zahlung.erstattet": async (d) => { erstattet.push(d); },
+      "zahlung.abo_geaendert": async (d) => { aboGeaendert.push(d); },
     } },
   });
   // Sendet reklamation.erstattung_angefordert wie das spätere Modul reklamation.
@@ -73,7 +75,7 @@ describe("zahlung gegen Postgres", { skip }, () => {
 
   before(async () => {
     t = await testDb(DB, ["konto", "zahlung", "hoerer", "reklamation"]);
-    k = await ladeKernel({ manifeste: [zahlung, hoerer, reklamation], log: () => {}, db: t.db, tenant: { module: { zahlung: { anbieter: "fake" }, hoerer: {}, reklamation: {} } } });
+    k = await ladeKernel({ manifeste: [zahlung, hoerer, reklamation], log: () => {}, db: t.db, tenant: { module: { zahlung: { anbieter: "fake", abos: { basis: {}, pro: {} } }, hoerer: {}, reklamation: {} } } });
     ctx = k.module.find((m) => m.manifest.name === "zahlung")!.kontext as ModulKontext<ZahlungConfig>;
     // Test-Anmeldung: Header x-test-recht gibt dem Nutzer ADMIN genau dieses Recht.
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: async (req) => {
@@ -207,5 +209,44 @@ describe("zahlung gegen Postgres", { skip }, () => {
     const e = (erstattet.slice(vorher) as any[]).filter((x) => x.zahlungId === id);
     assert.equal(e.length, 1);
     assert.deepEqual([e[0].zahlungId, e[0].betragCent, e[0].quelle, e[0].schluessel], [id, 500, "reklamation", "reklamation-fall-7"]);
+  });
+
+  test("Abo mit fake: starten, gleiche URL beim zweiten Start, bezahlen, kündigen, Liste nur eigene", async () => {
+    const get = (pfad: string, recht?: string) => fetch(url + pfad, { headers: recht === undefined ? {} : { "x-test-recht": recht } });
+    assert.equal((await post("/api/zahlung/abos", { plan: "basis" })).status, 401);
+    assert.equal((await post("/api/zahlung/abos", { plan: "gold" }, "")).status, 400);
+    const a = await (await post("/api/zahlung/abos", { plan: "basis" }, "")).json();
+    assert.equal(a.url, `/zahlung/fake/abo/${a.id}`);
+    assert.deepEqual(await (await post("/api/zahlung/abos", { plan: "basis" }, "")).json(), a);
+    const bezahlt = await (await post(`/api/zahlung/fake/abo/${a.id}/bezahlen`)).json();
+    assert.equal(bezahlt.status, "aktiv");
+    assert.ok(Date.parse(bezahlt.aktivBis) > Date.now() + 29 * 86_400_000);
+    assert.equal((await post("/api/zahlung/abos", { plan: "basis" }, "")).status, 400, "läuft schon");
+    const liste = await (await get("/api/zahlung/abos", "")).json();
+    assert.deepEqual(liste.plaene, ["basis", "pro"]);
+    assert.deepEqual(liste.abos.map((x: any) => [x.id, x.status, x.url]), [[a.id, "aktiv", null]]);
+    assert.equal((await get("/api/zahlung/abos")).status, 401);
+    const k1 = await (await post(`/api/zahlung/abos/${a.id}/kuendigen`, undefined, "")).json();
+    assert.equal(k1.kuendigt, true);
+    assert.equal((await post(`/api/zahlung/abos/${a.id}/kuendigen`, undefined, "")).status, 200, "zweimal kündigen ändert nichts");
+    assert.equal((await post("/api/zahlung/abos/00000000-0000-4000-8000-000000000000/kuendigen", undefined, "")).status, 404);
+    await warte(() => aboGeaendert.filter((e) => e.aboId === a.id).length >= 2);
+    await new Promise((x) => setTimeout(x, 500));
+    await k.queue!.verteilen();
+    assert.deepEqual(aboGeaendert.filter((e) => e.aboId === a.id).map((e) => [e.userId, e.plan, e.status, e.kuendigt]), [[ADMIN, "basis", "aktiv", false], [ADMIN, "basis", "aktiv", true]]);
+  });
+
+  test("DSGVO: export liefert die Abos, loeschen beendet laufende und entfernt user_id, zweimal geht", async () => {
+    const pro = await (await post("/api/zahlung/abos", { plan: "pro" }, "")).json();
+    await post(`/api/zahlung/fake/abo/${pro.id}/bezahlen`);
+    const ex = (await zahlung.export!(ADMIN, ctx)) as { abos: any[] };
+    assert.deepEqual(ex.abos.map((x) => x.plan).sort(), ["basis", "pro"]);
+    await zahlung.loeschen!(ADMIN, ctx);
+    await zahlung.loeschen!(ADMIN, ctx);
+    const r = await admin("SELECT user_id, status FROM zahlung.abos", DB);
+    assert.ok(r.rows.length >= 2 && r.rows.every((x) => x.user_id === null && x.status === "beendet"), JSON.stringify(r.rows));
+    assert.deepEqual(((await zahlung.export!(ADMIN, ctx)) as { abos: unknown[] }).abos, []);
+    await warte(() => aboGeaendert.some((e) => e.aboId === pro.id && e.status === "beendet"));
+    assert.equal(aboGeaendert.find((e) => e.aboId === pro.id && e.status === "beendet").userId, null);
   });
 });

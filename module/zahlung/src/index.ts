@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { Antwort, defineModul, HttpFehler, KernelStartFehler, type ModulKontext, type ModulManifest, type Route } from "@mylib/kernel";
-import { StripeAnbieter, type StripeErgebnis, type StripeVerbindung } from "./stripe";
+import { StripeAnbieter, type AboStand, type StripeErgebnis, type StripeVerbindung } from "./stripe";
 
 /**
  * Modul `zahlung` (Handoff docs/kernel/module/zahlung.md). Schritt 1: Manifest, Starten, Anbieter `fake`.
@@ -18,9 +18,12 @@ export const ZahlungConfig = z.object({
   /** Nur Stripe: wohin Stripe nach dem Bezahlen bzw. Abbrechen weiterleitet. */
   erfolgUrl: z.url({ protocol: /^https?$/ }).optional(),
   abbruchUrl: z.url({ protocol: /^https?$/ }).optional(),
+  /** Abo-Pläne: Name → Stripe-Preis (`price_…`, monatlich/jährlich legt der Preis in Stripe fest). Bei `fake` ohne Preis. */
+  abos: z.record(z.string().regex(/^[a-z][a-z0-9-]{0,40}$/, "Planname a-z 0-9 -"), z.object({ stripePreis: z.string().regex(/^price_/).optional() }).strict()).default({}),
 }).strict().superRefine((c, ctx) => {
   if (c.anbieter !== "stripe") return;
   for (const k of ["erfolgUrl", "abbruchUrl"] as const) if (!c[k]) ctx.addIssue({ code: "custom", path: [k], message: "Pflicht bei anbieter stripe" });
+  for (const [plan, p] of Object.entries(c.abos)) if (!p.stripePreis) ctx.addIssue({ code: "custom", path: ["abos", plan, "stripePreis"], message: "Pflicht bei anbieter stripe" });
 });
 export type ZahlungConfig = z.output<typeof ZahlungConfig>;
 type Ctx = ModulKontext<ZahlungConfig>;
@@ -30,6 +33,9 @@ const Fehlgeschlagen = z.object({ zahlungId: z.uuid(), referenz: z.string() }).s
 const Erstattet = z.object({
   zahlungId: z.uuid(), referenz: z.string(), erstattungId: z.uuid(), betragCent: z.number().int().positive(), waehrung: z.string(),
   schluessel: z.string(), quelle: z.enum(["admin", "reklamation", "extern"]),
+}).strict();
+const AboGeaendert = z.object({
+  aboId: z.uuid(), userId: z.uuid().nullable(), plan: z.string(), status: z.enum(["offen", "aktiv", "ueberfaellig", "beendet"]), kuendigt: z.boolean(), aktivBis: z.iso.datetime({ offset: true }).nullable(),
 }).strict();
 /** Vertrag für `reklamation` (noch nicht gebaut): `schluessel` macht die Anfrage idempotent (z. B. Fall-ID). */
 export const ErstattungAngefordert = z.object({
@@ -240,6 +246,103 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
     };
   }
 
+  const ABO_SPALTEN = "id, user_id, plan, status, kuendigt, aktiv_bis, url, anbieter_id";
+  const aboAusZeile = (r: any) => ({ id: r.id as string, plan: r.plan as string, status: r.status as string, kuendigt: r.kuendigt as boolean, aktivBis: r.aktiv_bis ? new Date(r.aktiv_bis).toISOString() : null });
+  async function aboEvent(ctx: Ctx, c: PoolClient, r: any) {
+    await ctx.events.senden(c, "zahlung.abo_geaendert", { aboId: r.id, userId: r.user_id, plan: r.plan, status: r.status, kuendigt: r.kuendigt, aktivBis: r.aktiv_bis ? new Date(r.aktiv_bis).toISOString() : null });
+  }
+
+  /**
+   * Wendet ein Stripe-Ereignis auf ein Abo an, in der tx der Duplikatsperre. Reihenfolge-tolerant: ältere Ereignisse
+   * (`stand`) ändern nichts, `beendet` bleibt beendet, ein fremdes Stripe-Abo mit derselben abo_id wird ignoriert.
+   */
+  async function aboAnwenden(ctx: Ctx, c: PoolClient, a: AboStand) {
+    const p = Id.safeParse({ id: a.aboId });
+    if (!p.success) return;
+    const alt = (await c.query(`SELECT ${ABO_SPALTEN}, stand FROM abos WHERE id = $1 AND anbieter = 'stripe' FOR UPDATE`, [p.data.id])).rows[0];
+    if (!alt || (a.anbieterId && alt.anbieter_id && alt.anbieter_id !== a.anbieterId)) { ctx.log("warn", "zahlung: Abo-Ereignis zu unbekanntem Abo", { aboId: a.aboId }); return; }
+    // Zuordnung (anbieter_id, kunden_id, sitzung) immer; Status nur, wenn das Ereignis neuer ist und das Abo nicht beendet.
+    const statusNeu = a.status !== undefined && alt.status !== "beendet" && (alt.stand === null || Number(alt.stand) <= a.zeit);
+    const r = (await c.query(
+      `UPDATE abos SET anbieter_id = coalesce(anbieter_id, $2), kunden_id = coalesce(kunden_id, $3), sitzung = coalesce(sitzung, $4),
+         status = CASE WHEN $5 THEN $6 ELSE status END, kuendigt = CASE WHEN $5 THEN $7 ELSE kuendigt END,
+         aktiv_bis = CASE WHEN $5 THEN to_timestamp($8) ELSE aktiv_bis END, stand = CASE WHEN $5 THEN $9 ELSE stand END,
+         url = CASE WHEN $5 AND $6 <> 'offen' THEN NULL ELSE url END, geaendert = now()
+       WHERE id = $1 RETURNING ${ABO_SPALTEN}`,
+      [p.data.id, a.anbieterId ?? null, a.kundenId ?? null, a.sitzung ?? null, statusNeu, a.status ?? null, a.kuendigt ?? false, a.aktivBis ?? null, a.zeit],
+    )).rows[0];
+    if (statusNeu && (r.status !== alt.status || r.kuendigt !== alt.kuendigt || String(r.aktiv_bis) !== String(alt.aktiv_bis))) await aboEvent(ctx, c, r);
+  }
+
+  /** Startet ein Abo für `userId`. Angefangenes Abo desselben Plans: dasselbe (gleiche URL). Laufendes: Fehler. */
+  async function starteAbo(ctx: Ctx, userId: string, plan: string): Promise<{ id: string; url: string }> {
+    const p = ctx.config.abos[plan];
+    if (!p) throw new HttpFehler("ungueltig", `Unbekannter Plan '${plan}'`);
+    const zeile = await db(ctx).tx(userId, async (c) => {
+      const neu = await c.query(
+        `INSERT INTO abos (user_id, plan, anbieter) VALUES ($1, $2, $3)
+         ON CONFLICT (user_id, plan) WHERE status IN ('offen', 'aktiv', 'ueberfaellig') DO NOTHING RETURNING ${ABO_SPALTEN}`,
+        [userId, plan, ctx.config.anbieter],
+      );
+      return neu.rows[0] ?? (await c.query(`SELECT ${ABO_SPALTEN} FROM abos WHERE user_id = $1 AND plan = $2 AND status IN ('offen', 'aktiv', 'ueberfaellig')`, [userId, plan])).rows[0];
+    });
+    if (zeile.status !== "offen") throw new HttpFehler("ungueltig", "Dieses Abo läuft schon");
+    if (zeile.url) return { id: zeile.id, url: zeile.url };
+    if (ctx.config.anbieter === "fake") return { id: zeile.id, url: `/zahlung/fake/abo/${zeile.id}` };
+    const r = await anbieter.get(ctx)!.aboCheckout({ aboId: zeile.id, preis: p.stripePreis!, erfolgUrl: ctx.config.erfolgUrl!, abbruchUrl: ctx.config.abbruchUrl! });
+    await db(ctx).tx(userId, (c) => c.query("UPDATE abos SET sitzung = $2, url = $3, geaendert = now() WHERE id = $1", [zeile.id, r.sitzung, r.url]));
+    return { id: zeile.id, url: r.url };
+  }
+
+  /** Eigene Abos: angemeldet (Route `oeffentlich`, weil es kein Recht „angemeldet“ gibt; geprüft hier). */
+  function aboRouten(ctx: Ctx): Route<any, any>[] {
+    const nutzer = (a: { nutzer: { id: string } | null }) => { if (!a.nutzer) throw new HttpFehler("nicht_angemeldet", "Anmeldung nötig"); return a.nutzer.id; };
+    return [
+      { methode: "GET", pfad: "/api/zahlung/abos", oeffentlich: true, handler: async (a) => {
+        const uid = nutzer(a);
+        const r = await db(ctx).tx(uid, (c) => c.query(`SELECT ${ABO_SPALTEN} FROM abos WHERE user_id = $1 ORDER BY erstellt DESC LIMIT 100`, [uid]));
+        return { abos: r.rows.map((x) => ({ ...aboAusZeile(x), url: x.status === "offen" ? x.url : null })), plaene: Object.keys(ctx.config.abos) };
+      } },
+      { methode: "POST", pfad: "/api/zahlung/abos", oeffentlich: true, rate: { max: 20, fensterSek: 3600 }, body: z.object({ plan: z.string().max(41) }).strict(),
+        handler: (a) => starteAbo(ctx, nutzer(a), (a.body as { plan: string }).plan) },
+      { methode: "POST", pfad: "/api/zahlung/abos/:id/kuendigen", oeffentlich: true, handler: async (a) => {
+        const uid = nutzer(a);
+        const p = Id.safeParse(a.params);
+        if (!p.success) throw new HttpFehler("nicht_gefunden");
+        const abo = (await db(ctx).tx(uid, (c) => c.query(`SELECT ${ABO_SPALTEN} FROM abos WHERE id = $1 AND user_id = $2`, [p.data.id, uid]))).rows[0];
+        if (!abo) throw new HttpFehler("nicht_gefunden");
+        if (abo.status !== "aktiv" && abo.status !== "ueberfaellig") throw new HttpFehler("ungueltig", "Nur laufende Abos lassen sich kündigen");
+        if (abo.kuendigt) return aboAusZeile(abo);
+        if (ctx.config.anbieter === "stripe") await anbieter.get(ctx)!.aboKuendigen(abo.anbieter_id);
+        return db(ctx).tx(uid, async (c) => {
+          const r = (await c.query(`UPDATE abos SET kuendigt = true, geaendert = now() WHERE id = $1 AND NOT kuendigt RETURNING ${ABO_SPALTEN}`, [abo.id])).rows[0];
+          if (r) await aboEvent(ctx, c, r);
+          return aboAusZeile(r ?? abo);
+        });
+      } },
+    ];
+  }
+
+  /** Art. 15: Abos der Person (ohne Stripe-URLs). */
+  async function aboExport(personId: string, ctx: Ctx) {
+    const r = await db(ctx).tx(null, (c) => c.query("SELECT id, plan, anbieter, status, kuendigt, aktiv_bis, kunden_id, erstellt FROM abos WHERE user_id = $1 ORDER BY erstellt", [personId]));
+    return { abos: r.rows };
+  }
+
+  /**
+   * Art. 17: laufende Abos sofort beenden (sonst bucht Stripe weiter ab), dann user_id entfernen. Die Zeile bleibt
+   * (aufbewahrung gesetzlich: Nachweis der Zahlungen), ohne Bezug zur Person. Wiederholbar.
+   */
+  async function aboLoeschen(personId: string, ctx: Ctx) {
+    const laufend = (await db(ctx).tx(null, (c) => c.query("SELECT id, anbieter_id FROM abos WHERE user_id = $1 AND status IN ('offen', 'aktiv', 'ueberfaellig')", [personId]))).rows;
+    for (const a of laufend) if (ctx.config.anbieter === "stripe" && a.anbieter_id) await anbieter.get(ctx)!.aboBeenden(a.anbieter_id);
+    await db(ctx).tx(null, async (c) => {
+      const r = await c.query(`UPDATE abos SET status = 'beendet', kuendigt = false, url = NULL, geaendert = now() WHERE user_id = $1 AND status <> 'beendet' RETURNING ${ABO_SPALTEN}`, [personId]);
+      for (const x of r.rows) await aboEvent(ctx, c, { ...x, user_id: null });
+      await c.query("UPDATE abos SET user_id = NULL, geaendert = now() WHERE user_id = $1", [personId]);
+    });
+  }
+
   function fakeRouten(ctx: Ctx): Route<any, any>[] {
     // Positivliste: ohne NODE_ENV (vergessen in Produktion) könnte sonst jeder über die Testkasse Zahlungen auf bezahlt setzen.
     const nodeEnv = (opt.env ?? process.env).NODE_ENV;
@@ -256,6 +359,18 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
     return [
       { methode: "POST", pfad: "/api/zahlung/fake/:id/bezahlen", oeffentlich: true, rate: { max: 30, fensterSek: 60 }, handler: fake("bezahlt") },
       { methode: "POST", pfad: "/api/zahlung/fake/:id/ablehnen", oeffentlich: true, rate: { max: 30, fensterSek: 60 }, handler: fake("fehlgeschlagen") },
+      // Testkasse für Abos: aktiv für 30 Tage.
+      { methode: "POST", pfad: "/api/zahlung/fake/abo/:id/bezahlen", oeffentlich: true, rate: { max: 30, fensterSek: 60 }, handler: async (a) => {
+        const p = Id.safeParse(a.params);
+        if (!p.success) throw new HttpFehler("nicht_gefunden");
+        return db(ctx).tx(null, async (c) => {
+          const r = (await c.query(`UPDATE abos SET status = 'aktiv', aktiv_bis = now() + interval '30 days', url = NULL, geaendert = now() WHERE id = $1 AND anbieter = 'fake' AND status = 'offen' RETURNING ${ABO_SPALTEN}`, [p.data.id])).rows[0];
+          if (r) { await aboEvent(ctx, c, r); return aboAusZeile(r); }
+          const alt = (await c.query(`SELECT ${ABO_SPALTEN} FROM abos WHERE id = $1 AND anbieter = 'fake'`, [p.data.id])).rows[0];
+          if (!alt) throw new HttpFehler("nicht_gefunden");
+          return aboAusZeile(alt);
+        });
+      } },
     ];
   }
 
@@ -279,6 +394,7 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
           // Duplikatsperre in derselben tx wie die Statusänderung: dasselbe Ereignis zweimal = einmal verarbeitet.
           const neu = await c.query("INSERT INTO webhook_ereignisse (anbieter, ereignis_id) VALUES ('stripe', $1) ON CONFLICT DO NOTHING", [e.ereignisId]);
           if (!neu.rowCount || e.art === "egal") return;
+          if (e.art === "abo") return aboAnwenden(ctx, c, e.abo);
           const z0 = Id.safeParse({ id: e.zahlungId });
           const ok = z0.success && (await c.query("SELECT 1 FROM zahlungen WHERE id = $1 AND anbieter_id = $2", [z0.data.id, e.sitzung])).rowCount;
           if (!z0.success || !ok) { ctx.log("warn", "zahlung: Webhook zu unbekannter Sitzung", { zahlungId: e.zahlungId }); return; }
@@ -291,16 +407,16 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
 
   const manifest: ModulManifest<typeof ZahlungConfig> = defineModul({
     name: "zahlung",
-    version: "0.3.0",
+    version: "0.4.0",
     zweck: "Stripe (Einmalzahlung, Abos), Webhooks, Erstattungen, Fake-Zahlung für Dev.",
     braucht: [],
     config: ZahlungConfig,
     rechte: ["zahlung.erstatten"],
-    routen: (ctx) => [...(ctx.config.anbieter === "fake" ? fakeRouten(ctx) : stripeRouten(ctx)), erstattenRoute(ctx)],
+    routen: (ctx) => [...(ctx.config.anbieter === "fake" ? fakeRouten(ctx) : stripeRouten(ctx)), erstattenRoute(ctx), ...aboRouten(ctx)],
     migrationen: join(__dirname, "..", "sql"),
     ui: {},
     events: {
-      sendet: { "zahlung.eingegangen": Eingegangen, "zahlung.fehlgeschlagen": Fehlgeschlagen, "zahlung.erstattet": Erstattet },
+      sendet: { "zahlung.eingegangen": Eingegangen, "zahlung.fehlgeschlagen": Fehlgeschlagen, "zahlung.erstattet": Erstattet, "zahlung.abo_geaendert": AboGeaendert },
       hoert: {
         // Idempotent über den Schlüssel. Unbekannte oder unbezahlte Referenz: Fehler, damit der Job sichtbar in kernel.tot landet.
         "reklamation.erstattung_angefordert": async (daten, ctx) => {
@@ -315,14 +431,15 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
       // Externe Erstattungen abgleichen, offene erneut versuchen (Handoff: täglich).
       abgleichen: { handler: (_d, ctx) => abgleichen(ctx), cron: "40 4 * * *", policy: "singleton" },
     },
-    // Gespeichert werden Referenz, Betrag und die Stripe-Sitzung, keine Person (kein Stripe-Kunde, keine E-Mail):
-    // die Person kennt der Aufrufer. Mit Abos (user_id) kommen daten, export und loeschen (Schritt 3).
-    daten: "keine",
+    // Einmalzahlungen speichern keine Person (die kennt der Aufrufer). Abos gehören einem Nutzer.
+    daten: [{ tabelle: "abos", personenbezug: ["user_id", "kunden_id"], zweck: "Abo-Verwaltung", aufbewahrung: "gesetzlich" }],
+    export: aboExport,
+    loeschen: aboLoeschen,
     smoke: async (ctx) => {
       if (ctx.db) await ctx.db.tx(null, (c) => c.query("SELECT 1 FROM zahlungen LIMIT 1"));
     },
   });
-  return { manifest, starteZahlung, erstatte, abgleichen };
+  return { manifest, starteZahlung, erstatte, abgleichen, starteAbo };
 }
 
 const standard = zahlungModul();

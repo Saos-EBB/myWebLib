@@ -28,7 +28,31 @@ export interface CheckoutStart {
 export type StripeErgebnis =
   | { readonly art: "bezahlt"; readonly ereignisId: string; readonly zahlungId: string; readonly sitzung: string; readonly betragCent: number; readonly waehrung: string; readonly zahlungsRef: string | null }
   | { readonly art: "fehlgeschlagen"; readonly ereignisId: string; readonly zahlungId: string; readonly sitzung: string }
+  | { readonly art: "abo"; readonly ereignisId: string; readonly abo: AboStand }
   | { readonly art: "egal"; readonly ereignisId: string };
+
+export type AboStatus = "offen" | "aktiv" | "ueberfaellig" | "beendet";
+/** Was ein Stripe-Ereignis über ein Abo sagt. `zeit` = Ereigniszeit (Unix), ältere ändern nichts. Fehlende Felder bleiben, wie sie sind. */
+export interface AboStand {
+  readonly aboId: string;
+  readonly zeit: number;
+  readonly sitzung?: string;
+  readonly anbieterId?: string;
+  readonly kundenId?: string;
+  readonly status?: AboStatus;
+  readonly kuendigt?: boolean;
+  readonly aktivBis?: number | null;
+}
+
+const id = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : x?.id);
+
+/** Stripe-Status → eigener. `incomplete` = erste Zahlung offen. */
+function aboStatus(s: Stripe.Subscription.Status): AboStatus {
+  if (s === "active" || s === "trialing") return "aktiv";
+  if (s === "past_due" || s === "unpaid" || s === "paused") return "ueberfaellig";
+  if (s === "incomplete") return "offen";
+  return "beendet";
+}
 
 export class StripeAnbieter {
   private readonly stripe: Stripe.Stripe;
@@ -49,6 +73,36 @@ export class StripeAnbieter {
     }, { idempotencyKey: `zahlung-checkout-${s.zahlungId}` });
     if (!r.url) throw new Error("Stripe hat keine Checkout-URL geliefert");
     return { sitzung: r.id, url: r.url };
+  }
+
+  /** Checkout für ein Abo. `abo_id` steht in den Metadaten der Sitzung und des Abos, damit jedes spätere Ereignis zuzuordnen ist. */
+  async aboCheckout(a: { aboId: string; preis: string; erfolgUrl: string; abbruchUrl: string }): Promise<{ sitzung: string; url: string }> {
+    const r = await this.stripe.checkout.sessions.create({
+      mode: "subscription",
+      line_items: [{ price: a.preis, quantity: 1 }],
+      client_reference_id: a.aboId,
+      metadata: { abo_id: a.aboId },
+      subscription_data: { metadata: { abo_id: a.aboId } },
+      success_url: a.erfolgUrl,
+      cancel_url: a.abbruchUrl,
+    }, { idempotencyKey: `zahlung-abo-checkout-${a.aboId}` });
+    if (!r.url) throw new Error("Stripe hat keine Checkout-URL geliefert");
+    return { sitzung: r.id, url: r.url };
+  }
+
+  /** Kündigt zum Periodenende (bis dahin bezahlt). */
+  async aboKuendigen(subId: string): Promise<void> {
+    await this.stripe.subscriptions.update(subId, { cancel_at_period_end: true });
+  }
+
+  /** Beendet sofort (Kontolöschung). Schon beendet = ok, damit `loeschen` wiederholbar bleibt. */
+  async aboBeenden(subId: string): Promise<void> {
+    try {
+      await this.stripe.subscriptions.cancel(subId);
+    } catch (f) {
+      const s = await this.stripe.subscriptions.retrieve(subId).catch(() => null);
+      if (s?.status !== "canceled" && s?.status !== "incomplete_expired") throw f;
+    }
   }
 
   /**
@@ -89,8 +143,24 @@ export class StripeAnbieter {
       throw new HttpFehler("signatur", "Stripe-Signatur ungültig");
     }
     const egal = { art: "egal", ereignisId: e.id } as const;
+    if (e.type === "customer.subscription.created" || e.type === "customer.subscription.updated" || e.type === "customer.subscription.deleted") {
+      const sub = e.data.object as Stripe.Subscription;
+      const aboId = sub.metadata?.abo_id;
+      if (!aboId) return egal;
+      const bis = sub.items?.data?.[0]?.current_period_end;
+      return { art: "abo", ereignisId: e.id, abo: {
+        aboId, zeit: e.created, anbieterId: sub.id, kundenId: id(sub.customer as string | { id: string }),
+        status: e.type === "customer.subscription.deleted" ? "beendet" : aboStatus(sub.status), kuendigt: sub.cancel_at_period_end, aktivBis: bis ?? null,
+      } };
+    }
     if (!e.type.startsWith("checkout.session.")) return egal;
     const s = e.data.object as Stripe.Checkout.Session;
+    if (s.mode === "subscription") {
+      const aboId = s.metadata?.abo_id;
+      if (!aboId || e.type !== "checkout.session.completed") return egal;
+      // Nur Zuordnung; den Status liefern die customer.subscription.*-Ereignisse.
+      return { art: "abo", ereignisId: e.id, abo: { aboId, zeit: e.created, sitzung: s.id, anbieterId: id(s.subscription as string | { id: string } | null), kundenId: id(s.customer as string | { id: string } | null) } };
+    }
     const zahlungId = s.metadata?.zahlung_id;
     if (!zahlungId) return egal;
     switch (e.type) {
