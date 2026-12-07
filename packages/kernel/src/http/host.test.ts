@@ -22,6 +22,14 @@ describe("Router", () => {
     const r = new Router().add({ methode: "GET", pfad: "/a/:id", oeffentlich: true, handler: leer });
     assert.throws(() => r.add({ methode: "GET", pfad: "/a/:name", oeffentlich: true, handler: leer }), /doppelt/);
   });
+  test("roh nur mit POST/PUT, nicht mit body oder webhook, maxBytes > 0", () => {
+    const r = { recht: "a.b", handler: leer } as const;
+    assert.throws(() => new Router().add({ ...r, methode: "GET", pfad: "/a", roh: { maxBytes: 1 } }), RoutenFehler);
+    assert.throws(() => new Router().add({ ...r, methode: "POST", pfad: "/a", roh: { maxBytes: 1 }, body: z.object({}) }), RoutenFehler);
+    assert.throws(() => new Router().add({ ...r, methode: "POST", pfad: "/a", roh: { maxBytes: 1 }, webhook: leer }), RoutenFehler);
+    assert.throws(() => new Router().add({ ...r, methode: "POST", pfad: "/a", roh: { maxBytes: 0 } }), RoutenFehler);
+    new Router().add({ ...r, methode: "PUT", pfad: "/a", roh: { maxBytes: 1 } });
+  });
   test("GET mit Body-Schema wird abgelehnt", () => {
     assert.throws(() => new Router().add({ methode: "GET", pfad: "/a", oeffentlich: true, body: z.object({}), handler: leer }), /GET hat keinen Body/);
   });
@@ -56,6 +64,10 @@ describe("Host", () => {
         methode: "PUT", pfad: "/api/notiz/:id", recht: "notiz.schreiben",
         body: z.object({ text: z.string().max(10) }),
         handler: (a) => ({ id: a.params.id, text: a.body.text, von: a.nutzer!.id }),
+      })
+      .add({
+        methode: "POST", pfad: "/api/datei", recht: "notiz.schreiben", roh: { maxBytes: 300, typen: ["image/png", "application/octet-stream"] },
+        handler: (a) => ({ bytes: (a.body as Buffer).length, erstes: (a.body as Buffer)[0] }),
       })
       .add({ methode: "POST", pfad: "/api/leer", oeffentlich: true, handler: () => new Antwort(201, { angelegt: true }, { Location: "/x" }) })
       .add({ methode: "DELETE", pfad: "/api/notiz/:id", recht: "notiz.schreiben", handler: leer })
@@ -114,6 +126,21 @@ describe("Host", () => {
     r = await fetch(`${basis}/api/notiz/1`, { method: "PUT", headers: h, body: JSON.stringify({ text: "x".repeat(200) }) });
     assert.equal(r.status, 413);
     assert.equal(r.headers.get("connection"), "close");
+  });
+  test("roh: Bytes als Buffer, eigenes Limit statt global, Typ 415, leer 400, ohne Recht 403", async () => {
+    const h = { "x-test-nutzer": "anna", "content-type": "image/png" };
+    let r = await fetch(`${basis}/api/datei`, { method: "POST", headers: h, body: Buffer.alloc(250, 0x89) });
+    assert.deepEqual(await r.json(), { bytes: 250, erstes: 0x89 }); // über dem globalen Limit 100, unter roh.maxBytes
+    r = await fetch(`${basis}/api/datei`, { method: "POST", headers: { ...h, "content-type": "application/octet-stream; x=1" }, body: Buffer.from("{") });
+    assert.equal(r.status, 200); // kein JSON-Parsen
+    r = await fetch(`${basis}/api/datei`, { method: "POST", headers: h, body: Buffer.alloc(301) });
+    assert.equal(r.status, 413);
+    r = await fetch(`${basis}/api/datei`, { method: "POST", headers: { ...h, "content-type": "text/html" }, body: "<b>" });
+    assert.equal(r.status, 415);
+    r = await fetch(`${basis}/api/datei`, { method: "POST", headers: h });
+    assert.equal(r.status, 400);
+    r = await fetch(`${basis}/api/datei`, { method: "POST", headers: { ...h, "x-test-nutzer": "bert" }, body: "x" });
+    assert.equal(r.status, 403);
   });
   test("Route ohne Body-Schema lehnt Body ab", async () => {
     const r = await fetch(`${basis}/api/leer`, { method: "POST", headers: json, body: "{}" });

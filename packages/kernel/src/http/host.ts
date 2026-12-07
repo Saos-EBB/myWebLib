@@ -134,8 +134,7 @@ function pruefeUrsprung(req: IncomingMessage, erlaubt: readonly string[]): void 
   if (typeof origin === "string" && !erlaubt.includes(origin)) throw new HttpFehler("fremder_ursprung", "Anfrage von fremder Seite");
 }
 
-async function leseBody(req: IncomingMessage, max: number, pruefe?: (roh: Buffer, req: IncomingMessage) => void | Promise<void>): Promise<unknown> {
-  const typ = req.headers["content-type"] ?? "";
+async function leseBytes(req: IncomingMessage, max: number): Promise<Buffer[]> {
   const laenge = Number(req.headers["content-length"] ?? "NaN");
   if (Number.isFinite(laenge) && laenge > max) throw new HttpFehler("zu_gross", `Body größer als ${max} Bytes`);
   const teile: Buffer[] = [];
@@ -145,6 +144,22 @@ async function leseBody(req: IncomingMessage, max: number, pruefe?: (roh: Buffer
     if (groesse > max) throw new HttpFehler("zu_gross", `Body größer als ${max} Bytes`);
     teile.push(stueck as Buffer);
   }
+  return teile;
+}
+
+/** Route mit `roh`: Bytes ungeparst, Content-Type gegen `typen` (ohne Parameter wie `; charset`). */
+async function leseRoh(req: IncomingMessage, roh: NonNullable<Route["roh"]>): Promise<Buffer> {
+  const typ = (req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
+  if (roh.typen && !roh.typen.includes(typ)) throw new HttpFehler("medientyp", `Erlaubt: ${roh.typen.join(", ")}`);
+  const b = Buffer.concat(await leseBytes(req, roh.maxBytes));
+  if (b.length === 0) throw new HttpFehler("ungueltig", "Body fehlt");
+  return b;
+}
+
+async function leseBody(req: IncomingMessage, max: number, pruefe?: (roh: Buffer, req: IncomingMessage) => void | Promise<void>): Promise<unknown> {
+  const typ = req.headers["content-type"] ?? "";
+  const teile = await leseBytes(req, max);
+  const groesse = teile.reduce((n, t) => n + t.length, 0);
   if (pruefe) {
     // Webhook (k13): Signatur über die rohen Bytes, bevor irgendetwas geparst wird.
     try {
@@ -231,9 +246,14 @@ export function erstelleHost(opt: HostOptionen): Host {
     }
 
     const query = route.query ? route.query.parse(queryObjekt(url.searchParams)) : undefined;
-    const roh = await leseBody(req, limits.bodyBytes, route.webhook);
-    if (roh !== undefined && !route.body) throw new HttpFehler("ungueltig", "Diese Route nimmt keinen Body");
-    const body = route.body ? route.body.parse(roh) : undefined;
+    let body: unknown;
+    if (route.roh) {
+      body = await leseRoh(req, route.roh);
+    } else {
+      const roh = await leseBody(req, limits.bodyBytes, route.webhook);
+      if (roh !== undefined && !route.body) throw new HttpFehler("ungueltig", "Diese Route nimmt keinen Body");
+      body = route.body ? route.body.parse(roh) : undefined;
+    }
 
     const ergebnis = await route.handler({ requestId, nutzer, params, query, body, req, log });
     if (ergebnis instanceof Antwort) sende(res, ergebnis.status, ergebnis.body, ergebnis.headers);

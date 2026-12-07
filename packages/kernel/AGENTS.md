@@ -80,6 +80,7 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - `node:http`, lauscht nur intern (`starten(port)` bindet 127.0.0.1). TLS und HTTP/2 macht Caddy.
 - `Router.add({ methode, pfad, recht | oeffentlich, query?, body?, handler })`. Genau eins von `recht`/`oeffentlich`, sonst Fehler beim Registrieren. Pfade nur aus `a-z0-9._-`-Segmenten und `:name`, keine Regex. Feste Segmente gewinnen gegen Parameter.
 - Body nur `application/json` und nur, wenn die Route ein `body`-Schema hat. query/body laufen durch zod; Fehler → 400 mit `details`.
+- Datei-Upload: Route `roh: { maxBytes, typen? }` (nur POST/PUT, nicht mit `body`/`webhook`) → `body` ist der ungeparste `Buffer` (leer → 400), Limit `maxBytes` statt `limits.bodyBytes`, Content-Type nicht in `typen` → 415. Den Inhalt prüft das Modul (Magic Bytes).
 - Rückgabe: Wert = 200 JSON, `undefined` = 204, `new Antwort(status, body, headers)` für alles andere. Fehler mit `throw new HttpFehler(code, nachricht)`, Codes in `fehler.ts`. Andere Fehler → 500 ohne Details, Stack ins Log.
 - Schreibende Anfragen: `Sec-Fetch-Site` muss `same-origin`/`none` sein, sonst muss `Origin` in `erlaubteOrigins` stehen. Ohne beide Header (curl, Webhooks) durch.
 - Nie `req.headersDistinct` lesen (Node-Absturz mit Header `__proto__`, März 2026).
