@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -115,6 +115,14 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Start bricht ab, wenn ein Schlüssel in einer Sprache aus `sprachen` fehlt (weder Modul noch Mandant), Platzhalter nicht zusammenpassen, der Mandant einen unbekannten Schlüssel oder eine nicht aktive Sprache überschreibt. Keine stille Rückfall-Sprache.
 - `ctx.text(schluessel, werte?, sprache?)` (eigene Schlüssel ohne Präfix), `{name}` ohne Wert wirft. `woerterbuch(texte.de)` gibt ein typisiertes `t()` für Modul-Code.
 - `GET /api/kernel/texte/:sprache` (öffentlich, ETag/304, 404 für nicht aktive Sprache).
+
+## Mail (`src/mail.ts`, `db/kernel/003.sql`, Handoff k10)
+- Manifest `mails: { <vorlage>: { daten: zod, erstelle(daten, ctx) → { betreff, text, html? } } }`. Senden: `ctx.mail.senden(c, vorlage, an, daten, { schluessel })` mit dem Client aus `ctx.db.tx`; prüft Vorlage, Adresse und Daten, dann `kernel.mail_einreihen()` (SECURITY DEFINER, Modul = `session_user`). Rollback = keine Mail.
+- Doppelversand-Sperre: `UNIQUE (modul, schluessel)`, zweites Einreihen liefert `false`. Ohne `schluessel` wird jede Mail einzeln verschickt.
+- Versand als `mylib_kernel`: `LISTEN kernel_mail` + alle 5 s, eine Mail pro tx (`FOR UPDATE SKIP LOCKED`), gerendert erst beim Versand. Fehler → neuer Versuch nach 10·2^n s, nach 5 Versuchen `tot`; Vorlage/Modul fehlt → sofort `tot`. Mindestens einmal: Absturz zwischen SMTP und Commit kann doppelt senden.
+- Gesendete und tote Zeilen (mit Adresse) werden nach 30 Tagen gelöscht, die Sperre gilt also 30 Tage.
+- Transport: `KERNEL_SMTP_HOST` (+ `_PORT` 587, `_USER`, `_PASS`, `KERNEL_MAIL_VON`) → SMTP über nodemailer, TLS Pflicht außer lokal (Mailpit: `localhost:1025`). Ohne Host oder unter `node --test` (`NODE_TEST_CONTEXT`) → `Trockenlauf` (sendet nie). `ladeKernel({ mailTransport })` für Tests.
+- Läuft nur mit `db` und ohne `queue: false` (nicht in der Smoke-CLI).
 
 ## Grenzen (bewusst)
 - Migrationen laufen als `mylib_migrator` mit CREATEROLE: eine Migration könnte Rollen anlegen. Sie werden reviewt wie Code.

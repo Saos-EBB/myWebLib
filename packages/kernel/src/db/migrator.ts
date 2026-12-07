@@ -103,6 +103,7 @@ async function setUpModule(c: Client, module: string, secret: string): Promise<v
   await c.query(`GRANT USAGE ON SCHEMA ${s} TO ${r}`);
   await c.query(`GRANT USAGE ON SCHEMA kernel TO ${r}`);
   await c.query(`GRANT EXECUTE ON FUNCTION kernel.sende_event(text, jsonb) TO ${r}`);
+  await c.query(`GRANT EXECUTE ON FUNCTION kernel.mail_einreihen(text, text, text, jsonb) TO ${r}`);
 }
 
 async function migrateOne(c: Client, module: string, dir: string | undefined, log: (l: string) => void): Promise<void> {

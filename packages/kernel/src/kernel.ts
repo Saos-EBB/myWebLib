@@ -15,6 +15,7 @@ import { authentifiziere, KONTO, kontoModul, passwortStimmt, type KontoConfig } 
 import { dsgvoModul } from "./dsgvo";
 import { erstelleVerzeichnis, verzeichnisRoute, type Verarbeitungsverzeichnis } from "./dsgvo/verzeichnis";
 import { Altcha } from "./http/formularschutz";
+import { erstelleMail, starteMailVersand, transportAusUmgebung, type MailTransport, type MailVerteiler } from "./mail";
 import { baueTexte, formatiere, SPRACHE, TexteSchema, texteRoute, type TexteErgebnis } from "./texte";
 import { baueTheme, kontrastWarnungen, themeRoute, ThemeSchema, type ThemeErgebnis } from "./theme";
 import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
@@ -70,6 +71,8 @@ export interface Kernel {
   readonly theme: ThemeErgebnis;
   /** k12: Wörterbücher je Sprache, auch unter GET /api/kernel/texte/:sprache. */
   readonly texte: TexteErgebnis;
+  /** k10: Transport und Versand (Versand nur mit db und Queue). */
+  readonly mail: { readonly transport: MailTransport; readonly versand: MailVerteiler | undefined };
   /** k14: smoke() aller Module in Startreihenfolge, auch unter POST /api/kernel/smoke (Recht kernel.admin). */
   smoke(timeoutMs?: number): Promise<SmokeBericht>;
   stoppen(): Promise<void>;
@@ -91,6 +94,8 @@ export interface LadeOptionen {
   readonly zeitzone?: string;
   /** false: keine Queue, keine Worker, kein Cron (z. B. Smoke-CLI neben dem laufenden Stack). Standard true. */
   readonly queue?: boolean;
+  /** k10: Standard aus der Umgebung (KERNEL_SMTP_HOST → SMTP, sonst Trockenlauf; im Test-Runner immer Trockenlauf). */
+  readonly mailTransport?: MailTransport;
   /** Schreibt den Ablaufplan als Markdown hierhin (z. B. ins Log-Verzeichnis). */
   readonly ablaufplanDatei?: string;
   readonly log?: Log;
@@ -187,6 +192,8 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   const geladen: GeladenesModul[] = [];
   const pools: ModuleDb[] = [];
   let queue: Queue | undefined;
+  let mailVersand: MailVerteiler | undefined;
+  const mailTransport = opt.mailTransport ?? transportAusUmgebung(env, log);
   let ablaufplan: Ablaufplan | undefined;
   let verzeichnis: Verarbeitungsverzeichnis | undefined;
   let altcha: Altcha | undefined;
@@ -197,7 +204,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
       const modulLog: Log = (stufe, nachricht, daten) => log(stufe, nachricht, { modul: m.name, ...daten });
       const kontext: ModulKontext = {
         name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
-        events: erstelleEvents(m), jobs: erstelleJobs(m, () => queue?.boss),
+        events: erstelleEvents(m), mail: erstelleMail(m), jobs: erstelleJobs(m, () => queue?.boss),
         text: (k, werte, sprache = texte.sprachen[0]!) => {
           const v = texte.woerterbuecher[sprache]?.[`${m.name}.${k}`];
           if (v === undefined) throw new Error(`Modul '${m.name}': Text '${k}' in Sprache '${sprache}' gibt es nicht`);
@@ -252,7 +259,10 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     if (opt.ablaufplanDatei) await writeFile(opt.ablaufplanDatei, ablaufplan.markdown);
     // 8. Queue, Cron, Event-Verteiler (k04)
     if (opt.db && opt.queue !== false) queue = await starteQueue({ kernelUrl: opt.db.kernelUrl, module: geladen, log, zeitzone: opt.zeitzone });
+    // 9. Mail-Versand (k10), wie die Queue nicht in der Smoke-CLI
+    if (opt.db && opt.queue !== false) mailVersand = await starteMailVersand({ kernelUrl: opt.db.kernelUrl, module: geladen, transport: mailTransport, log });
   } catch (e) {
+    await mailVersand?.stoppen().catch(() => {});
     await queue?.stoppen().catch(() => {});
     await Promise.all(pools.map((p) => p.end()));
     throw e;
@@ -270,10 +280,12 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     verarbeitungsverzeichnis: verzeichnis!,
     altcha,
     theme,
+    mail: { transport: mailTransport, versand: mailVersand },
     texte,
     authentifiziere: (req) => authentifiziere(kontoKontext, req, rechte),
     smoke: (timeoutMs) => fuehreSmokeAus(geladen, timeoutMs),
     async stoppen() {
+      await mailVersand?.stoppen();
       await queue?.stoppen();
       await Promise.all(pools.map((p) => p.end()));
     },

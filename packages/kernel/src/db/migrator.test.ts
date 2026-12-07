@@ -10,6 +10,7 @@ import { ModuleDb } from "./module-db";
 import { ladeKernel } from "../kernel";
 import { smokeCli } from "../smoke-cli";
 import { fkOhneIndex } from "../struktur";
+import { Trockenlauf, type MailNachricht } from "../mail";
 import { defineModul } from "../manifest";
 import { z } from "zod";
 
@@ -76,10 +77,11 @@ test("migriert Kernel und Module, zweiter Lauf ändert nichts", { skip }, async 
   await migrate({ url: migratorUrl, moduleSecret: SECRET, modules: mods(), log: (l) => lines.push(l) });
   assert.deepEqual(lines, ["Migration kernel/001: kernel.current_user_id() liest den User der laufenden Transaktion",
     "Migration kernel/002: kernel.outbox und kernel.sende_event(): Events landen in der Transaktion des Moduls, der Kernel verteilt sie nach dem Commit",
+    "Migration kernel/003: kernel.mail_outbox und kernel.mail_einreihen(): Mails landen in der Transaktion des Moduls, gleicher Schlüssel = einmal (k10)",
     "Migration shop/001: legt orders an", "Migration blog/001: legt posts an"]);
-  assert.equal(await count(), 4);
+  assert.equal(await count(), 5);
   await run();
-  assert.equal(await count(), 4);
+  assert.equal(await count(), 5);
   const owner = (await admin("SELECT tableowner FROM pg_tables WHERE schemaname = 'shop' AND tablename = 'orders'", DB)).rows[0].tableowner;
   assert.equal(owner, "mylib_migrator");
 });
@@ -111,7 +113,7 @@ test("geänderte, fehlende und kaputte Dateien brechen ab", { skip }, async () =
 
   sqlFile("blog", 2, "-- kaputt\nCREATE TABLE ok_vorher (id int);\nCREATE TABLE kaputt (;\n");
   await assert.rejects(run(), (e: any) => e instanceof MigrationError && /blog\/002 fehlgeschlagen/.test(e.message));
-  assert.equal(await count(), 4);
+  assert.equal(await count(), 5);
   const t = await admin("SELECT count(*) AS n FROM pg_tables WHERE schemaname = 'blog' AND tablename = 'ok_vorher'", DB);
   assert.equal(Number(t.rows[0].n), 0);
   rmSync(join(dir, "blog", "002.sql"));
@@ -145,7 +147,7 @@ test("Modul ohne Migrationen bekommt Rolle und Schema, aber keinen Zugriff auf k
 
 test("zwei Migratoren gleichzeitig: einer wartet, beide fertig, nichts doppelt", { skip }, async () => {
   await Promise.all([run(), run()]);
-  assert.equal(Number((await admin("SELECT count(*) AS n FROM kernel.migrations WHERE module IN ('kernel','shop','blog')", DB)).rows[0].n), 4);
+  assert.equal(Number((await admin("SELECT count(*) AS n FROM kernel.migrations WHERE module IN ('kernel','shop','blog')", DB)).rows[0].n), 5);
 });
 
 test("zu kurzes Modul-Secret wird abgelehnt", { skip }, async () => {
@@ -284,5 +286,59 @@ test("Fremdschlüssel ohne Index wird gefunden, mit Index (auch mehrspaltig, and
   } finally {
     await c.end();
     await admin("DROP SCHEMA fk_test CASCADE", DB);
+  }
+});
+
+test("Mail über die Outbox: einmal pro Schlüssel, Rollback = keine Mail, Wiederholung, tote Vorlage, kein direkter Zugriff (k10)", { skip }, async () => {
+  const trocken = new Trockenlauf();
+  let kaputt = 0;
+  const transport = { art: "trockenlauf" as const, senden: async (m: MailNachricht) => { if (kaputt > 0) { kaputt--; throw new Error("SMTP 421"); } await trocken.senden(m); } };
+  const verkauf = defineModul({
+    name: "verkauf", version: "0.1.0", zweck: "Bestellt.", braucht: [], rechte: [], routen: () => [],
+    migrationen: join(dir, "verkauf"), ui: {}, daten: "keine", smoke: async () => {},
+    mails: { bestaetigung: { daten: z.object({ nr: z.number().int() }), erstelle: (d: { nr: number }) => ({ betreff: `Bestellung ${d.nr}`, text: `Danke für Bestellung ${d.nr}.` }) } },
+  });
+  const k = await ladeKernel({
+    manifeste: [verkauf], tenant: { module: { verkauf: {} } }, log: () => {}, mailTransport: transport,
+    db: { migratorUrl, modulUrl: dbUrl, moduleSecret: SECRET, kernelUrl },
+  });
+  try {
+    const v = k.module.find((m) => m.manifest.name === "verkauf")!.kontext;
+    const zeilen = async () => (await admin("SELECT schluessel, status, versuche FROM kernel.mail_outbox ORDER BY id", DB)).rows;
+
+    // 1. gleiche Mail zweimal angestoßen → einmal gesendet
+    const a = await v.db!.tx(null, (c) => v.mail.senden(c, "bestaetigung", "eva@example.at", { nr: 7 }, { schluessel: "b-7" }));
+    const b = await v.db!.tx(null, (c) => v.mail.senden(c, "bestaetigung", "eva@example.at", { nr: 7 }, { schluessel: "b-7" }));
+    assert.deepEqual([a, b], [true, false]);
+    await warte(async () => trocken.gesendet.length === 1);
+    await k.mail.versand!.versenden();
+    assert.deepEqual(trocken.gesendet, [{ an: "eva@example.at", betreff: "Bestellung 7", text: "Danke für Bestellung 7." }]);
+
+    // 2. Rollback: keine Mail
+    await assert.rejects(v.db!.tx(null, async (c) => { await v.mail.senden(c, "bestaetigung", "x@example.at", { nr: 8 }, { schluessel: "b-8" }); throw new Error("abbruch"); }), /abbruch/);
+    assert.equal((await zeilen()).length, 1);
+
+    // 3. Transport fällt aus → wartet mit Versuch 1, später gesendet
+    kaputt = 1;
+    await v.db!.tx(null, (c) => v.mail.senden(c, "bestaetigung", "max@example.at", { nr: 9 }, { schluessel: "b-9" }));
+    await warte(async () => (await zeilen()).some((r) => r.schluessel === "b-9" && r.versuche === 1));
+    assert.equal((await zeilen()).find((r) => r.schluessel === "b-9")!.status, "wartet");
+    await admin("UPDATE kernel.mail_outbox SET naechster = now() WHERE schluessel = 'b-9'", DB);
+    assert.equal(await k.mail.versand!.versenden(), 1);
+    assert.deepEqual((await zeilen()).find((r) => r.schluessel === "b-9"), { schluessel: "b-9", status: "gesendet", versuche: 2 });
+
+    // 4. Vorlage gibt es nicht (per SQL eingereiht) → sofort tot; falsche Adresse, unbekannte Vorlage, falsche Daten → Fehler beim Senden
+    await v.db!.tx(null, (c) => c.query("SELECT kernel.mail_einreihen('x', 'gibtsnicht', 'a@example.at', '{}')"));
+    await warte(async () => (await zeilen()).some((r) => r.schluessel === "x" && r.status === "tot"));
+    await assert.rejects(v.db!.tx(null, (c) => v.mail.senden(c, "bestaetigung", "keine-adresse", { nr: 1 })), /Keine gültige Adresse/);
+    await assert.rejects(v.db!.tx(null, (c) => v.mail.senden(c, "rechnung", "a@example.at", {})), /keine Mail-Vorlage 'rechnung'/);
+    await assert.rejects(v.db!.tx(null, (c) => v.mail.senden(c, "bestaetigung", "a@example.at", { nr: "x" })), /expected number/);
+
+    // 5. Modul-Rolle liest und schreibt die Outbox nicht direkt
+    await assert.rejects(v.db!.tx(null, (c) => c.query("SELECT * FROM kernel.mail_outbox")), (e: any) => e.code === "42501");
+    await assert.rejects(v.db!.tx(null, (c) => c.query("INSERT INTO kernel.mail_outbox (modul, schluessel, vorlage, an, daten) VALUES ('konto','k','v','a@b.at','{}')")), (e: any) => e.code === "42501");
+    assert.equal(trocken.gesendet.length, 2);
+  } finally {
+    await k.stoppen();
   }
 });
