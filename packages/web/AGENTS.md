@@ -2,7 +2,7 @@
 
 Frontend-Stack für alle Mandanten: Vite + React (später Preact über `preact/compat`), eigener kleiner Router, State über Signals (`@preact/signals-core`). Plan: `docs/kernel/frontend/f01-vite-router.md`.
 
-Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation, Admin-Shell). f02 (`docs/kernel/frontend/f02-baukasten.md`): Schritte 1–3 (Atome, Block-Registry, Layouts).
+Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation, Admin-Shell). f02 fertig (`docs/kernel/frontend/f02-baukasten.md`: Atome, Block-Registry, Layouts, Token-Lint).
 
 ## Seiten aus Manifesten (`src/seiten.ts`)
 - Ein Modul mit `ui.seiten` im Manifest legt `<modul>/ui/seiten.tsx` an: `export const seiten: SeiteDef[] = [{ pfad, ansicht }]`.
@@ -53,6 +53,11 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 - `tenant.json` `layout: "<modul>.<name>"` wählt eins; der Kernel prüft Modul aktiv + `ui.layouts` und gibt es in `/api/kernel/ui` als `layout` weiter.
 - App: `ladeLayouts(...)`, `waehleLayout(registry, ui.layout)`. Ohne Wahl oder bei unbekanntem Namen `StandardLayout` (Navigation, darunter `<main>`), unbekannt mit Meldung.
 
+## Token-Lint (`src/token-lint.ts`, f02 Schritt 4)
+- `npm run lint:tokens -w packages/web` (läuft in `npm test` mit): `.css` und `.tsx` in `src`, `css`, `demo` (ohne `.test.tsx`). Fehler bei festen Farben (Hex, `rgb()`/`hsl()`/`oklch()` …, benannte Farben in Farb-Eigenschaften), Abständen (`margin`/`padding`/`gap`), `font-size` und `font-family` außerhalb von `var(--…)`/`env(…)`. TSX: Farb-Literale in jedem String, dazu `style`-Werte.
+- Ausnahme nur pro Zeile mit Grund: `/* token-lint: erlaubt <Grund> */`.
+- Modul-Ordner mit UI kommen später dazu: ihren Pfad an `lint:tokens` anhängen.
+
 ## Demo und E2E (`demo/`)
 - `demo/server.ts`: Kernel mit `blog`, `design` (aktiv) und `shop` (inaktiv), `DEMO_LAYOUT` wie `tenant.json` `layout`, Demo-Anmeldung per Cookie `demo=autor|chef|leser`. `demo/main.tsx`: App wie oben.
 - `npm run build -w packages/web && npm run demo:build -w packages/web && npm run e2e -w packages/web`: echter Kernel + `vite preview` + Chromium. Braucht ein installiertes `playwright` (keine Paket-Abhängigkeit).
@@ -61,4 +66,4 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 `npm test -w packages/web` (Node 26, nach `build`). React wird mit `react-dom/server` geprüft, kein DOM nötig.
 
 ## Noch nicht
-Preact-Umstellung; f02 Schritt 4 (Token-Lint).
+Preact-Umstellung.

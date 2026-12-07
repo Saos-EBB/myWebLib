@@ -11,5 +11,5 @@
   .mylib-nav ul { gap: 0; padding: 0; overflow-x: auto; }
   .mylib-nav li { flex: 1 0 auto; }
   .mylib-nav a { min-height: 3rem; display: flex; align-items: center; justify-content: center; border-radius: 0; }
-  body:has(.mylib-nav) { padding-bottom: calc(3rem + env(safe-area-inset-bottom)); }
+  body:has(.mylib-nav) { padding-bottom: calc(3rem + env(safe-area-inset-bottom)); } /* token-lint: erlaubt Höhe der Leiste (min-height 3rem oben) */
 }

@@ -15,9 +15,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p demo/tsconfig.json",
-    "test": "node --test \"dist/**/*.test.js\"",
+    "test": "node --test \"dist/**/*.test.js\" && npm run lint:tokens",
     "demo:build": "vite build -c demo/vite.config.ts",
-    "e2e": "node demo/e2e.ts"
+    "e2e": "node demo/e2e.ts",
+    "lint:tokens": "node dist/token-lint-cli.js src css demo"
   },
   "dependencies": {
     "@preact/signals-core": "1.14.5",
