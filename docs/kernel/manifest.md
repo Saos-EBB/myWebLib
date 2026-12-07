@@ -20,6 +20,7 @@ Der Kernel lädt ein Modul nur, wenn alle drei beantwortet sind.
 | `braucht` | ja, darf leer | Module, die aktiv sein müssen und vorher starten | Nachr. 27 |
 | `nutzt` | nein | Module, die vorher starten, wenn sie aktiv sind | Loader #45 (`uses`) |
 | `config` | nein | zod-Schema der Mandanten-Config | Nachr. 27, 39 (13 von 30) |
+| `laufzeit` | nein | Felder von `config`, die der Owner zur Laufzeit ändern darf (Whitelist, k09) | k09 |
 | `rechte` | ja | Liste `<modul>.<aktion>` | Nachr. 39 |
 | `routen` | ja, darf `[]` | Datei mit Routen, jede mit Recht oder `oeffentlich` und zod-Schemas | Nachr. 39 (24 von 30) |
 | `migrationen` | ja, darf `[]` | Ordner mit `NNN.sql` (Migrator #47) | Nachr. 39 (26 von 30) |
@@ -110,8 +111,8 @@ Ein Modul ist aktiv, wenn es als Schlüssel in `module` steht. Der Wert wird geg
 | `ctx.ports` | synchrone Aufrufe anderer Module (Vorschlag) | k04 |
 | `ctx.mail` | `senden(vorlage, an, daten)` | k10 |
 | `ctx.echtzeit` | `an(userId \| rolle, event, daten)` per SSE | k08 |
-| `ctx.audit` | `log(aktion, ziel, details)` | k07 |
-| `ctx.einstellungen` | Laufzeit-Einstellungen per Whitelist | k09 |
+| `ctx.audit` | `log(client, { aktion, ziel?, grund?, details? })` in der eigenen tx | k07 (fertig) |
+| `ctx.einstellungen` | `lesen()`: Config aus tenant.json + Laufzeit-Änderungen (nur `laufzeit`-Felder) | k09 (fertig) |
 | `ctx.log` | strukturiertes Log mit Modulname | k01 |
 
 ## Ports (Vorschlag)

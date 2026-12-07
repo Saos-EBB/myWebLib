@@ -24,6 +24,8 @@ export interface ModulKontext<C = unknown> {
   readonly jobs: Jobs;
   /** k10: Mail über die Outbox des Kernels, in der eigenen Transaktion. */
   readonly mail: MailVersand;
+  /** k09: Config mit den Laufzeit-Einstellungen des Owners (nur Felder aus `laufzeit`). Ohne `laufzeit` = config. */
+  readonly einstellungen: Einstellungen<C>;
   /** k07: append-only Audit-Log (kernel.audit). */
   readonly audit: Audit;
   /** k12: eigener Text in der Sprache (Standard: Grundsprache des Mandanten), mit Überschreibung aus tenant.json. Unbekannter Schlüssel wirft. */
@@ -36,6 +38,11 @@ export interface Events {
    * rollt die tx zurück, gibt es das Event nicht. Name muss in `events.sendet` stehen, Daten passen zum Schema.
    */
   senden(c: PoolClient, name: string, daten: unknown): Promise<void>;
+}
+
+export interface Einstellungen<C> {
+  /** tenant.json + Änderungen des Owners, durch das config-Schema geprüft. Andere Prozesse: spätestens nach 30 s aktuell. */
+  lesen(): Promise<C>;
 }
 
 export interface AuditEintrag {
@@ -105,6 +112,8 @@ export interface ModulManifest<S extends ZodType = ZodType> {
   readonly braucht: readonly string[];
   readonly nutzt?: readonly string[];
   readonly config?: S;
+  /** k09: Felder von `config` (oberste Ebene), die der Owner zur Laufzeit ändern darf. Alles andere bleibt bei tenant.json. */
+  readonly laufzeit?: readonly string[];
   readonly rechte: readonly string[];
   /** Pfade unter /api/<name> oder /<name>. Jede Route mit einem Recht aus `rechte` oder `oeffentlich`. */
   readonly routen: (ctx: ModulKontext<z.output<S>>) => readonly Route<any, any>[];
@@ -161,6 +170,7 @@ export const ManifestSchema = z.object({
   braucht: z.array(z.string()),
   nutzt: z.array(z.string()).optional(),
   config: schema.optional(),
+  laufzeit: z.array(z.string().min(1)).optional(),
   rechte: z.array(z.string().regex(RECHT, "Recht als <modul>.<aktion>")),
   routen: fn,
   migrationen: z.union([z.string().min(1), z.tuple([])]),
@@ -196,6 +206,13 @@ export const ManifestSchema = z.object({
   }
   for (const [i, n] of (m.ui.navigation ?? []).entries()) {
     if (n.recht !== undefined && !m.rechte.includes(n.recht)) ctx.addIssue({ code: "custom", path: ["ui", "navigation", i, "recht"], message: `Recht '${n.recht}' steht nicht in rechte` });
+  }
+  if (m.laufzeit?.length) {
+    const form = m.config instanceof z.ZodObject ? (m.config.shape as Record<string, unknown>) : undefined;
+    if (!form) ctx.addIssue({ code: "custom", path: ["laufzeit"], message: "laufzeit braucht ein config-Schema z.object({...})" });
+    else for (const [i, f] of m.laufzeit.entries()) {
+      if (!Object.hasOwn(form, f)) ctx.addIssue({ code: "custom", path: ["laufzeit", i], message: `Feld '${f}' steht nicht in config` });
+    }
   }
   if (m.daten !== "keine") {
     if (!m.export) ctx.addIssue({ code: "custom", path: ["export"], message: "Pflicht, weil das Modul Personendaten speichert (Art. 15)" });

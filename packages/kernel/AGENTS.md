@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin), DSGVO fertig (k06: Einwilligungen, Export, Löschen, Verzeichnis), Audit-Log fertig (k07: Tabelle, ctx.audit, Admin-Ansicht). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1), Mail-Layout (k10/2).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin), DSGVO fertig (k06: Einwilligungen, Export, Löschen, Verzeichnis), Audit-Log fertig (k07: Tabelle, ctx.audit, Admin-Ansicht), Systemeinstellungen (k09/1). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1), Mail-Layout (k10/2).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -45,6 +45,13 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Ansicht (`src/audit.ts`): `GET /api/kernel/audit` (Recht `kernel.admin`), liest als `mylib_kernel` (eigener Pool, max 2). Filter `modul` (Name oder Rolle), `aktion`, `akteur`, `ziel`, `von`/`bis` (ISO mit Zone), neueste zuerst, `limit` 1–200 (50), Blättern mit `vor=<weiter>`. Antwort `{ eintraege, weiter }`. Seite im Frontend fehlt noch.
 - Grenze: `akteur` kommt aus `app.user_id` der tx; ein Modul könnte ihn setzen (siehe Grenzen). `modul` ist sicher (session_user).
 - DSGVO: `akteur`/`ziel` bleiben nach einer Kontolöschung als ID stehen (Nachweis, berechtigtes Interesse), ohne Namen/Mail.
+
+## Systemeinstellungen (`src/einstellungen.ts`, `db/kernel/005.sql`, Handoff k09)
+- Manifest `laufzeit: ["feld", …]`: oberste Felder von `config` (muss `z.object` sein), die der Owner zur Laufzeit ändern darf. Alles andere bleibt bei `tenant.json`. Unbekanntes Feld → Manifest ungültig.
+- Gespeichert wird nur die Abweichung in `kernel.einstellungen` (modul, feld, wert jsonb); nur `mylib_kernel` liest/schreibt. `ctx.config` bleibt die Config aus `tenant.json`; `await ctx.einstellungen.lesen()` = tenant.json + Abweichungen, wieder durchs config-Schema. Passt eine gespeicherte Abweichung nicht mehr (Schema nach Update strenger) → Warnung im Log, tenant.json gilt.
+- Cache im Prozess, nach eigenem Schreiben sofort frisch, andere Prozesse spätestens nach 30 s.
+- API (Recht `kernel.admin`): `GET /api/kernel/einstellungen` (je Modul mit `laufzeit`: Feld, wirksamer Wert, `ueberschrieben`, JSON-Schema fürs Formular), `PUT /api/kernel/einstellungen/:modul { werte, grund? }` (Feld außerhalb der Whitelist → 400, Wert gegen Schema → 400 mit `details[].pfad`; gespeichert wird der geparste Wert), `DELETE …/:modul/:feld` (zurück auf tenant.json). Jede Änderung → Audit `einstellung_geaendert` (modul `mylib_kernel`, ziel = Modul, details alt/neu) in derselben tx.
+- Nur API; Admin-Seite ist Schritt 2.
 
 ## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
 - `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.

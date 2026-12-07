@@ -14,6 +14,10 @@ Einstellungen, die der Owner zur Laufzeit ändert, getrennt von `tenant.json` (d
 1. Tabelle + API + Whitelist
 2. Admin-Seite
 
+## Stand
+
+Schritt 1 im PR „Systemeinstellungen Schritt 1“: `src/einstellungen.ts`, `db/kernel/005.sql`. Abweichung: Whitelist als Manifest-Feld `laufzeit: [...]` statt `laufzeit: true` im zod-Schema (zod hat kein Feld dafür). Details in `packages/kernel/AGENTS.md`. Offen: Admin-Seite (Schritt 2, Frontend).
+
 ## Abnahme
 
 - `npm run typecheck && npm test` grün, Tests gegen echtes Postgres wo DB im Spiel ist

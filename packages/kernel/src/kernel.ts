@@ -15,6 +15,7 @@ import { authentifiziere, KONTO, kontoModul, passwortStimmt, type KontoConfig } 
 import { dsgvoModul } from "./dsgvo";
 import { Pool } from "pg";
 import { auditRoute } from "./audit";
+import { EinstellungsSpeicher } from "./einstellungen";
 import { erstelleVerzeichnis, verzeichnisRoute, type Verarbeitungsverzeichnis } from "./dsgvo/verzeichnis";
 import { Altcha } from "./http/formularschutz";
 import { mailFarben } from "./mail-layout";
@@ -198,6 +199,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   const pools: ModuleDb[] = [];
   // k07/2: liest kernel.audit als mylib_kernel (nur SELECT).
   const kernelPool = opt.db ? new Pool({ connectionString: opt.db.kernelUrl, max: 2 }) : undefined;
+  const einstellungen = new EinstellungsSpeicher(kernelPool, log);
   let queue: Queue | undefined;
   let mailVersand: MailVerteiler | undefined;
   const mailTransport = opt.mailTransport ?? transportAusUmgebung(env, log);
@@ -213,9 +215,11 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
       const db = opt.db ? new ModuleDb({ url: opt.db.modulUrl, module: m.name, moduleSecret: opt.db.moduleSecret }) : undefined;
       if (db) pools.push(db);
       const modulLog: Log = (stufe, nachricht, daten) => log(stufe, nachricht, { modul: m.name, ...daten });
+      einstellungen.anmelden(m, (tenant.module[m.name] ?? {}) as Record<string, unknown>, configs.get(m.name));
       const kontext: ModulKontext = {
         name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
         events: erstelleEvents(m), mail: erstelleMail(m, mailAussehen), jobs: erstelleJobs(m, () => queue?.boss), audit,
+        einstellungen: einstellungen.fuer(m.name, configs.get(m.name)),
         text: (k, werte, sprache = texte.sprachen[0]!) => {
           const v = texte.woerterbuecher[sprache]?.[`${m.name}.${k}`];
           if (v === undefined) throw new Error(`Modul '${m.name}': Text '${k}' in Sprache '${sprache}' gibt es nicht`);
@@ -252,6 +256,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     verzeichnis = erstelleVerzeichnis(geladen);
     router.add(verzeichnisRoute(verzeichnis));
     if (kernelPool) router.add(auditRoute(kernelPool));
+    for (const r of einstellungen.routen()) router.add(r);
     // f01: aktive Module und Navigation fürs Frontend
     router.add(uiRoute(geladen.map((g) => g.manifest), typeof tenant.layout === "string" ? tenant.layout : undefined));
     router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
