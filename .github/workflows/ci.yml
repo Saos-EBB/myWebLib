@@ -1,4 +1,4 @@
-# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), Kernel (Migrator gegen Postgres), Audit (npm audit, kritisch bricht), S2-Smoke mit Postgres,
+# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), Kernel (Migrator gegen Postgres), Audit (npm audit, jede Lücke bricht), S2-Smoke mit Postgres,
 # S3-Shop (Jest, Typen, Lint, Integration mit Postgres), S4-Community (Jest, Typen, Integration mit PostGIS).
 name: CI
 
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
@@ -42,22 +42,21 @@ jobs:
 
   audit:
     # Bekannte Lücken in ausgelieferten Abhängigkeiten (OWASP: von Anfang an automatisch prüfen).
-    # Kritisch bricht den Build; alles darunter steht im Log und wird von Hand bewertet (erreichbar oder nicht).
+    # Jede Lücke in Laufzeit-Abhängigkeiten bricht den Build (umbau-konzept „npm-Sicherheit“ 5).
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version: 26
       - name: npm audit je Lockfile
         run: |
           fail=0
           for lock in $(git ls-files '*package-lock.json'); do
             d=$(dirname "$lock")
             echo "::group::$d"
-            (cd "$d" && npm audit --omit=dev) || true
-            (cd "$d" && npm audit --omit=dev --audit-level=critical > /dev/null) || { echo "::error::kritische Lücke in $d"; fail=1; }
+            (cd "$d" && npm audit --omit=dev) || { echo "::error::Lücke in $d"; fail=1; }
             echo "::endgroup::"
           done
           exit $fail
@@ -85,7 +84,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
@@ -124,7 +123,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
@@ -161,7 +160,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version: 22  # alte Skelette bleiben auf 22, bis sie ersetzt sind (docs/kernel/umstellung)
           cache: npm
           cache-dependency-path: |
             skeletons/s3-shop/backend/package-lock.json
@@ -211,7 +210,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version: 22  # alte Skelette bleiben auf 22, bis sie ersetzt sind (docs/kernel/umstellung)
           cache: npm
           cache-dependency-path: |
             skeletons/s4-community/backend/package-lock.json

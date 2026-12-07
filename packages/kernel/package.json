@@ -5,6 +5,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": ["dist", "db"],
+  "engines": { "node": ">=26" },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "node --test \"dist/**/*.test.js\""
