@@ -8,6 +8,7 @@ import { Antwort, type Nutzer } from "../http/host";
 import { HttpFehler } from "../http/fehler";
 import { defineModul, type ModulKontext } from "../manifest";
 import { cookieLoeschen, cookieSetzen, leseCookie, neuerToken, tokenHash } from "./cookie";
+import { PasskeyConfig, passkeyRouten } from "./passkeys";
 import { backupHash, neueBackupCodes, neuesSecret, otpauthUri, passenderSchritt } from "./totp";
 import { dummyHash, hashePasswort, passwortGeleakt, pruefePasswort, PASSWORT_MAX, PASSWORT_MIN } from "./passwort";
 
@@ -35,6 +36,8 @@ export const KontoConfig = z.object({
   sitzungTage: z.number().int().min(1).max(90).default(14),
   /** Name in der Authenticator-App (otpauth issuer), z. B. die Marke des Mandanten. */
   aussteller: z.string().trim().min(1).max(60).default("Konto"),
+  /** Ohne: Passkey-Routen antworten 404. */
+  passkeys: PasskeyConfig.optional(),
   /** Nur lokal über http: Cookie ohne Secure. */
   cookieUnsicher: z.boolean().default(false),
 }).strict();
@@ -149,6 +152,7 @@ export function kontoModul(opt: KontoOptionen) {
         await db(ctx).tx(null, async (c) => {
           await c.query("DELETE FROM sitzungen WHERE ablauf <= now()");
           await c.query("DELETE FROM anmelde_tickets WHERE ablauf <= now()");
+          await c.query("DELETE FROM webauthn_challenges WHERE ablauf <= now()");
         });
       },
     },
@@ -158,11 +162,13 @@ export function kontoModul(opt: KontoOptionen) {
     { tabelle: "nutzer_rollen", personenbezug: ["nutzer_id", "Rolle"], zweck: "Rechte im System", aufbewahrung: "bis-loeschung" },
     { tabelle: "totp", personenbezug: ["nutzer_id", "TOTP-Secret", "Backup-Code-Hashes"], zweck: "Zweiter Faktor bei der Anmeldung", aufbewahrung: "bis-loeschung" },
     { tabelle: "anmelde_tickets", personenbezug: ["nutzer_id"], zweck: "Anmeldung zwischen Passwort und zweitem Faktor", aufbewahrung: { tage: 1 } },
+    { tabelle: "passkeys", personenbezug: ["nutzer_id", "öffentlicher Schlüssel", "Gerätename", "letzte Nutzung"], zweck: "Anmelden mit Passkey", aufbewahrung: "bis-loeschung" },
     { tabelle: "sitzungen", personenbezug: ["nutzer_id", "Anmeldezeit"], zweck: "Angemeldet bleiben", aufbewahrung: { tage: 90 } },
   ],
   export: async (id, ctx) => db(ctx).tx(id, async (c) => ({
     nutzer: (await c.query("SELECT id, email, name, erstellt FROM nutzer WHERE id = $1", [id])).rows[0] ?? null,
     rollen: (await c.query("SELECT rolle FROM nutzer_rollen WHERE nutzer_id = $1 ORDER BY rolle", [id])).rows.map((r) => r.rolle as string),
+    passkeys: (await c.query("SELECT name, erstellt, benutzt FROM passkeys WHERE nutzer_id = $1 ORDER BY erstellt", [id])).rows,
     zweiFaktor: (await c.query("SELECT bestaetigt FROM totp WHERE nutzer_id = $1", [id])).rows[0] ?? null,
     sitzungen: (await c.query("SELECT erstellt, ablauf FROM sitzungen WHERE nutzer_id = $1 ORDER BY erstellt", [id])).rows,
   })),
@@ -305,6 +311,7 @@ export function kontoModul(opt: KontoOptionen) {
         return undefined;
       },
     },
+    ...passkeyRouten({ config: ctx.config.passkeys, db: () => db(ctx), angemeldet, neueSitzung: (id) => neueSitzung(ctx, id) }),
     {
       methode: "POST", pfad: "/api/konto/setup", oeffentlich: true,
       body: z.object({ email: Email, passwort: Passwort, name: z.string().trim().max(100).default("") }).strict(),

@@ -9,6 +9,7 @@ import { defineModul } from "../manifest";
 import { admin, testDb, TEST_PG, type TestDb } from "../testdb";
 import { COOKIE, leseCookie } from "./cookie";
 import { hashePasswort, passwortGeleakt, pruefePasswort } from "./passwort";
+import { TestAuthenticator } from "./test-authenticator";
 import { base32, base32Lesen, passenderSchritt, schrittJetzt, totpCode } from "./totp";
 
 describe("Passwort und Cookie", () => {
@@ -373,5 +374,95 @@ describe("Zwei-Faktor gegen Postgres", { skip }, () => {
     assert.equal((await post("/api/konto/totp/abschalten", { passwort: pw, code: backup[4] }, cookie)).status, 204);
     const r = await post("/api/konto/anmelden", { email, passwort: pw });
     assert.match(r.headers.get("set-cookie")!, /^mylib_sitzung=/);
+  });
+});
+
+describe("Passkeys gegen Postgres (Software-Authenticator, echte Prüfung)", { skip }, () => {
+  const DB4 = "kernel_konto4_test";
+  const ORIGIN = "https://halde.example";
+  let t: TestDb;
+  let k: Kernel;
+  let host: Host;
+  let url = "";
+  const pw = "passkey-passwort-1";
+  const email = "pk@example.at";
+
+  before(async () => {
+    t = await testDb(DB4, ["konto"]);
+    k = await ladeKernel({ manifeste: [], log: () => {}, db: t.db, tenant: { module: { konto: {
+      registrierung: true, hibp: false, cookieUnsicher: true, passkeys: { rpId: "halde.example", origin: ORIGIN, rpName: "Halde" },
+    } } } });
+    host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
+    url = `http://127.0.0.1:${(await host.starten(0)).port}`;
+  });
+  after(async () => {
+    await host?.stoppen();
+    await k?.stoppen();
+    await t?.abraeumen();
+  });
+
+  const post = (pfad: string, body?: unknown, cookie?: string) => fetch(url + pfad, {
+    method: "POST",
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(cookie ? { cookie } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const keks = (r: Response) => r.headers.get("set-cookie")!.split(";")[0]!;
+  const geraet = new TestAuthenticator("halde.example", ORIGIN);
+  let cookie = "";
+
+  test("registrieren nur angemeldet; falsche Herkunft und wiederholte Challenge abgelehnt", async () => {
+    await post("/api/konto/registrieren", { email, passwort: pw });
+    cookie = keks(await post("/api/konto/anmelden", { email, passwort: pw }));
+    assert.equal((await post("/api/konto/passkeys/registrieren/optionen")).status, 401);
+    let o = await (await post("/api/konto/passkeys/registrieren/optionen", undefined, cookie)).json();
+    assert.equal(o.rp.id, "halde.example");
+    assert.equal(o.authenticatorSelection.userVerification, "required");
+    assert.equal((await post("/api/konto/passkeys/registrieren", { antwort: geraet.registrieren(o, "https://boese.example") }, cookie)).status, 400);
+    // Die Challenge ist nach dem Fehlversuch verbraucht.
+    assert.equal((await post("/api/konto/passkeys/registrieren", { antwort: geraet.registrieren(o) }, cookie)).status, 400);
+    o = await (await post("/api/konto/passkeys/registrieren/optionen", undefined, cookie)).json();
+    const r = await post("/api/konto/passkeys/registrieren", { antwort: geraet.registrieren(o), name: "Testgerät" }, cookie);
+    assert.equal(r.status, 201);
+    const liste = await (await fetch(`${url}/api/konto/passkeys`, { headers: { cookie } })).json();
+    assert.deepEqual(liste.map((p: { name: string }) => p.name), ["Testgerät"]);
+    // Zweites Mal: das Gerät steht in excludeCredentials.
+    o = await (await post("/api/konto/passkeys/registrieren/optionen", undefined, cookie)).json();
+    assert.deepEqual(o.excludeCredentials.map((x: { id: string }) => x.id), [geraet.registrieren(o).id]);
+  });
+
+  test("anmelden ohne Namen setzt Sitzung; Wiederholung, ohne Nutzerprüfung, unbekannter Passkey → 401", async () => {
+    let o = await (await post("/api/konto/passkeys/anmelden/optionen")).json();
+    assert.equal(o.allowCredentials, undefined);
+    const antwort = geraet.anmelden(o);
+    const r = await post("/api/konto/passkeys/anmelden", { antwort });
+    assert.equal(r.status, 200);
+    const c = keks(r);
+    assert.equal((await (await fetch(`${url}/api/konto/ich`, { headers: { cookie: c } })).json()).nutzer.email, email);
+    assert.equal((await post("/api/konto/passkeys/anmelden", { antwort })).status, 401);
+    geraet.uv = false;
+    o = await (await post("/api/konto/passkeys/anmelden/optionen")).json();
+    assert.equal((await post("/api/konto/passkeys/anmelden", { antwort: geraet.anmelden(o) })).status, 401);
+    geraet.uv = true;
+    const fremd = new TestAuthenticator("halde.example", ORIGIN);
+    o = await (await post("/api/konto/passkeys/anmelden/optionen")).json();
+    assert.equal((await post("/api/konto/passkeys/anmelden", { antwort: fremd.anmelden(o) })).status, 401);
+    const z = await admin("SELECT zaehler, benutzt IS NOT NULL AS benutzt FROM konto.passkeys", DB4);
+    assert.deepEqual(z.rows, [{ zaehler: "1", benutzt: true }]);
+  });
+
+  test("löschen nur den eigenen; danach geht Anmelden nicht mehr; ohne Config 404", async () => {
+    const id = (await (await fetch(`${url}/api/konto/passkeys`, { headers: { cookie } })).json())[0].id;
+    assert.equal((await fetch(`${url}/api/konto/passkeys/${id}`, { method: "DELETE" })).status, 401);
+    assert.equal((await fetch(`${url}/api/konto/passkeys/${id}`, { method: "DELETE", headers: { cookie } })).status, 204);
+    const o = await (await post("/api/konto/passkeys/anmelden/optionen")).json();
+    assert.equal((await post("/api/konto/passkeys/anmelden", { antwort: geraet.anmelden(o) })).status, 401);
+    const k2 = await ladeKernel({ manifeste: [], tenant: { module: {} }, log: () => {} });
+    const h2 = erstelleHost({ router: k2.router, log: () => {} });
+    const u2 = `http://127.0.0.1:${(await h2.starten(0)).port}`;
+    try {
+      assert.equal((await fetch(`${u2}/api/konto/passkeys/anmelden/optionen`, { method: "POST" })).status, 404);
+    } finally {
+      await h2.stoppen();
+    }
   });
 });

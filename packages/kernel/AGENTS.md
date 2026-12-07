@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritte 1–3 (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritte 1–4 (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -22,7 +22,9 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - TOTP (`src/konto/totp.ts`, RFC 6238 ohne Abhängigkeit, ±1 Schritt): `POST /api/konto/totp/einrichten` → `{ secret, uri }` (unbestätigt), `…/bestaetigen { code }` → 10 Backup-Codes (nur einmal im Klartext, in der DB SHA-256), `…/abschalten { passwort, code }`. Jeder Code gilt einmal (`letzter_schritt` per bedingtem UPDATE), Backup-Code wird im selben UPDATE entfernt.
 - Login mit bestätigtem TOTP: `anmelden` liefert `{ zweiterFaktor: true, ticket }` statt Cookie; `POST /api/konto/anmelden/zweiter-faktor { ticket, code }` (TOTP oder Backup) setzt die Sitzung. Ticket: 5 Minuten, 5 Versuche (auch der richtige zählt).
 - Grenze: das TOTP-Secret liegt im Klartext in `konto.totp` (nur Rolle `konto` liest es). Verschlüsseln braucht einen Schlüssel außerhalb der DB; kommt, wenn es einen Kernel-Schlüssel gibt.
-- Noch nicht: Passkeys, Admin, Bestätigungsmail (k10), Login-Drossel (k13).
+- Passkeys (`src/konto/passkeys.ts`, @simplewebauthn/server 14.1.0): nur mit `tenant.module.konto.passkeys = { rpId, origin, rpName? }`, sonst 404. `POST /api/konto/passkeys/registrieren/optionen` + `…/registrieren { antwort, name? }` (angemeldet), `…/anmelden/optionen` + `…/anmelden { antwort }` (ohne Namen, setzt Sitzung, ersetzt Passwort und TOTP, darum `userVerification: required`), `GET /api/konto/passkeys`, `DELETE /api/konto/passkeys/:id`. Challenge in `konto.webauthn_challenges`: einmal, 5 min, je Zweck, beim Registrieren an den Nutzer gebunden. WebAuthn-Nutzer-ID zufällig (`nutzer.webauthn_id`), nicht die Mail.
+- Tests der Passkeys laufen mit `src/konto/test-authenticator.ts` (Software-Authenticator ES256, Attestation none) gegen die echte Prüfung der Bibliothek; ein echtes Gerät/Browser ist nicht getestet.
+- Noch nicht: Admin, Bestätigungsmail (k10), Login-Drossel (Route `rate` aus k13).
 
 ## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
 - `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.
@@ -95,4 +97,4 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - `.sql` mit LF einchecken (`.gitattributes`), sonst ändert sich die Checksumme.
 
 ## Tests
-`npm test -w packages/kernel` (Node 26). Die DB-Tests brauchen `KERNEL_TEST_PG` (Superuser-URL, z. B. `postgres://postgres:pw@localhost:5432/postgres`), sonst werden sie übersprungen. Die Dateien laufen nacheinander (`--test-concurrency=1`), weil Rollen für die ganze Instanz gelten. Sie legen die DBs `kernel_migrator_test`, `kernel_konto_test` und die Rollen `mylib_*`, `konto`, `shop`, `blog`, `evil`, `hoerer` an und räumen sie wieder ab: nicht gegen eine Instanz laufen lassen, die diese Namen nutzt.
+`npm test -w packages/kernel` (Node 26). Die DB-Tests brauchen `KERNEL_TEST_PG` (Superuser-URL, z. B. `postgres://postgres:pw@localhost:5432/postgres`), sonst werden sie übersprungen. Die Dateien laufen nacheinander (`--test-concurrency=1`), weil Rollen für die ganze Instanz gelten. Sie legen die DBs `kernel_migrator_test`, `kernel_konto*_test` und die Rollen `mylib_*`, `konto`, `shop`, `blog`, `evil`, `hoerer` an und räumen sie wieder ab: nicht gegen eine Instanz laufen lassen, die diese Namen nutzt.
