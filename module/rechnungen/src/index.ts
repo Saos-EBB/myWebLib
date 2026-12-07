@@ -46,6 +46,18 @@ export const RechnungEingabe = z.object({
 }).strict();
 export type RechnungEingabe = z.input<typeof RechnungEingabe>;
 
+/**
+ * Vertrag für `bestellung` (noch nicht gebaut): Snapshot der bezahlten Bestellung, damit die Rechnung nichts
+ * nachschlagen muss (Schema-Trennung). Versand kommt als eigene Position.
+ */
+export const BestellungBezahlt = z.object({
+  bestellungId: z.string().min(1).max(200),
+  userId: z.uuid().nullable(),
+  empfaenger: RechnungEingabe.shape.empfaenger,
+  positionen: RechnungEingabe.shape.positionen,
+  datum: z.iso.date().optional(),
+});
+
 export interface Rechnung {
   readonly id: string;
   readonly nummer: string;
@@ -119,7 +131,7 @@ const Liste = z.object({ vor: z.string().regex(/^[A-Z0-9-]+$/).optional(), limit
 
 export default defineModul({
   name: "rechnungen",
-  version: "0.1.0",
+  version: "0.2.0",
   zweck: "Rechnung und Lieferschein als PDF, lückenlose Nummern, Storno als Gegenrechnung.",
   braucht: [],
   config: RechnungenConfig,
@@ -144,6 +156,13 @@ export default defineModul({
   migrationen: join(__dirname, "..", "sql"),
   ui: {},
   events: {
+    hoert: {
+      // Idempotent: gleiche Bestellung = dieselbe Rechnung. Kaputte Daten werfen (Job landet nach 5 Versuchen in kernel.tot).
+      "bestellung.bezahlt": async (daten, ctx) => {
+        const d = BestellungBezahlt.parse(daten);
+        await erstelleRechnung(ctx, { quelle: "bestellung", quelleId: d.bestellungId, userId: d.userId, empfaenger: d.empfaenger, positionen: d.positionen, datum: d.datum });
+      },
+    },
     sendet: {
       "rechnungen.erstellt": z.object({ rechnungId: z.uuid(), nummer: z.string(), quelle: z.string(), quelleId: z.string(), bruttoCent: z.number().int(), waehrung: z.string() }).strict(),
     },
