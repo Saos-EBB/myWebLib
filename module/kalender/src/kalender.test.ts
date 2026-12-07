@@ -126,11 +126,56 @@ describe("kalender gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }
     assert.equal((await fetch(`${basis}${neu}`)).status, 404);
   });
 
+  async function faellig(id: string): Promise<string[]> {
+    const { rows } = await admin(`SELECT faellig FROM kalender.erinnerungen WHERE termin_id = '${id}' ORDER BY faellig`, "kalender_test");
+    return rows.map((r: { faellig: Date }) => r.faellig.toISOString());
+  }
+
+  test("Erinnerungen: Tage nach Ortszeit über die Zeitumstellung, Minuten absolut, Standard aus der Config", async () => {
+    // 29.03.2026: Wien springt um 02:00 auf 03:00. 1 Tag vor So 10:00 (+02:00) ist Sa 10:00 (+01:00) = 23 Stunden.
+    let r = await api("anna", "/api/kalender/termine", "POST", { titel: "So", beginn: "2026-03-29T10:00:00+02:00", ende: "2026-03-29T11:00:00+02:00", erinnerungen: [{ tage: 1 }, { minuten: 60 }] });
+    let id = (await r.json()).id;
+    assert.deepEqual(await faellig(id), ["2026-03-28T09:00:00.000Z", "2026-03-29T07:00:00.000Z"]);
+    // 25.10.2026 zurück: 1 Tag vor Mo 26.10. 10:00 (+01:00) ist So 10:00 (+01:00) = 24 h; 2 Tage vor Mo 10:00 ist Sa 10:00 (+02:00) = 49 h.
+    r = await api("anna", "/api/kalender/termine", "POST", { titel: "Mo", beginn: "2026-10-26T10:00:00+01:00", ende: "2026-10-26T11:00:00+01:00", erinnerungen: [{ tage: 2 }] });
+    id = (await r.json()).id;
+    assert.deepEqual(await faellig(id), ["2026-10-24T08:00:00.000Z"]);
+    r = await api("anna", "/api/kalender/termine", "POST", { titel: "Std", beginn: "2027-05-01T10:00:00Z", ende: "2027-05-01T11:00:00Z" });
+    id = (await r.json()).id;
+    assert.deepEqual(await faellig(id), ["2027-05-01T09:30:00.000Z"]);
+    // Verschieben plant neu.
+    await api("anna", `/api/kalender/termine/${id}`, "PUT", { titel: "Std", beginn: "2027-05-02T10:00:00Z", ende: "2027-05-02T11:00:00Z", erinnerungen: [] });
+    assert.deepEqual(await faellig(id), []);
+    await ctx.db!.tx(null, (c) => c.query("DELETE FROM termine"));
+    await admin("DELETE FROM kernel.outbox", "kalender_test");
+  });
+
+  test("Erinnerung genau einmal: zwei Läufe gleichzeitig, danach nichts mehr; begonnene Termine nur abgehakt", async () => {
+    const jetzt = Date.now();
+    const iso = (ms: number) => new Date(jetzt + ms).toISOString();
+    const bald = (await (await api("anna", "/api/kalender/termine", "POST", { titel: "Bald", beginn: iso(10 * 60_000), ende: iso(20 * 60_000), erinnerungen: [{ minuten: 30 }, { minuten: 15 }] })).json()).id;
+    const vorbei = (await (await api("anna", "/api/kalender/termine", "POST", { titel: "Vorbei", beginn: iso(-60_000), ende: iso(60_000), erinnerungen: [{ minuten: 5 }] })).json()).id;
+    const spaeter = (await (await api("anna", "/api/kalender/termine", "POST", { titel: "Später", beginn: iso(3 * 3600_000), ende: iso(4 * 3600_000) })).json()).id;
+    const job = kalender.jobs!.erinnern!.handler;
+    await Promise.all([job({}, ctx), job({}, ctx), job({}, ctx)]);
+    await job({}, ctx);
+    const { rows } = await admin("SELECT daten FROM kernel.outbox WHERE name = 'kalender.erinnerung'", "kalender_test");
+    assert.deepEqual(rows.map((r: any) => r.daten.termin), [bald, bald]);
+    assert.equal(rows[0].daten.titel, "Bald");
+    const offen = await admin("SELECT termin_id FROM kalender.erinnerungen WHERE gesendet IS NULL", "kalender_test");
+    assert.deepEqual(offen.rows.map((r: any) => r.termin_id), [spaeter]);
+    assert.ok(vorbei);
+  });
+
+  test("Config: unbekannte Zeitzone → Kernel startet nicht", async () => {
+    await assert.rejects(ladeKernel({ manifeste: [kalender], tenant: { module: { kalender: { zeitzone: "Mars/Olymp" } } }, env: {}, log: () => {} }), /Zeitzone/);
+  });
+
   test("Export und konto.geloescht: nur die eigenen Termine und das Abo", async () => {
     await api("bert", "/api/kalender/termine", "POST", { titel: "Bert", beginn: "2027-01-01T10:00:00Z", ende: "2027-01-01T11:00:00Z" });
     await api("anna", "/api/kalender/abo", "POST");
     const ex = await kalender.export!(ANNA, ctx) as { termine: { titel: string }[]; icalAbo: unknown };
-    assert.deepEqual(ex.termine.map((x) => x.titel).sort(), ["Früh", "Spät; mit, Zeichen"]);
+    assert.deepEqual(ex.termine.map((x) => x.titel).sort(), ["Bald", "Später", "Vorbei"]);
     assert.ok(ex.icalAbo);
     await kalender.events!.hoert!["konto.geloescht"]!({ id: ANNA }, ctx);
     await kalender.events!.hoert!["konto.geloescht"]!({ id: ANNA }, ctx);
