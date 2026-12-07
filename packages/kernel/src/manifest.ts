@@ -24,6 +24,8 @@ export interface ModulKontext<C = unknown> {
   readonly jobs: Jobs;
   /** k10: Mail über die Outbox des Kernels, in der eigenen Transaktion. */
   readonly mail: MailVersand;
+  /** k07: append-only Audit-Log (kernel.audit). */
+  readonly audit: Audit;
   /** k12: eigener Text in der Sprache (Standard: Grundsprache des Mandanten), mit Überschreibung aus tenant.json. Unbekannter Schlüssel wirft. */
   text(schluessel: string, werte?: Readonly<Record<string, string | number>>, sprache?: string): string;
 }
@@ -34,6 +36,25 @@ export interface Events {
    * rollt die tx zurück, gibt es das Event nicht. Name muss in `events.sendet` stehen, Daten passen zum Schema.
    */
   senden(c: PoolClient, name: string, daten: unknown): Promise<void>;
+}
+
+export interface AuditEintrag {
+  /** Was passiert ist, mit Ergebnis: `gesperrt`, `rolle_geaendert`, `reset_fehlgeschlagen` (a-z, 0-9, _). */
+  readonly aktion: string;
+  /** Woran (Nutzer-ID, Rollenname …), höchstens 200 Zeichen. */
+  readonly ziel?: string;
+  /** Pflicht bei Admin-Eingriffen, höchstens 500 Zeichen. */
+  readonly grund?: string;
+  /** Keine Geheimnisse (Token, Passwort, neue Adresse im Klartext). */
+  readonly details?: Readonly<Record<string, unknown>>;
+}
+
+export interface Audit {
+  /**
+   * Schreibt eine Zeile in kernel.audit, in der Transaktion `c` (aus ctx.db.tx): Rollback nimmt sie mit, ein
+   * Fehler beim Schreiben lässt die Aktion scheitern. Modul (Rolle) und Akteur (userId der tx) setzt die DB selbst.
+   */
+  log(c: PoolClient, eintrag: AuditEintrag): Promise<void>;
 }
 
 export interface JobOptionen {

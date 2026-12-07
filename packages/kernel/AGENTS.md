@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin), DSGVO fertig (k06: Einwilligungen, Export, Löschen, Verzeichnis), Audit-Log (k07/1). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -36,6 +36,13 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Export (Art. 15): `POST /api/dsgvo/export` (angemeldet, 5/h) legt einen Auftrag an und schickt Job `export`; ein wartender je Nutzer. Der Job ruft `export(personId, ctx)` jedes Moduls mit Personendaten (Startreihenfolge) und packt `LIESMICH.txt` + `<modul>.json` in ein ZIP (`src/dsgvo/zip.ts`, Deflate, ohne Paket). `GET /api/dsgvo/export` (Liste), `GET /api/dsgvo/export/:id` (ZIP, nur eigener, 7 Tage). Job `exporte-aufraeumen` 03:37. Mail mit Link fehlt bis k10.
 - Löschen (Art. 17): `POST /api/dsgvo/loeschen { bestaetigen: true, passwort? }` (Passwort Pflicht, wenn das Konto eins hat; geprüft über `konto`). Job `loeschen` ruft `loeschen(personId, ctx)` aller Module mit Personendaten in **umgekehrter** Startreihenfolge, `konto` zuletzt (sendet `konto.geloescht`). Fehler → in `dsgvo.loeschauftraege.fehler`, pg-boss wiederholt (5×): jedes `loeschen` muss idempotent sein. `aufbewahrung: "gesetzlich"` heißt: das Modul pseudonymisiert/sperrt selbst. Der Auftrag (nur `nutzer_id`) bleibt 3 Jahre als Nachweis.
 - Verarbeitungsverzeichnis (Art. 30, `src/dsgvo/verzeichnis.ts`): `kernel.verarbeitungsverzeichnis` ({ eintraege, markdown }) aus den `daten`-Blöcken, `GET /api/kernel/verarbeitungsverzeichnis` (Recht `kernel.admin`). Verantwortlicher/Empfänger/Drittländer stehen nicht im Manifest: kommen mit k11 aus dem Mandanten.
+
+## Audit (`db/kernel/004.sql`, `ctx.audit`, Handoff k07)
+- `kernel.audit` (zeit, modul, akteur, aktion, ziel, grund, details): append-only per Trigger, UPDATE/DELETE/TRUNCATE werfen auch für den Eigentümer.
+- Module schreiben nur über `ctx.audit.log(c, { aktion, ziel?, grund?, details? })` in ihrer tx (aus `ctx.db.tx`): Rollback nimmt die Zeile mit, scheitert das Schreiben, scheitert die Aktion. Dahinter `kernel.audit_log()` (SECURITY DEFINER): `modul` = session_user, `akteur` = userId der tx, nicht vom Aufrufer wählbar. Module lesen das Audit nicht (kein SELECT).
+- `aktion` mit Ergebnis (`reset_gesendet`/`reset_fehlgeschlagen`), `^[a-z][a-z0-9_]*$`. Keine Geheimnisse in `details`.
+- Konto schreibt: `owner_eingerichtet`, `nutzer_angelegt`, `rollen_geaendert`, `gesperrt`, `entsperrt` (mit Grund), `rolle_gesetzt`, `rolle_geloescht`.
+- DSGVO: `akteur`/`ziel` bleiben nach einer Kontolöschung als ID stehen (Nachweis, berechtigtes Interesse), ohne Namen/Mail.
 
 ## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
 - `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.

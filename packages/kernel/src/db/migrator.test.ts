@@ -1,11 +1,14 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
-import { migrate, MigrationError, type MigrateModule } from "./migrator";
+import { migrate, MigrationError, KERNEL_MIGRATIONS, type MigrateModule } from "./migrator";
+
+/** Anzahl Kernel-Migrationen, damit eine neue nicht jeden Zähl-Test anfasst. */
+const K = readdirSync(KERNEL_MIGRATIONS).filter((f) => /^\d{3}\.sql$/.test(f)).length;
 import { ModuleDb } from "./module-db";
 import { ladeKernel } from "../kernel";
 import { smokeCli } from "../smoke-cli";
@@ -75,13 +78,12 @@ const count = async () => Number((await admin("SELECT count(*) AS n FROM kernel.
 test("migriert Kernel und Module, zweiter Lauf ändert nichts", { skip }, async () => {
   const lines: string[] = [];
   await migrate({ url: migratorUrl, moduleSecret: SECRET, modules: mods(), log: (l) => lines.push(l) });
-  assert.deepEqual(lines, ["Migration kernel/001: kernel.current_user_id() liest den User der laufenden Transaktion",
-    "Migration kernel/002: kernel.outbox und kernel.sende_event(): Events landen in der Transaktion des Moduls, der Kernel verteilt sie nach dem Commit",
-    "Migration kernel/003: kernel.mail_outbox und kernel.mail_einreihen(): Mails landen in der Transaktion des Moduls, gleicher Schlüssel = einmal (k10)",
-    "Migration shop/001: legt orders an", "Migration blog/001: legt posts an"]);
-  assert.equal(await count(), 5);
+  assert.equal(lines[0], "Migration kernel/001: kernel.current_user_id() liest den User der laufenden Transaktion");
+  assert.equal(lines.filter((l) => l.startsWith("Migration kernel/")).length, K);
+  assert.deepEqual(lines.slice(K), ["Migration shop/001: legt orders an", "Migration blog/001: legt posts an"]);
+  assert.equal(await count(), K + 2);
   await run();
-  assert.equal(await count(), 5);
+  assert.equal(await count(), K + 2);
   const owner = (await admin("SELECT tableowner FROM pg_tables WHERE schemaname = 'shop' AND tablename = 'orders'", DB)).rows[0].tableowner;
   assert.equal(owner, "mylib_migrator");
 });
@@ -113,7 +115,7 @@ test("geänderte, fehlende und kaputte Dateien brechen ab", { skip }, async () =
 
   sqlFile("blog", 2, "-- kaputt\nCREATE TABLE ok_vorher (id int);\nCREATE TABLE kaputt (;\n");
   await assert.rejects(run(), (e: any) => e instanceof MigrationError && /blog\/002 fehlgeschlagen/.test(e.message));
-  assert.equal(await count(), 5);
+  assert.equal(await count(), K + 2);
   const t = await admin("SELECT count(*) AS n FROM pg_tables WHERE schemaname = 'blog' AND tablename = 'ok_vorher'", DB);
   assert.equal(Number(t.rows[0].n), 0);
   rmSync(join(dir, "blog", "002.sql"));
@@ -147,7 +149,7 @@ test("Modul ohne Migrationen bekommt Rolle und Schema, aber keinen Zugriff auf k
 
 test("zwei Migratoren gleichzeitig: einer wartet, beide fertig, nichts doppelt", { skip }, async () => {
   await Promise.all([run(), run()]);
-  assert.equal(Number((await admin("SELECT count(*) AS n FROM kernel.migrations WHERE module IN ('kernel','shop','blog')", DB)).rows[0].n), 5);
+  assert.equal(Number((await admin("SELECT count(*) AS n FROM kernel.migrations WHERE module IN ('kernel','shop','blog')", DB)).rows[0].n), K + 2);
 });
 
 test("zu kurzes Modul-Secret wird abgelehnt", { skip }, async () => {

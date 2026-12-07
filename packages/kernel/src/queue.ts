@@ -1,7 +1,7 @@
 import { Client, type PoolClient } from "pg";
 import type { PgBoss } from "pg-boss" with { "resolution-mode": "import" };
 import type { Log } from "./http/host";
-import type { Events, JobOptionen, Jobs, ModulKontext, ModulManifest } from "./manifest";
+import type { Audit, Events, JobOptionen, Jobs, ModulKontext, ModulManifest } from "./manifest";
 
 /**
  * Events zwischen Modulen und Jobs/Cron in Postgres mit pg-boss (Handoff k04). Kein Redis.
@@ -31,6 +31,13 @@ export function erstelleEvents(m: ModulManifest): Events {
     },
   };
 }
+
+/** ctx.audit (k07): schreibt über kernel.audit_log(), das Modul und Akteur selbst setzt. */
+export const audit: Audit = {
+  async log(c: PoolClient, e) {
+    await c.query("SELECT kernel.audit_log($1, $2, $3, $4::jsonb)", [e.aktion, e.ziel ?? null, e.grund ?? null, JSON.stringify(e.details ?? {})]);
+  },
+};
 
 /** Platzhalter, bis die Queue läuft (ohne DB gibt es keine Jobs). */
 export function erstelleJobs(m: ModulManifest, boss: () => PgBoss | undefined): Jobs {

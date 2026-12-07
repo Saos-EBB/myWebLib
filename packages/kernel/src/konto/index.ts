@@ -328,7 +328,7 @@ export function kontoModul(opt: KontoOptionen) {
     },
     ...adminRouten({
       db: () => db(ctx), alleRechte: opt.alleRechte, hashePasswort, pruefeNeuesPasswort: (pw) => pruefeNeuesPasswort(ctx, pw),
-      email: Email, passwort: Passwort, angelegt: (c, id) => ctx.events.senden(c, "konto.angelegt", { id }), log: ctx.log,
+      email: Email, passwort: Passwort, angelegt: (c, id) => ctx.events.senden(c, "konto.angelegt", { id }), log: ctx.log, audit: ctx.audit,
     }),
     ...passkeyRouten({ config: ctx.config.passkeys, db: () => db(ctx), angemeldet, neueSitzung: (id) => neueSitzung(ctx, id), drossel: { max: ctx.config.anmeldungenProViertelstunde, fensterSek: 900 } }),
     {
@@ -357,6 +357,7 @@ export function kontoModul(opt: KontoOptionen) {
           const n = r.rows[0] as { id: string; neu: boolean };
           await c.query("INSERT INTO nutzer_rollen (nutzer_id, rolle) VALUES ($1, $2)", [n.id, OWNER]);
           if (n.neu) await ctx.events.senden(c, "konto.angelegt", { id: n.id });
+          await ctx.audit.log(c, { aktion: "owner_eingerichtet", ziel: n.id, details: { neu: n.neu } });
           return n.id;
         });
         log("info", "Erster Owner angelegt", { nutzer: id });

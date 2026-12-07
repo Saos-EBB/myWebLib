@@ -551,6 +551,32 @@ describe("Admin: Nutzer, Rollen, Sperren, Drossel gegen Postgres", { skip }, () 
     assert.equal((await req("GET", "/api/konto/admin/nutzer", undefined, verwalter)).status, 403);
   });
 
+  test("Audit (k07): Eingriffe mit Grund und Akteur in kernel.audit, UPDATE/DELETE/TRUNCATE schlagen fehl", async () => {
+    const zeilen = (await admin("SELECT modul, akteur, aktion, ziel, grund, details FROM kernel.audit ORDER BY id", DB5)).rows;
+    const aktionen = zeilen.map((z) => z.aktion);
+    for (const a of ["owner_eingerichtet", "nutzer_angelegt", "rolle_gesetzt", "rollen_geaendert", "gesperrt", "entsperrt", "rolle_geloescht"]) {
+      assert.ok(aktionen.includes(a), `fehlt: ${a}`);
+    }
+    assert.ok(zeilen.every((z) => z.modul === "konto"));
+    const sperre = zeilen.find((z) => z.aktion === "gesperrt")!;
+    assert.deepEqual([sperre.ziel, sperre.grund, sperre.akteur], [nutzerId, "Spam", verwalterId]);
+    const rollen = zeilen.find((z) => z.aktion === "rollen_geaendert" && z.grund === "macht die Verwaltung")!;
+    assert.deepEqual(rollen.details, { alt: [], neu: ["verwalter"] });
+    // Abgelehnte Eingriffe hinterlassen nichts (gleiche Transaktion).
+    assert.equal(zeilen.filter((z) => z.grund === "weg damit" || z.grund === "versuch").length, 0);
+    for (const sql of ["UPDATE kernel.audit SET grund = 'x'", "DELETE FROM kernel.audit", "TRUNCATE kernel.audit"]) {
+      await assert.rejects(admin(sql, DB5), /append-only/, sql);
+    }
+    // Modul-Rolle: kein direktes INSERT, nur über kernel.audit_log(); modul setzt die DB, nicht der Aufrufer.
+    const ctx = k.module.find((m) => m.manifest.name === "konto")!.kontext;
+    await assert.rejects(ctx.db!.tx(null, (c) => c.query("INSERT INTO kernel.audit (modul, aktion) VALUES ('dsgvo', 'faelschung')")), (e: any) => e.code === "42501");
+    await assert.rejects(ctx.db!.tx(null, (c) => c.query("SELECT * FROM kernel.audit")), (e: any) => e.code === "42501");
+    await assert.rejects(ctx.db!.tx(null, (c) => ctx.audit.log(c, { aktion: "Böse Aktion" })), /check/);
+    await ctx.db!.tx(null, (c) => ctx.audit.log(c, { aktion: "system_test" }));
+    const z = (await admin("SELECT modul, akteur, details FROM kernel.audit WHERE aktion = 'system_test'", DB5)).rows[0];
+    assert.deepEqual([z.modul, z.akteur, z.details], ["konto", null, {}]);
+  });
+
   test("Login-Drossel: nach max Versuchen 429 mit Retry-After", async () => {
     const k2 = await ladeKernel({ manifeste: [], tenant: { module: { konto: { anmeldungenProViertelstunde: 3 } } }, log: () => {} });
     const h2 = erstelleHost({ router: k2.router, log: () => {} });

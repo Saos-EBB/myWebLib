@@ -8,7 +8,7 @@ import { resolve, type Resolved } from "./loader";
 import { pruefeManifest, type ModulKontext, type ModulManifest } from "./manifest";
 import { ablaufplanRoute, erstelleAblaufplan, type Ablaufplan } from "./ablaufplan";
 import { pruefeLayout, uiRoute } from "./ui";
-import { erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
+import { audit, erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
 import type { IncomingMessage } from "node:http";
 import type { Nutzer } from "./http/host";
 import { authentifiziere, KONTO, kontoModul, passwortStimmt, type KontoConfig } from "./konto";
@@ -204,7 +204,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
       const modulLog: Log = (stufe, nachricht, daten) => log(stufe, nachricht, { modul: m.name, ...daten });
       const kontext: ModulKontext = {
         name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
-        events: erstelleEvents(m), mail: erstelleMail(m), jobs: erstelleJobs(m, () => queue?.boss),
+        events: erstelleEvents(m), mail: erstelleMail(m), jobs: erstelleJobs(m, () => queue?.boss), audit,
         text: (k, werte, sprache = texte.sprachen[0]!) => {
           const v = texte.woerterbuecher[sprache]?.[`${m.name}.${k}`];
           if (v === undefined) throw new Error(`Modul '${m.name}': Text '${k}' in Sprache '${sprache}' gibt es nicht`);

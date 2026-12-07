@@ -15,6 +15,10 @@ Append-only Log für Admin-Eingriffe und sicherheitsrelevante Ereignisse.
 1. Tabelle + Trigger + API
 2. Admin-Ansicht mit Filter
 
+## Stand
+
+Schritt 1 im PR „Audit-Log Schritt 1“: `db/kernel/004.sql`, `ctx.audit.log(c, …)`, Konto-Admin schreibt mit Grund. Details in `packages/kernel/AGENTS.md`. Abweichung: `log` nimmt die tx `c` als ersten Parameter (wie `ctx.events.senden`) und `grund` als eigene Spalte.
+
 ## Abnahme
 
 - `npm run typecheck && npm test` grün, Tests gegen echtes Postgres wo DB im Spiel ist

@@ -5,11 +5,13 @@ import { Antwort, type Nutzer } from "../http/host";
 import { HttpFehler } from "../http/fehler";
 import type { Route } from "../http/router";
 import type { Log } from "../http/host";
+import type { Audit } from "../manifest";
 
 /**
  * Verwaltung von Nutzern und Rollen (Handoff k05 Schritt 5), Recht `konto.admin`. Nur API; die Seiten baut das Frontend.
  * Schutz vor Aussperren: die Rolle owner vergibt und nimmt nur ein Owner, der letzte Owner bleibt, Owner und man selbst
- * lassen sich nicht sperren. Eingriffe brauchen einen Grund (kommt mit k07 ins Audit-Log, bis dahin ins Log).
+ * lassen sich nicht sperren. Eingriffe an Nutzern brauchen einen Grund; jeder Eingriff landet in derselben Transaktion
+ * im Audit-Log (k07), scheitert das Schreiben, scheitert der Eingriff.
  */
 export const ADMIN_RECHT = "konto.admin";
 const OWNER = "owner";
@@ -24,6 +26,7 @@ export interface AdminHilfen {
   readonly angelegt: (c: PoolClient, id: string) => Promise<void>;
   /** Log des Moduls (ctx.log), nicht das der Anfrage. */
   readonly log: Log;
+  readonly audit: Audit;
 }
 
 const Rolle = z.string().regex(/^[a-z][a-z0-9-]{1,30}$/);
@@ -34,8 +37,9 @@ async function istOwner(c: PoolClient, id: string): Promise<boolean> {
   return (await c.query("SELECT 1 FROM nutzer_rollen WHERE nutzer_id = $1 AND rolle = $2", [id, OWNER])).rowCount === 1;
 }
 
-function eingriff(log: Log, admin: Nutzer, aktion: string, ziel: string, details: Record<string, unknown>) {
-  log("info", `konto.admin: ${aktion}`, { admin: admin.id, ziel, ...details });
+async function eingriff(c: PoolClient, h: AdminHilfen, admin: Nutzer, aktion: string, ziel: string, details: Record<string, unknown>, grund?: string) {
+  await h.audit.log(c, { aktion, ziel, grund, details });
+  h.log("info", `konto.admin: ${aktion}`, { admin: admin.id, ziel, grund, ...details });
 }
 
 export function adminRouten(h: AdminHilfen): Route<any, any>[] {
@@ -63,9 +67,9 @@ export function adminRouten(h: AdminHilfen): Route<any, any>[] {
             "INSERT INTO nutzer (email, name, passwort) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING RETURNING id", [body.email, body.name, hash]);
           if (!r.rows[0]) throw new HttpFehler("ungueltig", "Adresse ist schon vergeben");
           await h.angelegt(c, r.rows[0].id);
+          await eingriff(c, h, nutzer!, "nutzer_angelegt", r.rows[0].id, {});
           return r.rows[0].id;
         });
-        eingriff(h.log, nutzer!, "nutzer_angelegt", id, {});
         return new Antwort(201, { id });
       },
     },
@@ -91,7 +95,7 @@ export function adminRouten(h: AdminHilfen): Route<any, any>[] {
           if (fehlt.length) throw new HttpFehler("ungueltig", `Rolle gibt es nicht: ${fehlt.join(", ")}`);
           await c.query("DELETE FROM nutzer_rollen WHERE nutzer_id = $1", [id]);
           await c.query("INSERT INTO nutzer_rollen (nutzer_id, rolle) SELECT $1, unnest($2::text[])", [id, neu]);
-          eingriff(h.log, nutzer!, "rollen_geaendert", id, { alt: alt.sort(), neu, grund: body.grund });
+          await eingriff(c, h, nutzer!, "rollen_geaendert", id, { alt: alt.sort(), neu }, body.grund);
         });
         return undefined;
       },
@@ -110,8 +114,8 @@ export function adminRouten(h: AdminHilfen): Route<any, any>[] {
           // Sofort abmelden, überall.
           await c.query("DELETE FROM sitzungen WHERE nutzer_id = $1", [id]);
           await c.query("DELETE FROM anmelde_tickets WHERE nutzer_id = $1", [id]);
+          await eingriff(c, h, nutzer!, "gesperrt", id, {}, body.grund);
         });
-        eingriff(h.log, nutzer!, "gesperrt", id, { grund: body.grund });
         return undefined;
       },
     },
@@ -120,9 +124,11 @@ export function adminRouten(h: AdminHilfen): Route<any, any>[] {
       body: z.object({ grund: Grund }).strict(),
       handler: async ({ nutzer, params, body }) => {
         const { id } = Uuid.parse(params);
-        const r = await h.db().tx(nutzer!.id, (c) => c.query("UPDATE nutzer SET gesperrt = NULL, gesperrt_grund = NULL WHERE id = $1", [id]));
-        if (!r.rowCount) throw new HttpFehler("nicht_gefunden", "Nutzer gibt es nicht");
-        eingriff(h.log, nutzer!, "entsperrt", id, { grund: body.grund });
+        await h.db().tx(nutzer!.id, async (c) => {
+          const r = await c.query("UPDATE nutzer SET gesperrt = NULL, gesperrt_grund = NULL WHERE id = $1", [id]);
+          if (!r.rowCount) throw new HttpFehler("nicht_gefunden", "Nutzer gibt es nicht");
+          await eingriff(c, h, nutzer!, "entsperrt", id, {}, body.grund);
+        });
         return undefined;
       },
     },
@@ -146,9 +152,10 @@ export function adminRouten(h: AdminHilfen): Route<any, any>[] {
         const unbekannt = (body.rechte as string[]).filter((r) => !alle.has(r));
         if (unbekannt.length) throw new HttpFehler("ungueltig", `Recht gibt es nicht: ${unbekannt.join(", ")}`);
         const rechte = [...new Set(body.rechte)].sort();
-        await h.db().tx(nutzer!.id, (c) => c.query(
-          "INSERT INTO rollen (name, rechte) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET rechte = excluded.rechte", [name, rechte]));
-        eingriff(h.log, nutzer!, "rolle_gesetzt", name, { rechte });
+        await h.db().tx(nutzer!.id, async (c) => {
+          await c.query("INSERT INTO rollen (name, rechte) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET rechte = excluded.rechte", [name, rechte]);
+          await eingriff(c, h, nutzer!, "rolle_gesetzt", name, { rechte });
+        });
         return undefined;
       },
     },
@@ -157,9 +164,11 @@ export function adminRouten(h: AdminHilfen): Route<any, any>[] {
       handler: async ({ nutzer, params }) => {
         const name = Rolle.parse(params.name);
         if (name === OWNER) throw new HttpFehler("verboten", "owner bleibt");
-        const r = await h.db().tx(nutzer!.id, (c) => c.query("DELETE FROM rollen WHERE name = $1", [name]));
-        if (!r.rowCount) throw new HttpFehler("nicht_gefunden", "Rolle gibt es nicht");
-        eingriff(h.log, nutzer!, "rolle_geloescht", name, {});
+        await h.db().tx(nutzer!.id, async (c) => {
+          const r = await c.query("DELETE FROM rollen WHERE name = $1", [name]);
+          if (!r.rowCount) throw new HttpFehler("nicht_gefunden", "Rolle gibt es nicht");
+          await eingriff(c, h, nutzer!, "rolle_geloescht", name, {});
+        });
         return undefined;
       },
     },
