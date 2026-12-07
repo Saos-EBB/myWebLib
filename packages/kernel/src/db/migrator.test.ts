@@ -19,7 +19,7 @@ const ADMIN = process.env.KERNEL_TEST_PG;
 const skip = ADMIN ? false : "KERNEL_TEST_PG nicht gesetzt";
 const DB = "kernel_migrator_test";
 const SECRET = "s".repeat(40);
-const ROLES = ["shop", "blog", "evil", "member", "nomig", "mail_eingang", "verkauf", "rechnung", "konto", "mylib_kernel", "mylib_migrator"];
+const ROLES = ["shop", "blog", "evil", "member", "nomig", "mail_eingang", "verkauf", "rechnung", "konto", "dsgvo", "mylib_kernel", "mylib_migrator"];
 
 let dir = "";
 let dbUrl = "";       // Basis-URL der Test-DB ohne Benutzer

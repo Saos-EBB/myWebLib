@@ -35,10 +35,10 @@ describe("Ablaufplan", () => {
     const p = k.ablaufplan.markdown;
     assert.match(p, /^# Ablaufplan halde$/m);
     const reihenfolge = [...p.matchAll(/^\d+\. \*\*([a-z-]+)\*\*/gm)].map((x) => x[1]);
-    assert.deepEqual(reihenfolge, ["konto", "medien", "inhalte", "katalog", "zahlung", "bestellung"]);
-    assert.match(p, /^2\. \*\*medien\*\*: Zweck von medien\. \(wartet auf nichts\)$/m);
-    assert.match(p, /^6\. \*\*bestellung\*\*: Zweck von bestellung\. \(braucht `katalog`, `zahlung`\)$/m);
-    assert.match(p, /^3\. \*\*inhalte\*\*: .*\(nutzt `medien`\)$/m);
+    assert.deepEqual(reihenfolge, ["konto", "dsgvo", "medien", "inhalte", "katalog", "zahlung", "bestellung"]);
+    assert.match(p, /^3\. \*\*medien\*\*: Zweck von medien\. \(wartet auf nichts\)$/m);
+    assert.match(p, /^7\. \*\*bestellung\*\*: Zweck von bestellung\. \(braucht `katalog`, `zahlung`\)$/m);
+    assert.match(p, /^4\. \*\*inhalte\*\*: .*\(nutzt `medien`\)$/m);
     assert.match(p, /Nicht aktiv, aber optional nutzbar: `inhalte` → `studio`/);
     assert.match(p, /- `POST \/api\/katalog\/produkte` \(Recht `katalog.bearbeiten`\)/);
     assert.match(p, /- Jobs: `abgleichen` \(Cron `0 4 \* \* \*`\)/);
@@ -59,7 +59,7 @@ describe("Ablaufplan", () => {
     assert.doesNotMatch(p, /\*\*bestellung\*\*/);
     assert.match(p, /keine Events zwischen den aktiven Modulen/);
     assert.match(p, /ohne Hörer in diesem Mandanten: `konto.angelegt`, `konto.geloescht`, `katalog.produkt_geaendert`, `zahlung.eingegangen`/);
-    assert.match(p, /## Personendaten \(Auszug Verarbeitungsverzeichnis\)\n\n(- `konto\.[^\n]+\n)+\n/);
+    assert.match(p, /## Personendaten \(Auszug Verarbeitungsverzeichnis\)\n\n(- `(konto|dsgvo)\.[^\n]+\n)+\n/);
   });
 
   test("Datei und Route mit Recht kernel.admin", async () => {

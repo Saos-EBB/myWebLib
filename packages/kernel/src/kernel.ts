@@ -12,6 +12,7 @@ import { erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
 import type { IncomingMessage } from "node:http";
 import type { Nutzer } from "./http/host";
 import { authentifiziere, KONTO, kontoModul, type KontoConfig } from "./konto";
+import { dsgvoModul } from "./dsgvo";
 import { Altcha } from "./http/formularschutz";
 import { baueTheme, themeRoute, ThemeSchema, type ThemeErgebnis } from "./theme";
 import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
@@ -101,7 +102,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   // 1. Manifeste
   // Gehören zum Kernel: immer aktiv, starten zuerst, ihr Name ist für Module gesperrt. Config optional in tenant.json.
   let rechte: ReadonlySet<string> = new Set();
-  const KERNEL_MODULE: readonly ModulManifest<any>[] = [kontoModul({ env, alleRechte: () => rechte })];
+  const KERNEL_MODULE: readonly ModulManifest<any>[] = [kontoModul({ env, alleRechte: () => rechte }), dsgvoModul()];
   const kernelNamen = new Set(KERNEL_MODULE.map((m) => m.name));
   for (const m of opt.manifeste) {
     const name = (m as { name?: unknown }).name;

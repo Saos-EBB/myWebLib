@@ -24,6 +24,7 @@ describe("GET /api/kernel/ui", () => {
       const gast = await hole();
       assert.deepEqual(gast.module, [
         { name: "konto", seiten: false, admin: false, bloecke: false, layouts: false },
+        { name: "dsgvo", seiten: false, admin: false, bloecke: false, layouts: false },
         { name: "blog", seiten: true, admin: true, bloecke: false, layouts: false },
       ]);
       assert.deepEqual(gast.navigation, [{ modul: "blog", label: "Blog", pfad: "/blog" }]);

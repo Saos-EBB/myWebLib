@@ -29,6 +29,10 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Login-Drossel (Route `rate`, k13): anmelden, zweiter Faktor, Passkey-Anmelden je `anmeldungenProViertelstunde` (Standard 10), registrieren 10/h, setup 20/15 min. Im Speicher je Host-Prozess.
 - Noch nicht: Bestätigungs-/Hinweismail (k10), Admin-Seiten (Frontend).
 
+## DSGVO (`src/dsgvo/`, `db/dsgvo/`, Handoff k06)
+- Kernel-Modul `dsgvo` (eigenes Schema/Rolle), immer geladen nach `konto`. Testrollen `konto`, `dsgvo` legt `testDb` selbst an.
+- Einwilligungen: `konto`-unabhängige Tabelle `dsgvo.einwilligungen` (nutzer_id, zweck, version, erteilt, zeit), nur anhängen (Rolle hat kein UPDATE). `GET /api/dsgvo/einwilligungen` = neueste Zeile je Zweck, `POST { zweck, version, erteilt }` (angemeldet).
+
 ## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
 - `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.
 - `GET /api/kernel/ablaufplan` mit Recht `kernel.admin` (steht immer in `kernel.rechte`). Mit `ablaufplanDatei` auch als Datei.

@@ -22,7 +22,8 @@ export interface TestDb {
 }
 
 export async function testDb(name: string, rollen: readonly string[]): Promise<TestDb> {
-  const alle = [...rollen, "mylib_kernel", "mylib_migrator"];
+  // Kernel-Module (konto, dsgvo) laufen immer mit und brauchen ihre Rollen.
+  const alle = [...new Set([...rollen, "konto", "dsgvo"]), "mylib_kernel", "mylib_migrator"];
   const weg = async () => {
     await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     for (const r of alle) await admin(`DROP ROLE IF EXISTS ${r}`);

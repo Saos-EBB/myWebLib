@@ -29,7 +29,7 @@ describe("Smoke-Runner (k14)", () => {
     assert.deepEqual(reihe, ["aa", "bb"]);
     assert.equal(b.ok, false);
     assert.deepEqual(b.ergebnisse.map((e) => [e.modul, e.ok, e.fehler]), [
-      ["konto", true, undefined], ["aa", true, undefined], ["bb", false, "Tabelle fehlt"], ["cc", false, "Zeitüberschreitung nach 50 ms"],
+      ["konto", true, undefined], ["dsgvo", true, undefined], ["aa", true, undefined], ["bb", false, "Tabelle fehlt"], ["cc", false, "Zeitüberschreitung nach 50 ms"],
     ]);
   });
 
