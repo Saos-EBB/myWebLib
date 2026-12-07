@@ -29,7 +29,9 @@ describe("Navigation", () => {
   });
 
   test("CSS nur mit Tokens: keine festen Farben", () => {
-    const css = readFileSync(new URL("../css/navigation.css", import.meta.url), "utf8");
-    assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+    for (const datei of ["navigation.css", "admin.css"]) {
+      const css = readFileSync(new URL(`../css/${datei}`, import.meta.url), "utf8");
+      assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i, datei);
+    }
   });
 });

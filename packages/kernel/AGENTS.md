@@ -29,7 +29,7 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 ## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
 - `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.
 - `GET /api/kernel/ablaufplan` mit Recht `kernel.admin` (steht immer in `kernel.rechte`). Mit `ablaufplanDatei` auch als Datei.
-- Admin-Seite im Frontend kommt mit f01.
+- Admin-Seite im Frontend: `kernelAdmin` in `@mylib/web` (`/admin/kernel/ablaufplan`).
 
 ## UI fürs Frontend (`src/ui.ts`, Handoff f01)
 - `GET /api/kernel/ui` (öffentlich): aktive Module mit `seiten/admin/bloecke/layouts` (ja/nein), Navigation gefiltert nach den Rechten des Nutzers, `angemeldet`, `rechte` des Nutzers. Nur Anzeige: geprüft wird an den API-Routen.

@@ -76,7 +76,27 @@ try {
   await seite.screenshot({ path: join(dir, "dist", "nav-handy.png") });
   await seite.setViewportSize({ width: 1200, height: 800 });
   await seite.screenshot({ path: join(dir, "dist", "nav-desktop.png") });
-  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor, Navigation oben/unten");
+
+  // Admin-Shell: Autor sieht Blog-Verwaltung ohne Ablaufplan, Chef zusätzlich den echten Ablaufplan
+  await seite.goto(`${basis}/admin/blog/beitraege`);
+  await seite.getByRole("heading", { name: "Beiträge verwalten" }).waitFor();
+  assert.deepEqual(await seite.locator(".mylib-admin-menue a").allTextContents(), ["Beiträge"]);
+  await seite.goto(`${basis}/admin/kernel/ablaufplan`);
+  await seite.getByRole("heading", { name: "Kein Zugriff" }).waitFor();
+  await ctx.addCookies([{ name: "demo", value: "chef", url: basis }]);
+  await seite.goto(`${basis}/admin`);
+  await seite.getByRole("heading", { name: "Verwaltung" }).waitFor();
+  assert.deepEqual(await seite.locator(".mylib-admin-menue a").allTextContents(), ["Ablaufplan", "Beiträge"]);
+  await seite.getByRole("link", { name: "Ablaufplan" }).click();
+  await seite.locator(".mylib-admin-plan").waitFor();
+  const plan = await seite.locator(".mylib-admin-plan").textContent();
+  assert.match(plan!, /\*\*blog\*\*/, "Ablaufplan vom Kernel mit Modul blog");
+  assert.doesNotMatch(plan!, /\*\*shop\*\*/, "inaktives shop fehlt im Plan");
+  await seite.screenshot({ path: join(dir, "dist", "admin.png") });
+  await ctx.addCookies([{ name: "demo", value: "leser", url: basis }]);
+  await seite.goto(`${basis}/admin`);
+  await seite.getByText("Keine Verwaltungsseiten für dieses Konto.").waitFor();
+  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor, Navigation oben/unten, Admin-Shell + Ablaufplan");
 } finally {
   await browser.close();
   web.kill();

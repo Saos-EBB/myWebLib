@@ -27,7 +27,12 @@ export function useRouter(): SpaRouter {
  * Rendert die Seite zum aktuellen Ort nach dem Wächter: `nichtGefunden`, `verboten` (angemeldet, Recht fehlt)
  * oder Weiterleitung zur Anmeldung (Gast auf geschützter Seite).
  */
-export function Ansicht({ nichtGefunden, verboten }: { nichtGefunden: ReactNode; verboten: ReactNode }) {
+export function Ansicht({ nichtGefunden, verboten, admin }: {
+  nichtGefunden: ReactNode;
+  verboten: ReactNode;
+  /** Rahmen für Seiten unter `/admin` (z. B. `<AdminShell>`). */
+  admin?: (inhalt: ReactNode) => ReactNode;
+}) {
   const router = useRouter();
   const s = useWert(router.status);
   const ziel = s.art === "anmelden" ? s.ziel : null;
@@ -37,7 +42,9 @@ export function Ansicht({ nichtGefunden, verboten }: { nichtGefunden: ReactNode;
   switch (s.art) {
     case "seite": {
       const A = s.treffer.seite.ansicht;
-      return <A params={s.treffer.params} />;
+      const inhalt = <A params={s.treffer.params} />;
+      const p = s.treffer.seite.pfad;
+      return admin && (p === "/admin" || p.startsWith("/admin/")) ? <>{admin(inhalt)}</> : inhalt;
     }
     case "nicht-gefunden":
       return <>{nichtGefunden}</>;

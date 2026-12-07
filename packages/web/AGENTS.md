@@ -2,7 +2,7 @@
 
 Frontend-Stack für alle Mandanten: Vite + React (später Preact über `preact/compat`), eigener kleiner Router, State über Signals (`@preact/signals-core`). Plan: `docs/kernel/frontend/f01-vite-router.md`.
 
-Stand: f01 Schritte 1–3 (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation).
+Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation, Admin-Shell). Nächster Handoff: `docs/kernel/frontend/f02-baukasten.md`.
 
 ## Seiten aus Manifesten (`src/seiten.ts`)
 - Ein Modul mit `ui.seiten` im Manifest legt `<modul>/ui/seiten.tsx` an: `export const seiten: SeiteDef[] = [{ pfad, ansicht }]`.
@@ -32,12 +32,18 @@ Stand: f01 Schritte 1–3 (Router + Seiten aus Manifesten, Wächter + fetch-Wrap
 - Einträge kommen schon nach Recht gefiltert vom Kernel. Aktiver Eintrag (genau oder längster Präfix, `/` nur genau) bekommt `aria-current="page"`.
 - CSS nur mit Tokens aus `webLab/design/tokens.css`; ein Test lehnt feste Farbwerte ab.
 
+## Admin-Shell (`src/admin.tsx`, `css/admin.css`)
+- Kein Admin-Modul: ein Modul mit `ui.admin` legt `<modul>/ui/admin.tsx` an: `export const admin: AdminSeiteDef[] = [{ pfad, titel, recht, ansicht }]`. Pfad unter `/admin/<modul>`, Recht Pflicht und aus dem eigenen Modul.
+- App: `ladeSeiten({ …, adminQuellen: quellenAusGlob<AdminQuelle>(import.meta.glob("…/module/*/ui/admin.tsx"), "admin"), festeAdmin: { kernel: kernelAdmin } })` liefert zusätzlich `admin` (Menü-Einträge, nur Pfade ohne Parameter).
+- `<Ansicht admin={(i) => <AdminShell eintraege={admin}>{i}</AdminShell>}>` legt alle Seiten unter `/admin` in den Rahmen. Menü nur mit Recht, gruppiert nach Modul. `/admin` selbst stellt die App (`AdminStart`, `angemeldet: true`).
+- `kernelAdmin`: Ablaufplan (k03) unter `/admin/kernel/ablaufplan`, Recht `kernel.admin`.
+
 ## Demo und E2E (`demo/`)
-- `demo/server.ts`: Kernel mit `blog` (aktiv) und `shop` (inaktiv), Demo-Anmeldung per Cookie `demo=autor|leser`. `demo/main.tsx`: App wie oben.
+- `demo/server.ts`: Kernel mit `blog` (aktiv) und `shop` (inaktiv), Demo-Anmeldung per Cookie `demo=autor|chef|leser`. `demo/main.tsx`: App wie oben.
 - `npm run build -w packages/web && npm run demo:build -w packages/web && npm run e2e -w packages/web`: echter Kernel + `vite preview` + Chromium. Braucht ein installiertes `playwright` (keine Paket-Abhängigkeit).
 
 ## Tests
 `npm test -w packages/web` (Node 26, nach `build`). React wird mit `react-dom/server` geprüft, kein DOM nötig.
 
 ## Noch nicht
-Admin-Shell (4).
+Preact-Umstellung, Baukasten (f02).
