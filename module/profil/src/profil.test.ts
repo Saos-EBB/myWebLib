@@ -132,6 +132,11 @@ describe("profil gegen Postgres", { skip }, () => {
     assert.equal(nur.status, 200);
     assert.equal((await nur.json()).anzeigename, "Ersetzt");
     assert.equal((await senden("PUT", `/api/profil/${ben.id}`, { anzeigename: "X", grund: "y" }, mod.cookie)).status, 404, "kein Profil, keins anlegen");
+    const audit = (await admin("SELECT akteur, aktion, ziel, grund, details FROM kernel.audit WHERE modul = 'profil' ORDER BY id", DB)).rows;
+    assert.deepEqual(audit, [
+      { akteur: mod.id, aktion: "moderiert", ziel: anna.id, grund: "beleidigender Name", details: { felder: ["anzeigename"] } },
+      { akteur: mod.id, aktion: "moderiert", ziel: anna.id, grund: "nur Sichtbarkeit", details: { felder: ["sichtbarkeit"] } },
+    ]);
   });
 
   test("Export, Löschen, konto.geloescht entfernt das Profil; Schema ohne FK ohne Index", async () => {

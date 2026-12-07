@@ -152,17 +152,17 @@ export default defineModul({
       },
     },
     {
-      // Moderation: fremdes Profil ändern (z. B. beleidigenden Namen ersetzen). Grund geht ins Log, mit k07 ins Audit-Log.
+      // Moderation: fremdes Profil ändern (z. B. beleidigenden Namen ersetzen). Grund und geänderte Felder ins Audit-Log (k07).
       methode: "PUT", pfad: "/api/profil/:id", recht: MODERIEREN,
       body: z.object({ anzeigename: Anzeigename.optional(), felder: Felder.optional(), sichtbarkeit: z.enum(SICHTBARKEIT).optional(), grund: z.string().trim().min(1).max(500) }).strict(),
-      handler: async ({ params, body, nutzer, log }) => {
+      handler: async ({ params, body, nutzer }) => {
         const id = Uuid.safeParse(params.id);
         if (!id.success) throw new HttpFehler("nicht_gefunden", "Profil nicht gefunden");
         const { grund, ...werte } = body;
         return db(ctx).tx(nutzer!.id, async (c) => {
           const p = await aendern(ctx, c, id.data, werte);
           if (!p) throw new HttpFehler("nicht_gefunden", "Profil nicht gefunden");
-          log("info", "profil.moderieren: Profil geändert", { profil: id.data, von: nutzer!.id, felder: Object.keys(werte), grund });
+          await ctx.audit.log(c, { aktion: "moderiert", ziel: id.data, grund, details: { felder: Object.keys(werte) } });
           return p;
         });
       },
