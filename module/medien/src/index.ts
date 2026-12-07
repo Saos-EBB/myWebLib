@@ -72,7 +72,13 @@ function db(ctx: Ctx) {
 /** Dateien zuerst, dann die Zeilen: bricht es dazwischen ab, holt der nächste Lauf den Rest (idempotent). */
 async function loescheMedien(rows: readonly Pick<Zeile, "id" | "varianten">[], ctx: Ctx): Promise<void> {
   for (const r of rows) await speicher(ctx).loeschen(r.id, [ORIGINAL, ...Object.keys(r.varianten)]);
-  if (rows.length) await db(ctx).tx(null, (c) => c.query("DELETE FROM medien WHERE id = ANY($1::uuid[])", [rows.map((r) => r.id)]));
+  if (!rows.length) return;
+  // Event je tatsächlich gelöschter Zeile in derselben tx: Hörer (z. B. profil) räumen ihre Verweise weg. Läuft
+  // das Löschen zweimal (Wiederholung), gibt es keine Zeile mehr und kein zweites Event.
+  await db(ctx).tx(null, async (c) => {
+    const del = await c.query<{ id: string; besitzer: string }>("DELETE FROM medien WHERE id = ANY($1::uuid[]) RETURNING id, besitzer", [rows.map((r) => r.id)]);
+    for (const r of del.rows) await ctx.events.senden(c, "medien.geloescht", { id: r.id, besitzer: r.besitzer });
+  });
 }
 
 async function loescheVon(personId: string, ctx: Ctx): Promise<void> {
@@ -105,6 +111,8 @@ export default defineModul({
     sendet: {
       // Erst wenn die Varianten fertig sind: Hörer können das Medium sofort anzeigen.
       "medien.hochgeladen": z.object({ id: z.uuid(), besitzer: z.uuid(), varianten: z.array(z.string()) }),
+      // Medium samt Dateien weg (Besitzer löscht, Konto gelöscht). Danach liefert /medien/<id>/… 404.
+      "medien.geloescht": z.object({ id: z.uuid(), besitzer: z.uuid() }),
     },
     hoert: {
       "konto.geloescht": async (daten, ctx) => {

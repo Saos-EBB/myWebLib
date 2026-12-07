@@ -16,10 +16,14 @@ const ID = "0b8f5c1e-1111-4222-8333-444455556666";
 
 /** Hört medien.hochgeladen, um zu prüfen, dass das Event nach dem Job ankommt. */
 const gehoert: string[] = [];
+const geloescht: string[] = [];
 const hoerer = defineModul({
   name: "hoerer", version: "0.1.0", zweck: "Test-Hörer.", braucht: [], rechte: [], routen: () => [], migrationen: [], ui: {},
   daten: "keine", smoke: async () => {},
-  events: { hoert: { "medien.hochgeladen": async (d) => { gehoert.push(z.object({ id: z.string() }).parse(d).id); } } },
+  events: { hoert: {
+    "medien.hochgeladen": async (d) => { gehoert.push(z.object({ id: z.string() }).parse(d).id); },
+    "medien.geloescht": async (d) => { geloescht.push(z.object({ id: z.string() }).parse(d).id); },
+  } },
 });
 
 describe("medien: Speicher datei", () => {
@@ -174,6 +178,8 @@ describe("medien gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, 
     assert.equal((await als("bert", "DELETE")).status, 404);
     assert.equal((await fetch(`${basis}/api/medien/kaputt`, { headers: { "x-test": "anna" } })).status, 404);
     assert.equal((await als("anna", "DELETE")).status, 204);
+    for (let i = 0; i < 100 && !geloescht.includes(id); i++) await new Promise((ok) => setTimeout(ok, 50));
+    assert.deepEqual(geloescht.filter((x) => x === id), [id], "medien.geloescht genau einmal");
     assert.equal((await als("anna")).status, 404);
     assert.equal((await fetch(`${basis}/medien/${id}/klein`)).status, 404);
     assert.ok(!readdirSync(wurzel).includes(id));
@@ -219,6 +225,11 @@ describe("medien gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, 
     await medien.events!.hoert!["konto.geloescht"]!({ id: BESITZER }, ctx); // idempotent
     assert.deepEqual(await medien.export!(BESITZER, ctx), []);
     assert.equal((await fetch(`${basis}/medien/${meins}/klein`)).status, 404);
+    // Zweimal gelöscht (Wiederholung), trotzdem genau ein Event; das fremde Medium bekommt keins.
+    for (let i = 0; i < 400 && !geloescht.includes(meins); i++) await new Promise((ok) => setTimeout(ok, 50));
+    await new Promise((ok) => setTimeout(ok, 300));
+    assert.deepEqual(geloescht.filter((x) => x === meins), [meins]);
+    assert.ok(!geloescht.includes(fremd));
     assert.ok(!readdirSync(wurzel).includes(meins));
     assert.equal((await fetch(`${basis}/medien/${fremd}/klein`)).status, 200);
   });
