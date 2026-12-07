@@ -15,7 +15,7 @@ import { authentifiziere, KONTO, kontoModul, type KontoConfig } from "./konto";
 import { dsgvoModul } from "./dsgvo";
 import { Altcha } from "./http/formularschutz";
 import { baueTexte, formatiere, SPRACHE, TexteSchema, texteRoute, type TexteErgebnis } from "./texte";
-import { baueTheme, themeRoute, ThemeSchema, type ThemeErgebnis } from "./theme";
+import { baueTheme, kontrastWarnungen, themeRoute, ThemeSchema, type ThemeErgebnis } from "./theme";
 import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
 
 /**
@@ -125,6 +125,8 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   if (fehler.length) throw new KernelStartFehler(fehler);
   const tenant = t.data!;
   const theme = baueTheme(th.data);
+  // k12: zu wenig Kontrast ist eine Warnung, kein Startfehler (Mandant soll trotzdem online gehen).
+  for (const w of kontrastWarnungen(theme)) log("warn", "Kontrast zu schwach", { theme: w });
 
   // 3. Reihenfolge (wirft bei unbekanntem, fehlendem braucht, Zyklus)
   // Kernel-Module sind immer aktiv und stehen vorne; Module dürfen sie trotzdem in braucht nennen.

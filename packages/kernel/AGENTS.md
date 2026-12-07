@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -105,6 +105,7 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - `schriften: [{ familie, datei: "/fonts/x.woff2", gewicht?, stil? }]` → `@font-face` mit `font-display: swap`, nur selbst gehostet.
 - `GET /api/kernel/theme.css` (öffentlich, `Cache-Control: public, max-age=300`, ETag/304), `kernel.theme.css`. Ohne Flackern: per `<link>` im `<head>`, hell/dunkel über `prefers-color-scheme`, `<html data-look>` überschreibt, kein Skript nötig.
 - Host: `new Antwort(status, Buffer, { "Content-Type": … })` sendet rohe Bytes.
+- Kontrast beim Start (WCAG AA 4,5:1, beide Looks, nur Hex): `text`, `text-soft`, `accent`, `glow` auf `bg`, `on-accent` auf `accent`. Zu schwach → `log("warn", "Kontrast zu schwach")` je Paar, Start läuft weiter. `kontrastWarnungen(theme)` für Tests.
 - Alte S4-`tenant.json` (`theme.default`, `--color-*`) passt nicht: bei der Umstellung (u03) umschreiben.
 
 ## Texte (`src/texte.ts`, Handoff k12)

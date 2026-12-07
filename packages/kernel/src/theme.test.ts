@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { erstelleHost } from "./http/host";
 import { KernelStartFehler, ladeKernel } from "./kernel";
-import { baueTheme } from "./theme";
+import { baueTheme, kontrast, kontrastWarnungen } from "./theme";
 
 describe("Theme (k12)", () => {
   test("Standard: alle Tokens, hell als :root, dunkel per prefers-color-scheme und data-look", () => {
@@ -59,5 +59,26 @@ describe("Theme (k12)", () => {
       await host.stoppen();
       await k.stoppen();
     }
+  });
+});
+
+describe("Kontrast (k12)", () => {
+  test("Standard-Theme hat keine Warnung; schwacher Akzent und on-accent → Startwarnung je Look, Start läuft weiter", async () => {
+    assert.deepEqual(kontrastWarnungen(baueTheme()), []);
+    assert.equal(kontrast("#000000", "#ffffff").toFixed(1), "21.0");
+    assert.equal(kontrast("#777777", "#ffffff").toFixed(2), "4.48");
+    const log: { stufe: string; nachricht: string; daten?: Record<string, unknown> }[] = [];
+    const k = await ladeKernel({
+      manifeste: [], tenant: { module: {}, theme: { tokens: { accent: "#ffd23f", "on-accent": "#ffffff" }, dunkel: { accent: "#ffd23f", "on-accent": "#fff" } } },
+      log: (stufe, nachricht, daten) => log.push({ stufe, nachricht, daten }),
+    });
+    const w = log.filter((l) => l.stufe === "warn").map((l) => String(l.daten?.theme));
+    assert.deepEqual(w, [
+      "theme hell: accent (#ffd23f) auf bg (#f7f7f5) hat Kontrast 1.35:1, nötig 4.5:1",
+      "theme hell: on-accent (#ffffff) auf accent (#ffd23f) hat Kontrast 1.44:1, nötig 4.5:1",
+      "theme dunkel: on-accent (#fff) auf accent (#ffd23f) hat Kontrast 1.44:1, nötig 4.5:1",
+    ]);
+    assert.ok(k.theme.css.includes("--accent:#ffd23f"));
+    await k.stoppen();
   });
 });
