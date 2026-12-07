@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { Altcha, clientIp, Ratenbremse } from "./formularschutz";
 import { lastmesser, type Lastschutz, STANDARD_LASTSCHUTZ } from "./lastschutz";
 import { ZodError } from "zod";
 import { HttpFehler, fehlerKoerper } from "./fehler";
@@ -48,6 +49,8 @@ export interface HostOptionen {
   readonly limits?: Partial<Limits>;
   /** k13: Schotten je Routenklasse und Lastabwurf bei blockierter Event-Loop. */
   readonly lastschutz?: Partial<Lastschutz>;
+  /** k13: Pflicht, sobald eine Route `altcha` hat. */
+  readonly altcha?: Altcha;
 }
 
 export interface Limits {
@@ -164,6 +167,10 @@ export function erstelleHost(opt: HostOptionen): Host {
   for (const r of opt.router.routen) {
     if (r.klasse !== undefined && schutz.schotten[r.klasse] === undefined) throw new Error(`${r.methode} ${r.pfad}: Klasse '${r.klasse}' hat kein Schott (lastschutz.schotten)`);
   }
+  for (const r of opt.router.routen) {
+    if (r.altcha && !opt.altcha) throw new Error(`${r.methode} ${r.pfad}: Route verlangt Altcha, aber der Host hat keins`);
+  }
+  const bremse = new Ratenbremse();
   const belegt = new Map<string, number>();
   const messer = lastmesser(schutz.messIntervallMs);
 
@@ -193,7 +200,18 @@ export function erstelleHost(opt: HostOptionen): Host {
   }
 
   async function bearbeiteRoute(req: IncomingMessage, res: ServerResponse, requestId: string, route: Route<any, any>, params: Readonly<Record<string, string>>, url: URL): Promise<void> {
+    if (route.rate) {
+      const warten = bremse.zaehle(`${route.methode} ${route.pfad} ${clientIp(req)}`, route.rate);
+      if (warten) {
+        res.setHeader("Retry-After", String(warten));
+        throw new HttpFehler("zu_viele", "Zu viele Anfragen, bitte später nochmal");
+      }
+    }
     if (SCHREIBEND.has(route.methode)) pruefeUrsprung(req, erlaubt);
+    if (route.altcha) {
+      const l = req.headers["x-altcha"];
+      if (!opt.altcha!.pruefe(typeof l === "string" ? l : undefined)) throw new HttpFehler("altcha", "Prüfung fehlt oder ist ungültig");
+    }
 
     let nutzer: Nutzer | null = null;
     if (!route.oeffentlich || opt.authentifiziere) nutzer = (await opt.authentifiziere?.(req)) ?? null;

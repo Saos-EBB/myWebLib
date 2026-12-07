@@ -12,6 +12,7 @@ import { erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
 import type { IncomingMessage } from "node:http";
 import type { Nutzer } from "./http/host";
 import { authentifiziere, KONTO, kontoModul, type KontoConfig } from "./konto";
+import { Altcha } from "./http/formularschutz";
 import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
 
 /**
@@ -53,6 +54,8 @@ export interface Kernel {
   readonly ablaufplan: Ablaufplan;
   /** Für erstelleHost: Session-Cookie → Nutzer (k05). */
   authentifiziere(req: IncomingMessage): Promise<Nutzer | null>;
+  /** k13: aus KERNEL_ALTCHA_SCHLUESSEL, für erstelleHost({ altcha }). Aufgabe unter GET /api/kernel/altcha. */
+  readonly altcha: Altcha | undefined;
   /** k14: smoke() aller Module in Startreihenfolge, auch unter POST /api/kernel/smoke (Recht kernel.admin). */
   smoke(timeoutMs?: number): Promise<SmokeBericht>;
   stoppen(): Promise<void>;
@@ -157,6 +160,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   const pools: ModuleDb[] = [];
   let queue: Queue | undefined;
   let ablaufplan: Ablaufplan | undefined;
+  let altcha: Altcha | undefined;
   try {
     for (const { module: m, after } of reihenfolge) {
       const db = opt.db ? new ModuleDb({ url: opt.db.modulUrl, module: m.name, moduleSecret: opt.db.moduleSecret }) : undefined;
@@ -193,6 +197,17 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     // f01: aktive Module und Navigation fürs Frontend
     router.add(uiRoute(geladen.map((g) => g.manifest)));
     router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
+    // k13: Altcha nur mit Schlüssel; eine Route mit altcha ohne Schlüssel startet nicht.
+    const altchaSchluessel = env.KERNEL_ALTCHA_SCHLUESSEL;
+    if (altchaSchluessel) {
+      if (altchaSchluessel.length < 32) throw new KernelStartFehler(["KERNEL_ALTCHA_SCHLUESSEL braucht mindestens 32 Zeichen"]);
+      altcha = new Altcha({ schluessel: altchaSchluessel });
+      const a = altcha;
+      router.add({ methode: "GET", pfad: "/api/kernel/altcha", oeffentlich: true, rate: { max: 30, fensterSek: 60 }, handler: () => a.aufgabe() });
+    } else {
+      const mit = router.routen.filter((r) => r.altcha).map((r) => `${r.methode} ${r.pfad}`);
+      if (mit.length) throw new KernelStartFehler([`KERNEL_ALTCHA_SCHLUESSEL fehlt, gebraucht von ${mit.join(", ")}`]);
+    }
     if (opt.ablaufplanDatei) await writeFile(opt.ablaufplanDatei, ablaufplan.markdown);
     // 8. Queue, Cron, Event-Verteiler (k04)
     if (opt.db && opt.queue !== false) queue = await starteQueue({ kernelUrl: opt.db.kernelUrl, module: geladen, log, zeitzone: opt.zeitzone });
@@ -211,6 +226,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     rechte,
     queue,
     ablaufplan: ablaufplan!,
+    altcha,
     authentifiziere: (req) => authentifiziere(kontoKontext, req, rechte),
     smoke: (timeoutMs) => fuehreSmokeAus(geladen, timeoutMs),
     async stoppen() {

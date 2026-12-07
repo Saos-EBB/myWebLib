@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritte 1–2 (k05: Nutzer, Sitzungen, Login, Setup, Rollen). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritte 1–2 (k05: Nutzer, Sitzungen, Login, Setup, Rollen). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -72,6 +72,12 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Route kann `klasse` haben (z. B. `export`, `webhook`), ohne Angabe `standard`. `erstelleHost({ lastschutz: { schotten: { standard: 200, export: 2 } } })`: Schott voll → sofort 503 `ueberlastet` mit `Retry-After: 1` und `Connection: close`, andere Klassen laufen weiter. Klasse ohne Schott → Fehler beim Erstellen des Hosts.
 - Lastabwurf: ein Timer misst, wie spät er feuert. Hängt die Event-Loop länger als `maxLagMs` (500), bekommen neue Anfragen 503, bis sie wieder läuft. Geprüft vor Auth und Body.
 - `new Fehlerbremse(name, { schwelle: 5, pauseMs: 30000 })`, `aufruf(fn)`: nach `schwelle` Fehlern in Folge sofort 503 statt Timeout, nach der Pause ein Probeaufruf. Für externe Dienste (SMTP, Zahlung, LLM). Pro Prozess im Speicher.
+
+## Formulare (`src/http/formularschutz.ts`, Handoff k13)
+- Route `rate: { max, fensterSek }`: je Browser-Adresse, sonst 429 `zu_viele` mit `Retry-After`. Adresse = Socket; ist der Socket lokal (Caddy), der **letzte** `X-Forwarded-For`-Eintrag. Im Speicher, feste Fenster.
+- Route `altcha: true`: verlangt Header `X-Altcha` (Base64-JSON der Lösung), jede Lösung gilt einmal, sonst 400 `altcha`. Aufgabe: `GET /api/kernel/altcha` (öffentlich, 30/min).
+- Schlüssel `KERNEL_ALTCHA_SCHLUESSEL` (min. 32 Zeichen). Fehlt er und eine Route will Altcha → Kernel startet nicht. Die App gibt `kernel.altcha` an `erstelleHost({ altcha })`.
+- Format nach Altcha v1 (SHA-256, HMAC, `?expires=` im salt). Mit dem echten Widget noch nicht geprüft.
 
 ## Grenzen (bewusst)
 - Migrationen laufen als `mylib_migrator` mit CREATEROLE: eine Migration könnte Rollen anlegen. Sie werden reviewt wie Code.

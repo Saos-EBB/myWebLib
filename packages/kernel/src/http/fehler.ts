@@ -4,6 +4,7 @@
  */
 export const FEHLER = {
   ungueltig: 400,
+  altcha: 400,
   json_kaputt: 400,
   nicht_angemeldet: 401,
   verboten: 403,
@@ -12,6 +13,7 @@ export const FEHLER = {
   methode_falsch: 405,
   zu_gross: 413,
   medientyp: 415,
+  zu_viele: 429,
   intern: 500,
   ueberlastet: 503,
 } as const;
