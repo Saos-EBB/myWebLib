@@ -13,6 +13,7 @@ import type { IncomingMessage } from "node:http";
 import type { Nutzer } from "./http/host";
 import { authentifiziere, KONTO, kontoModul, passwortStimmt, type KontoConfig } from "./konto";
 import { dsgvoModul } from "./dsgvo";
+import { erstelleVerzeichnis, verzeichnisRoute, type Verarbeitungsverzeichnis } from "./dsgvo/verzeichnis";
 import { Altcha } from "./http/formularschutz";
 import { baueTexte, formatiere, SPRACHE, TexteSchema, texteRoute, type TexteErgebnis } from "./texte";
 import { baueTheme, kontrastWarnungen, themeRoute, ThemeSchema, type ThemeErgebnis } from "./theme";
@@ -59,6 +60,8 @@ export interface Kernel {
   readonly queue: Queue | undefined;
   /** k03: aus den geladenen Modulen erzeugt, auch unter GET /api/kernel/ablaufplan (Recht kernel.admin). */
   readonly ablaufplan: Ablaufplan;
+  /** k06: Art. 30 aus den daten-Blöcken, auch unter GET /api/kernel/verarbeitungsverzeichnis (Recht kernel.admin). */
+  readonly verarbeitungsverzeichnis: Verarbeitungsverzeichnis;
   /** Für erstelleHost: Session-Cookie → Nutzer (k05). */
   authentifiziere(req: IncomingMessage): Promise<Nutzer | null>;
   /** k13: aus KERNEL_ALTCHA_SCHLUESSEL, für erstelleHost({ altcha }). Aufgabe unter GET /api/kernel/altcha. */
@@ -185,6 +188,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   const pools: ModuleDb[] = [];
   let queue: Queue | undefined;
   let ablaufplan: Ablaufplan | undefined;
+  let verzeichnis: Verarbeitungsverzeichnis | undefined;
   let altcha: Altcha | undefined;
   try {
     for (const { module: m, after } of reihenfolge) {
@@ -226,6 +230,9 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     const slug = typeof tenant.slug === "string" ? tenant.slug : undefined;
     ablaufplan = erstelleAblaufplan(geladen, slug ? `Ablaufplan ${slug}` : "Ablaufplan");
     router.add(ablaufplanRoute(ablaufplan));
+    // k06: Verarbeitungsverzeichnis aus den daten-Blöcken
+    verzeichnis = erstelleVerzeichnis(geladen);
+    router.add(verzeichnisRoute(verzeichnis));
     // f01: aktive Module und Navigation fürs Frontend
     router.add(uiRoute(geladen.map((g) => g.manifest), typeof tenant.layout === "string" ? tenant.layout : undefined));
     router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
@@ -260,6 +267,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     rechte,
     queue,
     ablaufplan: ablaufplan!,
+    verarbeitungsverzeichnis: verzeichnis!,
     altcha,
     theme,
     texte,

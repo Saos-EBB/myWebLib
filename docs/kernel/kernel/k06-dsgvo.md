@@ -19,6 +19,10 @@ Aus den `daten`-Blöcken aller Module entstehen Auskunft (Art. 15), Löschung (A
 3. Lösch-Ablauf
 4. Verarbeitungsverzeichnis
 
+## Stand
+
+Fertig: Schritt 1 #79, 2 #81, 3 #89, 4 im PR „DSGVO Schritt 4“. Gebaut als Kernel-Modul `dsgvo` (`packages/kernel/src/dsgvo`), Details in `packages/kernel/AGENTS.md`. Offen: Mail mit Download-Link (braucht k10), Löschen durch Admin.
+
 ## Abnahme
 
 - `npm run typecheck && npm test` grün, Tests gegen echtes Postgres wo DB im Spiel ist

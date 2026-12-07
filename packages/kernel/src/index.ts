@@ -24,3 +24,4 @@ export { baueTheme, kontrast, kontrastWarnungen, MIN_KONTRAST, themeRoute, Theme
 export { baueTexte, formatiere, texteRoute, woerterbuch, TexteSchema, type Texte, type TexteErgebnis } from "./texte";
 export { dsgvoModul, DSGVO, Einwilligung, sammleExport, loescheUeberall, EXPORT_TAGE, type DsgvoOptionen, type DsgvoModulInfo } from "./dsgvo";
 export { zip, type ZipDatei } from "./dsgvo/zip";
+export { erstelleVerzeichnis, verzeichnisRoute, loeschfrist, type Verarbeitungsverzeichnis, type VerzeichnisEintrag } from "./dsgvo/verzeichnis";

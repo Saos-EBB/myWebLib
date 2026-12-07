@@ -201,3 +201,31 @@ describe("DSGVO: Löschen gegen Postgres", { skip }, () => {
     assert.deepEqual(geloescht, [{ id }]);
   });
 });
+
+describe("Verarbeitungsverzeichnis (Art. 30)", () => {
+  test("aus allen aktiven Modulen, nur mit kernel.admin", async () => {
+    const shop = defineModul({
+      name: "shop", version: "0.1.0", zweck: "Verkauft.", braucht: [], rechte: [], routen: () => [], migrationen: [], ui: {},
+      daten: [{ tabelle: "bestellungen", personenbezug: ["name", "adresse|plz"], zweck: "Vertrag", aufbewahrung: "gesetzlich" },
+              { tabelle: "warenkorb", personenbezug: ["artikel"], zweck: "Einkauf", aufbewahrung: { tage: 30 } }],
+      export: async () => ({}), loeschen: async () => {}, smoke: async () => {},
+    });
+    const k = await ladeKernel({ manifeste: [shop, defineModul({ ...shop, name: "aus", daten: "keine", export: undefined, loeschen: undefined })], tenant: { module: { shop: {} } }, log: () => {} });
+    const v = k.verarbeitungsverzeichnis;
+    assert.deepEqual(v.eintraege.map((e) => e.tabelle), [
+      "konto.nutzer", "konto.nutzer_rollen", "konto.totp", "konto.anmelde_tickets", "konto.passkeys", "konto.sitzungen",
+      "dsgvo.exporte", "dsgvo.loeschauftraege", "dsgvo.einwilligungen", "shop.bestellungen", "shop.warenkorb"]);
+    assert.match(v.markdown, /\| shop \| `shop.warenkorb` \| Einkauf \| artikel \| 30 Tage \|/);
+    assert.match(v.markdown, /adresse\\\|plz/, "| in Zellen escapt");
+    let rechte = new Set<string>();
+    const host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: async () => ({ id: "u", rechte }) });
+    const u = `http://127.0.0.1:${(await host.starten(0)).port}/api/kernel/verarbeitungsverzeichnis`;
+    try {
+      assert.equal((await fetch(u)).status, 403);
+      rechte = new Set(["kernel.admin"]);
+      assert.equal((await (await fetch(u)).json()).eintraege.length, 11);
+    } finally {
+      await host.stoppen();
+    }
+  });
+});
