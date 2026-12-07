@@ -7,3 +7,4 @@ export { Navigation, aktiverEintrag, type NavEintrag } from "./navigation.js";
 export { AdminShell, AdminStart, kernelAdmin, sichtbareAdmin } from "./admin.js";
 export type { AdminEintrag, AdminQuelle, AdminSeiteDef } from "./seiten.js";
 export * from "./atome/index.js";
+export { Bloecke, BlockRegistryProvider, ladeBloecke, useBlockRegistry, type BlockDef, type BlockInstanz, type BlockQuelle, type BlockRegistry } from "./bloecke.js";

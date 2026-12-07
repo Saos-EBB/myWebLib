@@ -50,6 +50,13 @@ try {
   assert.equal(await seite.locator("h1").textContent(), "Nicht gefunden", "Seite des inaktiven Moduls shop nicht erreichbar");
   assert.deepEqual(konsole.filter((k) => /Modul/.test(k)), []);
 
+  // Blöcke: Registry aus aktivem Modul, kaputter und unbekannter Block fallen weg, der Rest steht
+  await seite.goto(`${basis}/blog/seite`);
+  await seite.getByRole("heading", { name: "Blockseite" }).waitFor();
+  assert.deepEqual(await seite.locator("blockquote").allTextContents(), ["Erster Block", "Letzter Block"]);
+  assert.ok(konsole.some((k) => k.includes("'blog.kaputt' wirft")), "kaputter Block gemeldet");
+  assert.ok(konsole.some((k) => k.includes("Typ 'shop.banner' unbekannt")), "Block eines inaktiven Moduls unbekannt");
+
   // Wächter: Gast → Anmeldung mit zurueck, Leser → Kein Zugriff, Autor → Seite + Navigation mit Recht
   await seite.goto(`${basis}/blog/neu`);
   await seite.getByRole("heading", { name: "Anmelden" }).waitFor();
@@ -137,7 +144,7 @@ try {
     }
   }
   console.log(`Kontraste: ${kontraste.join(", ")}`);
-  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor, Navigation oben/unten, Admin-Shell + Ablaufplan, Atome + 2 Paletten");
+  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor, Navigation oben/unten, Admin-Shell + Ablaufplan, Atome + 2 Paletten, Blöcke");
 } finally {
   await browser.close();
   web.kill();

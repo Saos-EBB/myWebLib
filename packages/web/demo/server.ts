@@ -3,13 +3,13 @@
 import kernel from "@mylib/kernel";
 const { defineModul, erstelleHost, ladeKernel } = kernel;
 
-const m = (name: string, rechte: string[], navigation: { label: string; pfad: string; recht?: string }[], admin?: string) => defineModul({
+const m = (name: string, rechte: string[], navigation: { label: string; pfad: string; recht?: string }[], admin?: string, bloecke?: string) => defineModul({
   name, version: "0.1.0", zweck: `Demo ${name}.`, braucht: [], rechte, routen: () => [], migrationen: [],
-  ui: { seiten: "./ui/seiten", navigation, ...(admin ? { admin } : {}) }, daten: "keine", smoke: async () => {},
+  ui: { seiten: "./ui/seiten", navigation, ...(admin ? { admin } : {}), ...(bloecke ? { bloecke } : {}) }, daten: "keine", smoke: async () => {},
 });
 const k = await ladeKernel({
   manifeste: [
-    m("blog", ["blog.schreiben", "blog.verwalten"], [{ label: "Blog", pfad: "/blog" }, { label: "Schreiben", pfad: "/blog/neu", recht: "blog.schreiben" }], "./ui/admin"),
+    m("blog", ["blog.schreiben", "blog.verwalten"], [{ label: "Blog", pfad: "/blog" }, { label: "Schreiben", pfad: "/blog/neu", recht: "blog.schreiben" }], "./ui/admin", "./ui/bloecke"),
     m("shop", [], [{ label: "Shop", pfad: "/shop" }]),
   ],
   tenant: { module: { blog: {} } }, log: () => {},

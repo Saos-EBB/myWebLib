@@ -4,7 +4,7 @@ import "@mylib/web/css/navigation.css";
 import "@mylib/web/css/admin.css";
 import "@mylib/web/css/atome.css";
 import { AtomSeite } from "./atome.tsx";
-import { Toasts, AdminShell, AdminStart, Ansicht, Navigation, RouterProvider, kernelAdmin, type AdminQuelle, SpaRouter, erstelleApi, ladeSeiten, ladeUi, quellenAusGlob, sichererZurueck } from "@mylib/web";
+import { BlockRegistryProvider, ladeBloecke, type BlockQuelle, Toasts, AdminShell, AdminStart, Ansicht, Navigation, RouterProvider, kernelAdmin, type AdminQuelle, SpaRouter, erstelleApi, ladeSeiten, ladeUi, quellenAusGlob, sichererZurueck } from "@mylib/web";
 
 let router: SpaRouter | undefined;
 const api = erstelleApi({ beiNichtAngemeldet: () => { if (router) router.zugang.value = { angemeldet: false, rechte: [] }; } });
@@ -23,15 +23,16 @@ const { seiten, admin, fehler } = await ladeSeiten({
     ) },
   ],
 });
-for (const f of fehler) console.error(f);
+const bl = await ladeBloecke({ module: ui.module, quellen: quellenAusGlob<BlockQuelle>(import.meta.glob("./module/*/ui/bloecke.tsx"), "bloecke") });
+for (const f of [...fehler, ...bl.fehler]) console.error(f);
 router = new SpaRouter(seiten, window, { anmeldePfad: "/anmelden", zugang: ui });
 router.start();
 
 createRoot(document.getElementById("app")!).render(
-  <RouterProvider router={router}>
+  <RouterProvider router={router}><BlockRegistryProvider registry={bl.registry}>
     <Navigation eintraege={[{ label: "Start", pfad: "/" }, ...ui.navigation]} />
     <main><Ansicht nichtGefunden={<h1>Nicht gefunden</h1>} verboten={<h1>Kein Zugriff</h1>}
       admin={(inhalt) => <AdminShell eintraege={admin}>{inhalt}</AdminShell>} />
     <Toasts /></main>
-  </RouterProvider>,
+  </BlockRegistryProvider></RouterProvider>,
 );

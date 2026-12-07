@@ -2,7 +2,7 @@
 
 Frontend-Stack für alle Mandanten: Vite + React (später Preact über `preact/compat`), eigener kleiner Router, State über Signals (`@preact/signals-core`). Plan: `docs/kernel/frontend/f01-vite-router.md`.
 
-Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation, Admin-Shell). f02 (`docs/kernel/frontend/f02-baukasten.md`): Schritt 1 Atome.
+Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation, Admin-Shell). f02 (`docs/kernel/frontend/f02-baukasten.md`): Schritte 1–2 (Atome, Block-Registry).
 
 ## Seiten aus Manifesten (`src/seiten.ts`)
 - Ein Modul mit `ui.seiten` im Manifest legt `<modul>/ui/seiten.tsx` an: `export const seiten: SeiteDef[] = [{ pfad, ansicht }]`.
@@ -42,6 +42,12 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 - Nur was mehrfach gebraucht wird: `Button` (`primaer|sekundaer|leise`, Standard `type="button"`), `Input` (Label, Hinweis, Fehler per id verknüpft), `Card`, `Dialog` (natives `<dialog>`/`showModal`: Fokus-Falle und Escape vom Browser), `Toasts` + `zeigeToast` (Signal-Warteschlange, max. 3, Fehler bleiben bis zum Schließen, `aria-live`).
 - Farben, Abstände, Schriften nur aus den k12-Tokens (`GET /api/kernel/theme.css` per `<link>` im `<head>`). Kein Token für Gefahr/Erfolg: Toast-Arten unterscheiden sich in Rolle und Dauer, nicht in Farbe.
 
+## Block-Registry (`src/bloecke.tsx`, f02 Schritt 2)
+- Modul mit `ui.bloecke` legt `<modul>/ui/bloecke.tsx` an: `export const bloecke: BlockDef[] = [{ typ: "<modul>.<name>", titel, ansicht }]`.
+- App: `ladeBloecke({ module: ui.module, quellen: quellenAusGlob<BlockQuelle>(import.meta.glob("…/module/*/ui/bloecke.tsx"), "bloecke") })`, dann `<BlockRegistryProvider registry>`. Nur aktive Module, Typ-Präfix = Modul, kein Typ doppelt.
+- `<Bloecke liste={[{ typ, daten }]} erlaubt? />` rendert eine Seite aus Blöcken (Registry aus dem Kontext, so importiert inhalte kein anderes Modul). Unbekannt, nicht erlaubt oder beim Rendern geworfen → Block fällt weg, `beiProblem` meldet, Rest bleibt.
+- Daten prüft das Backend (zod je Block-Typ, inhalte/studio), nicht der Renderer.
+
 ## Demo und E2E (`demo/`)
 - `demo/server.ts`: Kernel mit `blog` (aktiv) und `shop` (inaktiv), Demo-Anmeldung per Cookie `demo=autor|chef|leser`. `demo/main.tsx`: App wie oben.
 - `npm run build -w packages/web && npm run demo:build -w packages/web && npm run e2e -w packages/web`: echter Kernel + `vite preview` + Chromium. Braucht ein installiertes `playwright` (keine Paket-Abhängigkeit).
@@ -50,4 +56,4 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 `npm test -w packages/web` (Node 26, nach `build`). React wird mit `react-dom/server` geprüft, kein DOM nötig.
 
 ## Noch nicht
-Preact-Umstellung; f02 Schritte 2–4 (Block-Registry, Layouts, Token-Lint).
+Preact-Umstellung; f02 Schritte 3–4 (Layouts, Token-Lint).

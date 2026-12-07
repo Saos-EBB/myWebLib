@@ -160,7 +160,7 @@ export async function ladeSeiten(opt: LadeSeitenOptionen): Promise<{ seiten: Sei
  * `import.meta.glob('/module/* /ui/seiten.tsx')` → Modul-Name → Lader. Der Name kommt aus dem Ordner
  * vor `/ui/`. So kennt der Build alle Seiten-Dateien, geladen werden nur die der aktiven Module.
  */
-export function quellenAusGlob<Q = SeitenQuelle>(glob: Readonly<Record<string, () => Promise<unknown>>>, datei: "seiten" | "admin" = "seiten"): Record<string, Q> {
+export function quellenAusGlob<Q = SeitenQuelle>(glob: Readonly<Record<string, () => Promise<unknown>>>, datei: "seiten" | "admin" | "bloecke" | "layouts" = "seiten"): Record<string, Q> {
   const quellen: Record<string, Q> = {};
   const muster = new RegExp(`/([a-z][a-z0-9-]*)/ui/${datei}\\.[jt]sx?$`);
   for (const [pfad, lade] of Object.entries(glob)) {
