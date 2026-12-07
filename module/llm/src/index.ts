@@ -2,10 +2,12 @@ import { join } from "node:path";
 import { z } from "zod";
 import { defineModul, Fehlerbremse, type ModulKontext } from "@mylib/kernel";
 import { FakeAnbieter, type Anbieter, type Anfrage, type Ergebnis } from "./anbieter";
+import { BUCHSTABEN, cacheSchluessel, einstufPrompt, leseUrteil } from "./einstufen";
 
 /**
  * Modul `llm`: gemeinsamer Dienst für Modelle (docs/kernel/module/llm.md).
  * Schritt 1: Manifest, Anbieter-Schnittstelle, Fake-Anbieter, Lizenz-Liste, Aufruf-Protokoll (nur Metadaten).
+ * Schritt 2: Einstufen per Ein-Buchstaben-Antwort mit Urteils-Cache (nur Hash, 30 Tage).
  * Wo der Modellserver läuft, ist offen: kein Host, keine URL. Andere Module erreichen llm erst, wenn Ports entschieden sind.
  */
 
@@ -70,6 +72,30 @@ export async function rufe(ctx: Ctx, zweck: "einstufen" | "erzeugen", a: Omit<An
   }
 }
 
+export class EinstufFehler extends Error {
+  override name = "EinstufFehler";
+}
+
+/**
+ * Text einer von 2–26 Kategorien zuordnen. Gleiches Modell + gleiche Kategorien + gleicher Text → Antwort aus dem Cache,
+ * ohne Modellaufruf. Unklare Antwort → EinstufFehler (nicht gecacht).
+ */
+export async function einstufen(ctx: Ctx, text: string, labels: readonly string[]): Promise<{ label: string; ausCache: boolean }> {
+  if (labels.length < 2 || labels.length > BUCHSTABEN.length) throw new EinstufFehler(`2 bis ${BUCHSTABEN.length} Kategorien nötig`);
+  if (new Set(labels).size !== labels.length) throw new EinstufFehler("Kategorien doppelt");
+  const schluessel = cacheSchluessel(ctx.config.modelle.einstufen, labels, text);
+  const treffer = await ctx.db?.tx(null, (c) => c.query<{ label: string }>(
+    "SELECT label FROM urteile_cache WHERE schluessel = $1 AND zeit > now() - interval '30 days'", [schluessel]));
+  if (treffer?.rows[0] && labels.includes(treffer.rows[0].label)) return { label: treffer.rows[0].label, ausCache: true };
+  const { text: antwort } = await rufe(ctx, "einstufen", { nachrichten: einstufPrompt(text, labels), maxTokens: 1, temperatur: 0 });
+  const label = leseUrteil(antwort, labels);
+  if (label === null) throw new EinstufFehler("Modell hat keine gültige Kategorie geliefert");
+  await ctx.db?.tx(null, (c) => c.query(
+    "INSERT INTO urteile_cache (schluessel, label) VALUES ($1, $2) ON CONFLICT (schluessel) DO UPDATE SET label = EXCLUDED.label, zeit = now()",
+    [schluessel, label]));
+  return { label, ausCache: false };
+}
+
 async function status(ctx: Ctx) {
   const { anbieter, bremse } = laufzeit(ctx);
   let geladen: string[] | null = null;
@@ -106,14 +132,25 @@ export default defineModul({
   migrationen: join(__dirname, "../sql"),
   ui: {},
   jobs: {
-    // Protokoll nur 90 Tage.
+    // Protokoll 90 Tage, Urteile 30 Tage.
     aufraeumen: {
       cron: "41 4 * * *",
-      handler: async (_d, ctx) => { await ctx.db?.tx(null, (c) => c.query("DELETE FROM aufrufe WHERE zeit < now() - interval '90 days'")); },
+      handler: async (_d, ctx) => {
+        await ctx.db?.tx(null, async (c) => {
+          await c.query("DELETE FROM aufrufe WHERE zeit < now() - interval '90 days'");
+          await c.query("DELETE FROM urteile_cache WHERE zeit < now() - interval '30 days'");
+        });
+      },
     },
   },
-  // Das Protokoll enthält weder Text noch Nutzer-ID. Der Urteils-Cache (Schritt 2) speichert nur Hashes.
-  daten: "keine",
+  // Das Protokoll enthält weder Text noch Nutzer-ID. Der Cache enthält einen Hash des Textes (für das
+  // Verarbeitungsverzeichnis aufgeführt), aber keine Nutzer-ID: einer Person zuordnen lässt er sich nicht, also gibt es
+  // nichts zu exportieren oder gezielt zu löschen. Er verfällt nach 30 Tagen.
+  daten: [
+    { tabelle: "urteile_cache", personenbezug: ["Hash des eingestuften Textes, kein Klartext"], zweck: "Wiederholte Einstufung sparen", aufbewahrung: { tage: 30 } },
+  ],
+  export: async () => [],
+  loeschen: async () => {},
   smoke: async (ctx) => {
     const s = await status(ctx);
     if (!s.erreichbar) throw new Error(`Modellserver nicht erreichbar: ${s.fehler}`);

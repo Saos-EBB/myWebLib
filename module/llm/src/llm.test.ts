@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { erstelleHost, ladeKernel, modulImporte, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
-import llm, { ERLAUBTE_MODELLE, rufe, setzeAnbieter, type LlmConfig } from "./index";
+import llm, { einstufen, ERLAUBTE_MODELLE, rufe, setzeAnbieter, type LlmConfig } from "./index";
+import { cacheSchluessel, einstufPrompt, leseUrteil } from "./einstufen";
 import { FakeAnbieter } from "./anbieter";
 
 const ohneDb = async (config: unknown = {}) => {
@@ -52,6 +53,34 @@ describe("llm ohne DB", () => {
   });
 });
 
+describe("llm: Einstufen", () => {
+  test("Prompt: Buchstaben-Liste, Text als Nutzer, Antwort angefangen", () => {
+    const p = einstufPrompt("Kauf jetzt!", ["spam", "ok"]);
+    assert.match(p[0]!.text, /A\) spam\nB\) ok$/);
+    assert.deepEqual(p.slice(1), [{ rolle: "nutzer", text: "Kauf jetzt!" }, { rolle: "assistent", text: "Kategorie:" }]);
+  });
+  test("Antwort lesen: Buchstabe, Klein, Klammer; außerhalb, Wort, leer → null", () => {
+    const l = ["spam", "ok", "unklar"];
+    for (const [a, e] of [["A", "spam"], [" b", "ok"], ["(C)", "unklar"], ["B) ok", "ok"], ["D", null], ["Ja", null], ["", null], ["1", null]] as const) {
+      assert.equal(leseUrteil(a, l), e, JSON.stringify(a));
+    }
+  });
+  test("Cache-Schlüssel hängt an Modell, Reihenfolge der Kategorien und Text", () => {
+    const k = cacheSchluessel("m", ["a", "b"], "t");
+    assert.equal(k.length, 32);
+    assert.ok(!k.equals(cacheSchluessel("m", ["b", "a"], "t")));
+    assert.ok(!k.equals(cacheSchluessel("n", ["a", "b"], "t")));
+    assert.ok(!k.equals(cacheSchluessel("m", ["a", "b"], "t2")));
+  });
+  test("ohne DB: Fake-Antwort wird zum Label, unklar wirft, falsche Kategorien werfen", async () => {
+    const ctx = await ohneDb({ anbieter: { art: "fake", antworten: { "Kauf jetzt!": "A", "Hallo": "Vielleicht" } } });
+    assert.deepEqual(await einstufen(ctx, "Kauf jetzt!", ["spam", "ok"]), { label: "spam", ausCache: false });
+    await assert.rejects(einstufen(ctx, "Hallo", ["spam", "ok"]), /keine gültige Kategorie/);
+    await assert.rejects(einstufen(ctx, "x", ["nur eine"]), /2 bis 26/);
+    await assert.rejects(einstufen(ctx, "x", ["a", "a"]), /doppelt/);
+  });
+});
+
 describe("llm gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, () => {
   let t: TestDb;
   let k: Kernel;
@@ -92,10 +121,33 @@ describe("llm gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, () 
     assert.equal((await fetch(`${basis}/api/llm/status`)).status, 401);
   });
 
-  test("Aufräumen löscht nur Einträge älter als 90 Tage", async () => {
-    await admin("UPDATE llm.aufrufe SET zeit = now() - interval '91 days' WHERE zweck = 'einstufen'", "llm_test");
+  test("Einstufen mit Cache: zweite Frage ohne Modellaufruf, nur Hash in der DB, unklare Antwort nicht gecacht", async () => {
+    let aufrufe = 0;
+    const fake = new FakeAnbieter({ antworten: { "Gewinne ein iPhone, GEHEIM!": "A", "???": "x" } });
+    setzeAnbieter(ctx, { art: "fake", modelle: () => fake.modelle(), erzeugen: (a) => { aufrufe++; return fake.erzeugen(a); } });
+    const labels = ["spam", "ok"];
+    assert.deepEqual(await einstufen(ctx, "Gewinne ein iPhone, GEHEIM!", labels), { label: "spam", ausCache: false });
+    assert.deepEqual(await einstufen(ctx, "Gewinne ein iPhone, GEHEIM!", labels), { label: "spam", ausCache: true });
+    assert.equal(aufrufe, 1);
+    // Andere Reihenfolge = andere Buchstaben = neuer Aufruf
+    assert.deepEqual(await einstufen(ctx, "Gewinne ein iPhone, GEHEIM!", ["ok", "spam"]), { label: "ok", ausCache: false });
+    assert.equal(aufrufe, 2);
+    await assert.rejects(einstufen(ctx, "???", labels));
+    await assert.rejects(einstufen(ctx, "???", labels));
+    assert.equal(aufrufe, 4);
+    const dump = await admin("SELECT row_to_json(u)::text AS z FROM llm.urteile_cache u", "llm_test");
+    assert.equal(dump.rows.length, 2);
+    for (const r of dump.rows) assert.ok(!/GEHEIM|iPhone/.test(r.z), r.z);
+    assert.deepEqual(await llm.export!("9c8f5c1e-1111-4222-8333-444455556666", ctx), []);
+  });
+
+  test("Aufräumen: Protokoll nach 90, Urteile nach 30 Tagen", async () => {
+    await admin("UPDATE llm.aufrufe SET zeit = now() - interval '91 days' WHERE zweck = 'erzeugen'", "llm_test");
+    await admin("UPDATE llm.urteile_cache SET zeit = now() - interval '31 days' WHERE label = 'ok'", "llm_test");
     await llm.jobs!.aufraeumen!.handler({}, ctx);
-    const { rows } = await admin("SELECT zweck FROM llm.aufrufe", "llm_test");
-    assert.deepEqual(rows.map((r: { zweck: string }) => r.zweck), ["erzeugen"]);
+    const a = await admin("SELECT DISTINCT zweck FROM llm.aufrufe", "llm_test");
+    assert.deepEqual(a.rows.map((r: { zweck: string }) => r.zweck), ["einstufen"]);
+    const u = await admin("SELECT label FROM llm.urteile_cache", "llm_test");
+    assert.deepEqual(u.rows.map((r: { label: string }) => r.label), ["spam"]);
   });
 });
