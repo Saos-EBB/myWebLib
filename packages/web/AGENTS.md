@@ -72,3 +72,7 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 
 ## Noch nicht
 Preact-Umstellung.
+
+## Echtzeit (`src/echtzeit.ts`, Handoff k08)
+- `verbindeEchtzeit()` öffnet `EventSource` auf `/api/kernel/echtzeit`, `auf((event, daten) => …)` hört auf alles, `schliessen()`. Reconnect mit `Last-Event-ID` macht der Browser.
+- `AdminShell` verbindet sich selbst (abschalten: `alarme={false}`) und zeigt `<modul>.alarm`-Events mit `{ text, art? }` als Toast, der stehen bleibt. Die App muss `<Toasts />` rendern.

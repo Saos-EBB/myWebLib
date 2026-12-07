@@ -10,4 +10,5 @@ export * from "./atome/index.js";
 export { Bloecke, BlockRegistryProvider, ladeBloecke, useBlockRegistry, type BlockDef, type BlockInstanz, type BlockQuelle, type BlockRegistry } from "./bloecke.js";
 export { ladeLayouts, StandardLayout, waehleLayout, type LayoutDef, type LayoutProps, type LayoutQuelle, type LayoutRegistry } from "./layouts.js";
 export { AuditSeite, EinstellungenSeite, auditQuery, feldArt, wertAusEingabe, type AuditEintrag, type AuditFilter, type EinstellungsFeld, type EinstellungsModul, type FeldArt } from "./kernel-admin.js";
+export { alarmText, hoereAlarme, verbindeEchtzeit, type EchtzeitHoerer, type EchtzeitVerbindung, type Quelle } from "./echtzeit.js";
 export { ZustimmungsHinweis, type OffeneZustimmung } from "./zustimmung.js";

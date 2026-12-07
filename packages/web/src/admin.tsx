@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiFehler, erstelleApi, type Api } from "./api.js";
 import { aktiverEintrag } from "./navigation.js";
+import { hoereAlarme, verbindeEchtzeit } from "./echtzeit.js";
 import { Link, useRouter, useWert } from "./react.js";
 import type { AdminEintrag, AdminSeiteDef } from "./seiten.js";
 import { AuditSeite, EinstellungenSeite } from "./kernel-admin.js";
@@ -15,8 +16,15 @@ export function sichtbareAdmin(eintraege: readonly AdminEintrag[], rechte: reado
  * daneben der Inhalt. Es gibt kein Admin-Modul: jedes Modul hängt seine Seiten über `ui.admin` ein.
  * CSS: `@mylib/web/css/admin.css`.
  */
-export function AdminShell({ eintraege, children }: { eintraege: readonly AdminEintrag[]; children: ReactNode }) {
+export function AdminShell({ eintraege, children, alarme = true }: { eintraege: readonly AdminEintrag[]; children: ReactNode; alarme?: boolean }) {
   const router = useRouter();
+  // k08: Live-Alarme der Module (<modul>.alarm) als Toast, solange die Verwaltung offen ist. Toasts rendert die App (<Toasts />).
+  useEffect(() => {
+    if (!alarme || typeof EventSource === "undefined") return;
+    const e = verbindeEchtzeit();
+    hoereAlarme(e);
+    return () => e.schliessen();
+  }, [alarme]);
   const { rechte } = useWert(router.zugang);
   const { pfad } = useWert(router.ort);
   const sichtbar = sichtbareAdmin(eintraege, rechte);

@@ -55,9 +55,9 @@ describe("Echtzeit SSE (k08)", () => {
       e.an({ nutzer: "bert" }, "chat.neu", { text: "nur für bert" });
       e.an({ recht: "shop.admin" }, "shop.alarm", { art: "case_opened", orderId: "o1" });
       e.an({ nutzer: "anna" }, "chat.neu", { text: "für anna\nmit Umbruch" });
-      assert.equal(await b.naechster(), 'id: 1\nevent: chat.neu\ndata: {"text":"nur für bert"}');
-      assert.equal(await a.naechster(), 'id: 2\nevent: shop.alarm\ndata: {"art":"case_opened","orderId":"o1"}');
-      assert.equal(await a.naechster(), 'id: 3\nevent: chat.neu\ndata: {"text":"für anna\\nmit Umbruch"}');
+      assert.equal(await b.naechster(), 'id: 1\ndata: {"event":"chat.neu","daten":{"text":"nur für bert"}}');
+      assert.equal(await a.naechster(), 'id: 2\ndata: {"event":"shop.alarm","daten":{"art":"case_opened","orderId":"o1"}}');
+      assert.equal(await a.naechster(), 'id: 3\ndata: {"event":"chat.neu","daten":{"text":"für anna\\nmit Umbruch"}}');
       await assert.rejects(b.naechster(150), /Timeout|kein Block/);
       await a.zu(); await b.zu();
       await warteBis(() => e.anzahl === 0);
@@ -75,9 +75,9 @@ describe("Echtzeit SSE (k08)", () => {
       e.an({ nutzer: "anna" }, "x.zwei", 3);
       const a = leser(await verbinde("a", 1));
       assert.equal(await a.naechster(), "retry: 3000");
-      assert.equal(await a.naechster(), "id: 3\nevent: x.zwei\ndata: 3");
+      assert.equal(await a.naechster(), 'id: 3\ndata: {"event":"x.zwei","daten":3}');
       e.an({ nutzer: "anna" }, "x.drei", 4);
-      assert.equal(await a.naechster(), "id: 4\nevent: x.drei\ndata: 4");
+      assert.equal(await a.naechster(), 'id: 4\ndata: {"event":"x.drei","daten":4}');
       await a.zu();
       assert.throws(() => e.an({ nutzer: "anna" }, "x.neu\nevent: boese", 1), /Eventname ungültig/);
     } finally {
@@ -97,7 +97,7 @@ describe("Echtzeit SSE (k08)", () => {
       e.an({ recht: "shop.admin" }, "shop.alarm", 2);
       let b = await a.naechster();
       while (b === ": ping") b = await a.naechster();
-      assert.equal(b, "id: 2\nevent: shop.alarm\ndata: 2");
+      assert.equal(b, 'id: 2\ndata: {"event":"shop.alarm","daten":2}');
       s.delete("a");
       for (;;) { const x = await a.naechster(); if (x === "<ende>") break; assert.equal(x, ": ping"); }
       await warteBis(() => e.anzahl === 0);
@@ -154,7 +154,7 @@ describe("ctx.echtzeit (k08)", () => {
       assert.equal(await a.naechster(), "retry: 3000");
       await warteBis(() => k.echtzeit.anzahl === 1);
       ctx.echtzeit.an({ recht: "shop.admin" }, "shop.alarm", { art: "dispute" });
-      assert.equal(await a.naechster(), 'id: 1\nevent: shop.alarm\ndata: {"art":"dispute"}');
+      assert.equal(await a.naechster(), 'id: 1\ndata: {"event":"shop.alarm","daten":{"art":"dispute"}}');
       assert.throws(() => ctx.echtzeit.an({ nutzer: "anna" }, "konto.gesperrt", {}), /darf Echtzeit-Event 'konto.gesperrt' nicht senden/);
       await a.zu();
     } finally {

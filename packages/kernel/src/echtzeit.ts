@@ -93,7 +93,8 @@ export class Echtzeit {
 }
 
 function schreibe(res: ServerResponse, e: Ereignis): void {
-  res.write(`id: ${e.id}\nevent: ${e.event}\ndata: ${e.daten}\n\n`);
+  // Ohne `event:`-Zeile: der Browser bekommt alles über onmessage und verteilt selbst (auch nach Muster wie *.alarm).
+  res.write(`id: ${e.id}\ndata: {"event":"${e.event}","daten":${e.daten}}\n\n`);
 }
 
 /** ctx.echtzeit eines Moduls: nur Events mit eigenem Präfix. */
