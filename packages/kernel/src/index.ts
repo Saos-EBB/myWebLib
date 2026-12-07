@@ -11,7 +11,7 @@ export { ladeKernel, leseTenant, TenantSchema, KernelStartFehler, type Kernel, t
 export { starteQueue, erstelleEvents, erstelleJobs, evQueue, jobQueue, EventFehler, QUEUE_SCHEMA, type Queue, type QueueOptionen } from "./queue";
 export type { Events, Jobs, JobOptionen, JobDefinition } from "./manifest";
 export { erstelleAblaufplan, ablaufplanRoute, type Ablaufplan, type PlanModul } from "./ablaufplan";
-export { erstelleUi, uiRoute, type UiAntwort, type UiModul, type UiNavigation } from "./ui";
+export { erstelleUi, pruefeLayout, uiRoute, type UiAntwort, type UiModul, type UiNavigation } from "./ui";
 export { kontoModul, KONTO, OWNER, KontoConfig, REGISTRIERT, SETUP_MAX_FEHLVERSUCHE, authentifiziere, neueSitzung, setupTokenOk, type KontoOptionen } from "./konto";
 export { hashePasswort, pruefePasswort, passwortGeleakt, PASSWORT_MIN, PASSWORT_MAX } from "./konto/passwort";
 export { COOKIE, leseCookie } from "./konto/cookie";

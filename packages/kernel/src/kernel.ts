@@ -7,7 +7,7 @@ import { migrate } from "./db/migrator";
 import { resolve, type Resolved } from "./loader";
 import { pruefeManifest, type ModulKontext, type ModulManifest } from "./manifest";
 import { ablaufplanRoute, erstelleAblaufplan, type Ablaufplan } from "./ablaufplan";
-import { uiRoute } from "./ui";
+import { pruefeLayout, uiRoute } from "./ui";
 import { erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
 import type { IncomingMessage } from "node:http";
 import type { Nutzer } from "./http/host";
@@ -214,13 +214,15 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
       }
       geladen.push({ manifest: m, kontext, nach: after, routen });
     }
+    // f02: tenant.json `layout` muss zu einem aktiven Modul mit ui.layouts gehören.
+    fehler.push(...pruefeLayout(tenant.layout, geladen.map((g) => g.manifest)));
     if (fehler.length) throw new KernelStartFehler(fehler);
     // 7. Ablaufplan (k03)
     const slug = typeof tenant.slug === "string" ? tenant.slug : undefined;
     ablaufplan = erstelleAblaufplan(geladen, slug ? `Ablaufplan ${slug}` : "Ablaufplan");
     router.add(ablaufplanRoute(ablaufplan));
     // f01: aktive Module und Navigation fürs Frontend
-    router.add(uiRoute(geladen.map((g) => g.manifest)));
+    router.add(uiRoute(geladen.map((g) => g.manifest), typeof tenant.layout === "string" ? tenant.layout : undefined));
     router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
     router.add(themeRoute(theme));
     router.add(texteRoute(texte));

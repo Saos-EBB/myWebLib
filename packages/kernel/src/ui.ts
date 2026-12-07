@@ -29,9 +29,24 @@ export interface UiAntwort {
   readonly angemeldet: boolean;
   /** Rechte des Nutzers, für Wächter und Admin-Shell. Nur Anzeige: geprüft wird im Backend. */
   readonly rechte: readonly string[];
+  /** f02: Layout aus tenant.json (`<modul>.<name>`), sonst fehlt das Feld und das Frontend nimmt sein Standard-Layout. */
+  readonly layout?: string;
 }
 
-export function erstelleUi(manifeste: readonly ModulManifest<any>[], nutzer: Nutzer | null): UiAntwort {
+const LAYOUT = /^([a-z][a-z0-9-]*)\.([a-z][a-z0-9-]*)$/;
+
+/** tenant.json `layout`: optional, `<modul>.<name>`, Modul aktiv und mit `ui.layouts`. Den Namen selbst prüft das Frontend. */
+export function pruefeLayout(layout: unknown, manifeste: readonly ModulManifest<any>[]): string[] {
+  if (layout === undefined) return [];
+  const t = typeof layout === "string" ? LAYOUT.exec(layout) : null;
+  if (!t) return [`tenant.json layout: '${String(layout)}' ist kein <modul>.<name>`];
+  const m = manifeste.find((x) => x.name === t[1]);
+  if (!m) return [`tenant.json layout: Modul '${t[1]}' ist nicht aktiv`];
+  if (m.ui.layouts === undefined) return [`tenant.json layout: Modul '${t[1]}' meldet keine Layouts an (ui.layouts)`];
+  return [];
+}
+
+export function erstelleUi(manifeste: readonly ModulManifest<any>[], nutzer: Nutzer | null, layout?: string): UiAntwort {
   const darf = (recht?: string) => recht === undefined || (nutzer?.rechte.has(recht) ?? false);
   return {
     module: manifeste.map((m) => ({
@@ -46,9 +61,10 @@ export function erstelleUi(manifeste: readonly ModulManifest<any>[], nutzer: Nut
     ),
     angemeldet: nutzer !== null,
     rechte: nutzer ? [...nutzer.rechte].sort() : [],
+    ...(layout ? { layout } : {}),
   };
 }
 
-export function uiRoute(manifeste: readonly ModulManifest<any>[]): Route {
-  return { methode: "GET", pfad: "/api/kernel/ui", oeffentlich: true, handler: (a) => erstelleUi(manifeste, a.nutzer) };
+export function uiRoute(manifeste: readonly ModulManifest<any>[], layout?: string): Route {
+  return { methode: "GET", pfad: "/api/kernel/ui", oeffentlich: true, handler: (a) => erstelleUi(manifeste, a.nutzer, layout) };
 }

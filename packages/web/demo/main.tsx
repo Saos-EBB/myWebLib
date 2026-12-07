@@ -4,7 +4,7 @@ import "@mylib/web/css/navigation.css";
 import "@mylib/web/css/admin.css";
 import "@mylib/web/css/atome.css";
 import { AtomSeite } from "./atome.tsx";
-import { BlockRegistryProvider, ladeBloecke, type BlockQuelle, Toasts, AdminShell, AdminStart, Ansicht, Navigation, RouterProvider, kernelAdmin, type AdminQuelle, SpaRouter, erstelleApi, ladeSeiten, ladeUi, quellenAusGlob, sichererZurueck } from "@mylib/web";
+import { ladeLayouts, waehleLayout, type LayoutQuelle, BlockRegistryProvider, ladeBloecke, type BlockQuelle, Toasts, AdminShell, AdminStart, Ansicht, Navigation, RouterProvider, kernelAdmin, type AdminQuelle, SpaRouter, erstelleApi, ladeSeiten, ladeUi, quellenAusGlob, sichererZurueck } from "@mylib/web";
 
 let router: SpaRouter | undefined;
 const api = erstelleApi({ beiNichtAngemeldet: () => { if (router) router.zugang.value = { angemeldet: false, rechte: [] }; } });
@@ -24,15 +24,19 @@ const { seiten, admin, fehler } = await ladeSeiten({
   ],
 });
 const bl = await ladeBloecke({ module: ui.module, quellen: quellenAusGlob<BlockQuelle>(import.meta.glob("./module/*/ui/bloecke.tsx"), "bloecke") });
-for (const f of [...fehler, ...bl.fehler]) console.error(f);
+const ly = await ladeLayouts({ module: ui.module, quellen: quellenAusGlob<LayoutQuelle>(import.meta.glob("./module/*/ui/layouts.tsx"), "layouts") });
+const layout = waehleLayout(ly.registry, ui.layout);
+for (const f of [...fehler, ...bl.fehler, ...ly.fehler, ...(layout.fehler ? [layout.fehler] : [])]) console.error(f);
+const Rahmen = layout.rahmen;
 router = new SpaRouter(seiten, window, { anmeldePfad: "/anmelden", zugang: ui });
 router.start();
 
 createRoot(document.getElementById("app")!).render(
   <RouterProvider router={router}><BlockRegistryProvider registry={bl.registry}>
-    <Navigation eintraege={[{ label: "Start", pfad: "/" }, ...ui.navigation]} />
-    <main><Ansicht nichtGefunden={<h1>Nicht gefunden</h1>} verboten={<h1>Kein Zugriff</h1>}
-      admin={(inhalt) => <AdminShell eintraege={admin}>{inhalt}</AdminShell>} />
-    <Toasts /></main>
+    <Rahmen navigation={<Navigation eintraege={[{ label: "Start", pfad: "/" }, ...ui.navigation]} />}>
+      <Ansicht nichtGefunden={<h1>Nicht gefunden</h1>} verboten={<h1>Kein Zugriff</h1>}
+        admin={(inhalt) => <AdminShell eintraege={admin}>{inhalt}</AdminShell>} />
+    </Rahmen>
+    <Toasts />
   </BlockRegistryProvider></RouterProvider>,
 );

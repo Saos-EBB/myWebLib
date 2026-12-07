@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { erstelleHost, type Nutzer } from "./http/host";
-import { ladeKernel } from "./kernel";
+import { KernelStartFehler, ladeKernel } from "./kernel";
 import type { ModulManifest } from "./manifest";
 
 const m = (name: string, extra: Partial<ModulManifest<any>> = {}): ModulManifest<any> => ({
@@ -40,5 +40,24 @@ describe("GET /api/kernel/ui", () => {
     } finally {
       await host.stoppen();
     }
+  });
+
+  test("layout aus tenant.json: nur <modul>.<name> eines aktiven Moduls mit ui.layouts", async () => {
+    const design = m("design", { ui: { layouts: "./ui/layouts" } });
+    const k = await ladeKernel({ manifeste: [blog, design], tenant: { module: { blog: {}, design: {} }, layout: "design.klassisch" }, log: () => {} });
+    const host = erstelleHost({ router: k.router, log: () => {} });
+    const { port } = await host.starten(0);
+    try {
+      assert.equal((await (await fetch(`http://127.0.0.1:${port}/api/kernel/ui`)).json()).layout, "design.klassisch");
+    } finally {
+      await host.stoppen();
+    }
+    const fehler = async (tenant: unknown) => {
+      try { await ladeKernel({ manifeste: [blog, design, shop], tenant, log: () => {} }); } catch (e) { return (e as KernelStartFehler).fehler; }
+      return [];
+    };
+    assert.deepEqual(await fehler({ module: { blog: {}, design: {} }, layout: "Klassisch" }), ["tenant.json layout: 'Klassisch' ist kein <modul>.<name>"]);
+    assert.deepEqual(await fehler({ module: { blog: {} }, layout: "design.klassisch" }), ["tenant.json layout: Modul 'design' ist nicht aktiv"]);
+    assert.deepEqual(await fehler({ module: { blog: {} }, layout: "blog.x" }), ["tenant.json layout: Modul 'blog' meldet keine Layouts an (ui.layouts)"]);
   });
 });

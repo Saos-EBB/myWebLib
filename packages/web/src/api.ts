@@ -90,6 +90,8 @@ export interface UiDaten {
   readonly navigation: readonly { modul: string; label: string; pfad: string; recht?: string }[];
   readonly angemeldet: boolean;
   readonly rechte: readonly string[];
+  /** Layout aus tenant.json, `<modul>.<name>`. */
+  readonly layout?: string;
 }
 
 export const ladeUi = (api: Api, signal?: AbortSignal) => api<UiDaten>("/api/kernel/ui", { signal });

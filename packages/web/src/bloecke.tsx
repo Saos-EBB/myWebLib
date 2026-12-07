@@ -1,3 +1,4 @@
+import { ladeModulRegistry } from "./registry.js";
 import { Component, createContext, useContext, type ComponentType, type ReactNode } from "react";
 
 /**
@@ -21,41 +22,12 @@ export interface BlockInstanz {
 export type BlockQuelle = () => Promise<{ readonly bloecke: readonly BlockDef[] }>;
 export type BlockRegistry = ReadonlyMap<string, BlockDef & { readonly modul: string }>;
 
-const TYP = /^([a-z][a-z0-9-]*)\.([a-z][a-z0-9-]*)$/;
-
 /** Lädt die Block-Dateien der aktiven Module mit `bloecke`. Fehler gesammelt, der Rest läuft. */
-export async function ladeBloecke(opt: {
+export function ladeBloecke(opt: {
   readonly module: readonly { readonly name: string; readonly bloecke?: boolean }[];
   readonly quellen: Readonly<Record<string, BlockQuelle>>;
 }): Promise<{ registry: BlockRegistry; fehler: string[] }> {
-  const fehler: string[] = [];
-  const registry = new Map<string, BlockDef & { modul: string }>();
-  const geladen = await Promise.all(
-    opt.module.filter((m) => m.bloecke).map(async (m) => {
-      const q = opt.quellen[m.name];
-      if (!q) {
-        fehler.push(`Modul '${m.name}': Block-Datei fehlt im Build`);
-        return null;
-      }
-      try {
-        return { modul: m.name, defs: (await q()).bloecke };
-      } catch (e) {
-        fehler.push(`Modul '${m.name}': Block-Datei lädt nicht (${(e as Error).message})`);
-        return null;
-      }
-    }),
-  );
-  for (const g of geladen) {
-    if (!g) continue;
-    for (const def of g.defs) {
-      const t = TYP.exec(def.typ);
-      if (!t) fehler.push(`Modul '${g.modul}': Block-Typ '${def.typ}' ungültig (erwartet <modul>.<name>)`);
-      else if (t[1] !== g.modul) fehler.push(`Modul '${g.modul}': Block-Typ '${def.typ}' gehört nicht zum Modul`);
-      else if (registry.has(def.typ)) fehler.push(`Modul '${g.modul}': Block-Typ '${def.typ}' doppelt`);
-      else registry.set(def.typ, { ...def, modul: g.modul });
-    }
-  }
-  return { registry, fehler };
+  return ladeModulRegistry<BlockDef>({ was: "Block-Datei", feld: "bloecke", module: opt.module, quellen: opt.quellen, name: (d) => d.typ });
 }
 
 class BlockGrenze extends Component<{ typ: string; beiFehler: (typ: string, e: unknown) => void; children: ReactNode }, { kaputt: boolean }> {

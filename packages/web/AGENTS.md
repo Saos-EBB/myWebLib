@@ -2,7 +2,7 @@
 
 Frontend-Stack für alle Mandanten: Vite + React (später Preact über `preact/compat`), eigener kleiner Router, State über Signals (`@preact/signals-core`). Plan: `docs/kernel/frontend/f01-vite-router.md`.
 
-Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation, Admin-Shell). f02 (`docs/kernel/frontend/f02-baukasten.md`): Schritte 1–2 (Atome, Block-Registry).
+Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation, Admin-Shell). f02 (`docs/kernel/frontend/f02-baukasten.md`): Schritte 1–3 (Atome, Block-Registry, Layouts).
 
 ## Seiten aus Manifesten (`src/seiten.ts`)
 - Ein Modul mit `ui.seiten` im Manifest legt `<modul>/ui/seiten.tsx` an: `export const seiten: SeiteDef[] = [{ pfad, ansicht }]`.
@@ -48,12 +48,17 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 - `<Bloecke liste={[{ typ, daten }]} erlaubt? />` rendert eine Seite aus Blöcken (Registry aus dem Kontext, so importiert inhalte kein anderes Modul). Unbekannt, nicht erlaubt oder beim Rendern geworfen → Block fällt weg, `beiProblem` meldet, Rest bleibt.
 - Daten prüft das Backend (zod je Block-Typ, inhalte/studio), nicht der Renderer.
 
+## Layouts (`src/layouts.tsx`, f02 Schritt 3)
+- Modul mit `ui.layouts` legt `<modul>/ui/layouts.tsx` an: `export const layouts: LayoutDef[] = [{ name: "<modul>.<name>", titel, rahmen }]`. `rahmen` bekommt `navigation` und `children` und ordnet nur an.
+- `tenant.json` `layout: "<modul>.<name>"` wählt eins; der Kernel prüft Modul aktiv + `ui.layouts` und gibt es in `/api/kernel/ui` als `layout` weiter.
+- App: `ladeLayouts(...)`, `waehleLayout(registry, ui.layout)`. Ohne Wahl oder bei unbekanntem Namen `StandardLayout` (Navigation, darunter `<main>`), unbekannt mit Meldung.
+
 ## Demo und E2E (`demo/`)
-- `demo/server.ts`: Kernel mit `blog` (aktiv) und `shop` (inaktiv), Demo-Anmeldung per Cookie `demo=autor|chef|leser`. `demo/main.tsx`: App wie oben.
+- `demo/server.ts`: Kernel mit `blog`, `design` (aktiv) und `shop` (inaktiv), `DEMO_LAYOUT` wie `tenant.json` `layout`, Demo-Anmeldung per Cookie `demo=autor|chef|leser`. `demo/main.tsx`: App wie oben.
 - `npm run build -w packages/web && npm run demo:build -w packages/web && npm run e2e -w packages/web`: echter Kernel + `vite preview` + Chromium. Braucht ein installiertes `playwright` (keine Paket-Abhängigkeit).
 
 ## Tests
 `npm test -w packages/web` (Node 26, nach `build`). React wird mit `react-dom/server` geprüft, kein DOM nötig.
 
 ## Noch nicht
-Preact-Umstellung; f02 Schritte 3–4 (Layouts, Token-Lint).
+Preact-Umstellung; f02 Schritt 4 (Token-Lint).

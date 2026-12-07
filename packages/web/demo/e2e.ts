@@ -12,9 +12,9 @@ const dir = import.meta.dirname;
 const KERNEL_PORT = "8791";
 const WEB_PORT = 4791;
 
-function starte(cmd: string, args: string[], warteAuf: RegExp): Promise<ChildProcess> {
+function starte(cmd: string, args: string[], warteAuf: RegExp, env: Record<string, string> = {}): Promise<ChildProcess> {
   return new Promise((ok, fehler) => {
-    const p = spawn(cmd, args, { cwd: join(dir, ".."), env: { ...process.env, KERNEL_PORT }, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(cmd, args, { cwd: join(dir, ".."), env: { ...process.env, KERNEL_PORT, ...env }, stdio: ["ignore", "pipe", "pipe"] });
     let aus = "";
     const lies = (b: Buffer) => { aus += b; if (warteAuf.test(aus)) ok(p); };
     p.stdout!.on("data", lies);
@@ -23,7 +23,7 @@ function starte(cmd: string, args: string[], warteAuf: RegExp): Promise<ChildPro
   });
 }
 
-const kernel = await starte(process.execPath, [join(dir, "server.ts")], /kernel \d+/);
+let kernel = await starte(process.execPath, [join(dir, "server.ts")], /kernel \d+/);
 const viteBin = join(dir, "../../../node_modules/vite/bin/vite.js");
 const web = await starte(process.execPath, [viteBin, "preview", "-c", "demo/vite.config.ts", "--port", String(WEB_PORT), "--strictPort"], /Local/);
 const browser = await chromium.launch();
@@ -144,7 +144,21 @@ try {
     }
   }
   console.log(`Kontraste: ${kontraste.join(", ")}`);
-  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor, Navigation oben/unten, Admin-Shell + Ablaufplan, Atome + 2 Paletten, Blöcke");
+  await seite.unroute("**/api/kernel/theme.css");
+
+  // Layout: Standard = Navigation oben; tenant.json layout "design.seitlich" = Navigation links neben dem Inhalt
+  await seite.goto(`${basis}/blog`);
+  await seite.getByRole("heading", { name: "Blog" }).waitFor();
+  assert.equal(await seite.locator(".design-seitlich").count(), 0);
+  await new Promise<void>((ok) => { kernel.once("exit", () => ok()); kernel.kill(); });
+  kernel = await starte(process.execPath, [join(dir, "server.ts")], /kernel \d+/, { DEMO_LAYOUT: "design.seitlich" });
+  await seite.goto(`${basis}/blog`);
+  await seite.getByRole("heading", { name: "Blog" }).waitFor();
+  const nav = (await seite.locator("aside nav").boundingBox())!;
+  const inhalt = (await seite.locator(".design-seitlich > main").boundingBox())!;
+  assert.ok(nav.x + nav.width <= inhalt.x, "Navigation links vom Inhalt");
+  await seite.screenshot({ path: join(dir, "dist", "layout-seitlich.png") });
+  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor, Navigation oben/unten, Admin-Shell + Ablaufplan, Atome + 2 Paletten, Blöcke, Layout aus tenant.json");
 } finally {
   await browser.close();
   web.kill();

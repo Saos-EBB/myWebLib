@@ -42,6 +42,7 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 
 ## UI fürs Frontend (`src/ui.ts`, Handoff f01)
 - `GET /api/kernel/ui` (öffentlich): aktive Module mit `seiten/admin/bloecke/layouts` (ja/nein), Navigation gefiltert nach den Rechten des Nutzers, `angemeldet`, `rechte` des Nutzers. Nur Anzeige: geprüft wird an den API-Routen.
+- `tenant.json` `layout` (optional, f02): `<modul>.<name>`, Modul aktiv und mit `ui.layouts`, sonst startet der Kernel nicht. Steht dann als `layout` in `/api/kernel/ui`; den Namen selbst prüft das Frontend (Fallback Standard-Layout).
 
 ## Events, Queue, Cron (`src/queue.ts`, `db/kernel/002.sql`, Handoff k04)
 - pg-boss 12 im Schema `kernel_queue` (legt `db/init.sql` an, gehört `mylib_kernel`; pg-boss mit `createSchema: false`). Kein Redis.

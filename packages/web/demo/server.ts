@@ -1,18 +1,24 @@
-// Kernel mit zwei Demo-Modulen, nur `blog` ist aktiv. Start: node demo/server.ts
+// Kernel mit Demo-Modulen: blog und design aktiv, shop inaktiv. Start: node demo/server.ts
 // Anmeldung nur für die Demo: Cookie demo=autor (blog.schreiben, blog.verwalten), demo=chef (dazu kernel.admin), demo=leser (ohne Recht).
+// DEMO_LAYOUT=design.seitlich wählt ein Layout wie tenant.json `layout`.
 import kernel from "@mylib/kernel";
 const { defineModul, erstelleHost, ladeKernel } = kernel;
+type Ui = Parameters<typeof defineModul>[0]["ui"];
 
-const m = (name: string, rechte: string[], navigation: { label: string; pfad: string; recht?: string }[], admin?: string, bloecke?: string) => defineModul({
-  name, version: "0.1.0", zweck: `Demo ${name}.`, braucht: [], rechte, routen: () => [], migrationen: [],
-  ui: { seiten: "./ui/seiten", navigation, ...(admin ? { admin } : {}), ...(bloecke ? { bloecke } : {}) }, daten: "keine", smoke: async () => {},
+const m = (name: string, rechte: string[], ui: Ui) => defineModul({
+  name, version: "0.1.0", zweck: `Demo ${name}.`, braucht: [], rechte, routen: () => [], migrationen: [], ui, daten: "keine", smoke: async () => {},
 });
 const k = await ladeKernel({
   manifeste: [
-    m("blog", ["blog.schreiben", "blog.verwalten"], [{ label: "Blog", pfad: "/blog" }, { label: "Schreiben", pfad: "/blog/neu", recht: "blog.schreiben" }], "./ui/admin", "./ui/bloecke"),
-    m("shop", [], [{ label: "Shop", pfad: "/shop" }]),
+    m("blog", ["blog.schreiben", "blog.verwalten"], {
+      seiten: "./ui/seiten", admin: "./ui/admin", bloecke: "./ui/bloecke",
+      navigation: [{ label: "Blog", pfad: "/blog" }, { label: "Schreiben", pfad: "/blog/neu", recht: "blog.schreiben" }],
+    }),
+    m("design", [], { layouts: "./ui/layouts" }),
+    m("shop", [], { seiten: "./ui/seiten", navigation: [{ label: "Shop", pfad: "/shop" }] }),
   ],
-  tenant: { module: { blog: {} } }, log: () => {},
+  tenant: { module: { blog: {}, design: {} }, ...(process.env.DEMO_LAYOUT ? { layout: process.env.DEMO_LAYOUT } : {}) },
+  log: () => {},
 });
 const host = erstelleHost({
   router: k.router, log: () => {},
