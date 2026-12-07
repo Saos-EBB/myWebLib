@@ -24,6 +24,9 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - `GET /api/kernel/ablaufplan` mit Recht `kernel.admin` (steht immer in `kernel.rechte`). Mit `ablaufplanDatei` auch als Datei.
 - Admin-Seite im Frontend kommt mit f01.
 
+## UI fürs Frontend (`src/ui.ts`, Handoff f01)
+- `GET /api/kernel/ui` (öffentlich): aktive Module mit `seiten/admin/bloecke/layouts` (ja/nein), Navigation gefiltert nach den Rechten des Nutzers, `angemeldet`, `rechte` des Nutzers. Nur Anzeige: geprüft wird an den API-Routen.
+
 ## Events, Queue, Cron (`src/queue.ts`, `db/kernel/002.sql`, Handoff k04)
 - pg-boss 12 im Schema `kernel_queue` (legt `db/init.sql` an, gehört `mylib_kernel`; pg-boss mit `createSchema: false`). Kein Redis.
 - Senden: `ctx.events.senden(c, name, daten)` mit dem Client aus `ctx.db.tx`. Prüft Name (`events.sendet`) und Daten (zod), dann `kernel.sende_event()` → `kernel.outbox` in derselben tx. Die Funktion lässt nur Events mit dem Präfix der eigenen Rolle zu (`session_user`).

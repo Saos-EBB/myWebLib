@@ -1,0 +1,56 @@
+// Ende-zu-Ende: echter Kernel (demo/server.ts) + gebaute Demo-App (vite preview) + Chromium.
+// Start: npm run e2e -w packages/web (vorher npm run build und demo:build). Braucht ein installiertes
+// playwright (kein Paket-Abhängigkeit, daher nicht im typecheck).
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+const { chromium } = createRequire(import.meta.url)("playwright") as typeof import("playwright");
+const dir = import.meta.dirname;
+const KERNEL_PORT = "8791";
+const WEB_PORT = 4791;
+
+function starte(cmd: string, args: string[], warteAuf: RegExp): Promise<ChildProcess> {
+  return new Promise((ok, fehler) => {
+    const p = spawn(cmd, args, { cwd: join(dir, ".."), env: { ...process.env, KERNEL_PORT }, stdio: ["ignore", "pipe", "pipe"] });
+    let aus = "";
+    const lies = (b: Buffer) => { aus += b; if (warteAuf.test(aus)) ok(p); };
+    p.stdout!.on("data", lies);
+    p.stderr!.on("data", lies);
+    p.on("exit", (c) => fehler(new Error(`${cmd} endete (${c}): ${aus}`)));
+  });
+}
+
+const kernel = await starte(process.execPath, [join(dir, "server.ts")], /kernel \d+/);
+const viteBin = join(dir, "../../../node_modules/vite/bin/vite.js");
+const web = await starte(process.execPath, [viteBin, "preview", "-c", "demo/vite.config.ts", "--port", String(WEB_PORT), "--strictPort"], /Local/);
+const browser = await chromium.launch();
+try {
+  const seite = await browser.newPage();
+  const konsole: string[] = [];
+  seite.on("console", (m) => konsole.push(m.text()));
+  seite.setDefaultTimeout(10_000);
+  const basis = `http://localhost:${WEB_PORT}`;
+
+  await seite.goto(`${basis}/blog`);
+  await seite.getByRole("heading", { name: "Blog" }).waitFor();
+  assert.deepEqual(await seite.locator("nav a").allTextContents(), ["Start", "Blog"], "Navigation nur aus aktiven Modulen");
+  await seite.evaluate(() => ((window as any).__ohneNeuladen = true));
+  await seite.getByRole("link", { name: "Hallo" }).click();
+  await seite.getByRole("heading", { name: "Beitrag hallo" }).waitFor();
+  assert.equal(seite.url(), `${basis}/blog/hallo`);
+  assert.equal(await seite.evaluate(() => (window as any).__ohneNeuladen), true, "Link ohne Neuladen");
+  await seite.goBack();
+  await seite.getByRole("heading", { name: "Blog" }).waitFor();
+
+  await seite.goto(`${basis}/shop`);
+  await seite.getByRole("heading", { name: "Nicht gefunden" }).waitFor();
+  assert.equal(await seite.locator("h1").textContent(), "Nicht gefunden", "Seite des inaktiven Moduls shop nicht erreichbar");
+  assert.deepEqual(konsole.filter((k) => /Modul/.test(k)), []);
+  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden");
+} finally {
+  await browser.close();
+  web.kill();
+  kernel.kill();
+}

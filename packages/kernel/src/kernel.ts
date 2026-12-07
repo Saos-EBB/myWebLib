@@ -7,6 +7,7 @@ import { migrate } from "./db/migrator";
 import { resolve, type Resolved } from "./loader";
 import { pruefeManifest, type ModulKontext, type ModulManifest } from "./manifest";
 import { ablaufplanRoute, erstelleAblaufplan, type Ablaufplan } from "./ablaufplan";
+import { uiRoute } from "./ui";
 import { erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
 import type { IncomingMessage } from "node:http";
 import type { Nutzer } from "./http/host";
@@ -189,6 +190,8 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     const slug = typeof tenant.slug === "string" ? tenant.slug : undefined;
     ablaufplan = erstelleAblaufplan(geladen, slug ? `Ablaufplan ${slug}` : "Ablaufplan");
     router.add(ablaufplanRoute(ablaufplan));
+    // f01: aktive Module und Navigation fürs Frontend
+    router.add(uiRoute(geladen.map((g) => g.manifest)));
     router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
     if (opt.ablaufplanDatei) await writeFile(opt.ablaufplanDatei, ablaufplan.markdown);
     // 8. Queue, Cron, Event-Verteiler (k04)
