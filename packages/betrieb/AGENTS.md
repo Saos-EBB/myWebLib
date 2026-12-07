@@ -19,6 +19,9 @@ Anleitung: `docs/sicherung-wegholen.md`.
 | Schritt | Werkzeug |
 |---|---|
 | Gatus-Config aus allen Mandanten | `src/gatus.ts` → `dist/gatus.js <clients-ordner>` |
-| Wächter-Stack | `compose/waechter.yml` |
+| Wächter-Stack (Gatus + ntfy) | `compose/waechter.yml` |
+| Alarm ohne Inhalt | `src/alarm.ts` (`melde`, für den Kernel), `bin/alarm.sh` (für Skripte), gleiche Arten und gleicher Text |
 
 Anleitung: `docs/betrieb.md`.
+
+Offen: Kernel-Anbindung von `melde` an `llm.missbrauch_verdacht` braucht k04 (Events) und das Modul `llm`.

@@ -3,13 +3,16 @@
 #
 # Einrichten:  1. Auf dem App-Server: node packages/betrieb/dist/gatus.js /srv/myweblib/clients > config.yaml
 #                 und nach ./gatus/config.yaml neben diese Datei kopieren (Gatus lädt Änderungen selbst neu).
-#              2. .env neben dieser Datei: NTFY_TOKEN=tk_… (Token des Absenders, siehe docs/betrieb.md).
-#              3. docker compose -f waechter.yml up -d
+#              2. NTFY_BASE_URL unten auf die eigene Adresse, docker compose -f waechter.yml up -d
+#              3. ntfy-Benutzer und Token anlegen (docs/betrieb.md), NTFY_TOKEN=tk_… in .env neben dieser Datei,
+#                 docker compose -f waechter.yml up -d gatus (liest den Token neu)
 # Caddy davor (Statusseite nur für dich: basic_auth oder nur im VPN):
 #   status.example.com { reverse_proxy 127.0.0.1:8080 }
+#   ntfy.example.com   { reverse_proxy 127.0.0.1:2586 }
 # Herkunft:    Reusable devops/betrieb-monitoring/statusseite-gatus-aus-mandantenliste (eigener Code).
 #              Gatus (TwiN/gatus, Apache-2.0), Image auf Docker Hub twinproduction/gatus (ghcr.io/twin/gatus ist
-#              dasselbe Projekt). Version fest, Digest geprüft am 2026-12-07.
+#              dasselbe Projekt). ntfy (binwiederhier/ntfy, Apache-2.0 oder GPLv2, hier Apache-2.0) aus
+#              Reusable devops/betrieb-monitoring/alarm-aufs-handy-ntfy. Versionen fest, geprüft am 2026-12-07.
 
 services:
   gatus:
@@ -22,5 +25,29 @@ services:
       - ./gatus:/config:ro
       - gatus-data:/data
 
+  ntfy:
+    image: binwiederhier/ntfy:v2.38.3
+    command: serve
+    restart: unless-stopped
+    init: true
+    environment:
+      NTFY_BASE_URL: https://ntfy.example.com
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_AUTH_FILE: /var/lib/ntfy/auth.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all # ohne: jeder liest und schreibt jedes Topic
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_ENABLE_LOGIN: "true"
+    volumes:
+      - ntfy:/var/lib/ntfy
+    ports:
+      - "127.0.0.1:2586:80" # nur lokal, Caddy davor
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 http://localhost:80/v1/health -O - | grep -Eo '\"healthy\"\\s*:\\s*true' || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
 volumes:
   gatus-data:
+  ntfy:
