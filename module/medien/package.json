@@ -4,8 +4,13 @@
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist", "sql"],
-  "engines": { "node": ">=26" },
+  "files": [
+    "dist",
+    "sql"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -13,6 +18,7 @@
   },
   "dependencies": {
     "@mylib/kernel": "0.1.0",
+    "sharp": "0.35.5",
     "zod": "4.6.7"
   },
   "devDependencies": {

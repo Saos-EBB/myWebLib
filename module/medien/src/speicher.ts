@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 
 /**
@@ -10,7 +10,7 @@ export interface Speicher {
   schreiben(id: string, variante: string, bytes: Buffer): Promise<void>;
   /** null, wenn es die Datei nicht gibt. */
   lesen(id: string, variante: string): Promise<Buffer | null>;
-  /** Löscht die genannten Varianten; fehlende sind kein Fehler (idempotent). */
+  /** Löscht die genannten Varianten, die anderen bleiben; fehlende sind kein Fehler (idempotent). */
   loeschen(id: string, varianten: readonly string[]): Promise<void>;
   /** Für smoke: Speicher erreichbar und beschreibbar, sonst Fehler. */
   pruefe(): Promise<void>;
@@ -62,7 +62,10 @@ export class DateiSpeicher implements Speicher {
 
   async loeschen(id: string, varianten: readonly string[]): Promise<void> {
     for (const v of varianten) await rm(this.#pfad(id, v), { force: true });
-    await rm(this.#pfad(id), { recursive: true, force: true });
+    // Ordner nur weg, wenn leer: andere Varianten bleiben.
+    await rmdir(this.#pfad(id)).catch((e: NodeJS.ErrnoException) => {
+      if (e.code !== "ENOENT" && e.code !== "ENOTEMPTY") throw e;
+    });
   }
 
   async pruefe(): Promise<void> {

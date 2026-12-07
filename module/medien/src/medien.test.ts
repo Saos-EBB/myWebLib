@@ -7,8 +7,20 @@ import { erstelleHost, ladeKernel, modulImporte, pruefeManifest, type Host, type
 import { testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
 import medien, { type MedienConfig } from "./index";
 import { DateiSpeicher } from "./speicher";
+import { erkenneTyp } from "./pruefung";
+import sharp from "sharp";
+import { z } from "zod";
+import { defineModul } from "@mylib/kernel";
 
 const ID = "0b8f5c1e-1111-4222-8333-444455556666";
+
+/** Hört medien.hochgeladen, um zu prüfen, dass das Event nach dem Job ankommt. */
+const gehoert: string[] = [];
+const hoerer = defineModul({
+  name: "hoerer", version: "0.1.0", zweck: "Test-Hörer.", braucht: [], rechte: [], routen: () => [], migrationen: [], ui: {},
+  daten: "keine", smoke: async () => {},
+  events: { hoert: { "medien.hochgeladen": async (d) => { gehoert.push(z.object({ id: z.string() }).parse(d).id); } } },
+});
 
 describe("medien: Speicher datei", () => {
   const wurzel = mkdtempSync(join(tmpdir(), "medien-speicher-"));
@@ -20,7 +32,10 @@ describe("medien: Speicher datei", () => {
     await s.schreiben(ID, "klein", Buffer.from("abc"));
     assert.equal((await s.lesen(ID, "klein"))?.toString(), "abc");
     assert.equal(await s.lesen(ID, "gross"), null);
+    await s.schreiben(ID, "gross", Buffer.from("def"));
     await s.loeschen(ID, ["klein"]);
+    assert.equal((await s.lesen(ID, "gross"))?.toString(), "def", "andere Variante bleibt");
+    await s.loeschen(ID, ["klein", "gross"]);
     await s.loeschen(ID, ["klein"]);
     assert.equal(await s.lesen(ID, "klein"), null);
     assert.deepEqual(readdirSync(join(wurzel, "m")), []);
@@ -44,7 +59,19 @@ describe("medien: Manifest", () => {
   });
 
   test("falsche Config → Kernel startet nicht", async () => {
-    await assert.rejects(ladeKernel({ manifeste: [medien], tenant: { module: { medien: { typen: ["text/html"] } } }, env: {}, log: () => {} }), /medien/);
+    for (const c of [{ typen: ["text/html"] }, { varianten: { original: 100 } }, { varianten: {} }, { varianten: { "A/b": 100 } }]) {
+      await assert.rejects(ladeKernel({ manifeste: [medien], tenant: { module: { medien: c } }, env: {}, log: () => {} }), /medien/, JSON.stringify(c));
+    }
+  });
+
+  test("Magic Bytes: jpeg, png, webp erkannt; gif, html, zu kurz nicht", async () => {
+    const bild = sharp({ create: { width: 4, height: 4, channels: 3, background: "red" } });
+    assert.equal(erkenneTyp(await bild.clone().jpeg().toBuffer()), "image/jpeg");
+    assert.equal(erkenneTyp(await bild.clone().png().toBuffer()), "image/png");
+    assert.equal(erkenneTyp(await bild.clone().webp().toBuffer()), "image/webp");
+    assert.equal(erkenneTyp(await bild.clone().gif().toBuffer()), null);
+    assert.equal(erkenneTyp(Buffer.from("<html><script>alert(1)</script>")), null);
+    assert.equal(erkenneTyp(Buffer.from([0xff, 0xd8, 0xff])), null);
   });
 
   test("Strukturtest: kein Modul importiert ein anderes", () => {
@@ -62,13 +89,19 @@ describe("medien gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, 
   const BESITZER = "9c8f5c1e-1111-4222-8333-444455556666";
 
   before(async () => {
-    t = await testDb("medien_test", ["konto", "medien"]);
+    t = await testDb("medien_test", ["medien", "hoerer"]);
     k = await ladeKernel({
-      manifeste: [medien], tenant: { module: { medien: { speicher: { art: "datei", pfad: wurzel } } } },
-      env: {}, db: t.db, queue: false, log: () => {},
+      manifeste: [medien, hoerer],
+      tenant: { module: { medien: { speicher: { art: "datei", pfad: wurzel }, maxBytes: 200_000, varianten: { klein: 100, gross: 3000 } }, hoerer: {} } },
+      env: {}, db: t.db, log: () => {},
     });
     ctx = k.module.find((m) => m.manifest.name === "medien")!.kontext as ModulKontext<MedienConfig>;
-    host = erstelleHost({ router: k.router, log: () => {} });
+    const nutzer: Record<string, { id: string; rechte: ReadonlySet<string> }> = {
+      anna: { id: BESITZER, rechte: new Set(["medien.hochladen"]) },
+      bert: { id: "2c8f5c1e-1111-4222-8333-444455556666", rechte: new Set(["medien.hochladen"]) },
+      gast: { id: "3c8f5c1e-1111-4222-8333-444455556666", rechte: new Set() },
+    };
+    host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: async (req) => nutzer[String(req.headers["x-test"])] ?? null });
     basis = `http://127.0.0.1:${(await host.starten(0)).port}`;
   });
   after(async () => {
@@ -76,6 +109,74 @@ describe("medien gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, 
     await k?.stoppen();
     await t?.abraeumen();
     rmSync(wurzel, { recursive: true, force: true });
+  });
+
+  const hoch = (wer: string, body: Buffer | string, typ = "image/jpeg") =>
+    fetch(`${basis}/api/medien`, { method: "POST", headers: { "x-test": wer, "content-type": typ }, body: typeof body === "string" ? body : new Uint8Array(body) });
+  async function fertig(id: string): Promise<{ status: string; varianten: Record<string, { breite: number; hoehe: number; typ: string }> }> {
+    for (let i = 0; i < 200; i++) {
+      const s = await (await fetch(`${basis}/api/medien/${id}`, { headers: { "x-test": "anna" } })).json();
+      if (s.status !== "wartet") return s;
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
+    throw new Error("Job lief nicht");
+  }
+
+  test("Upload: 202, Job erzeugt WebP-Varianten ohne EXIF, Original weg, Event nach dem Fertigwerden", async () => {
+    const jpg = await sharp({ create: { width: 400, height: 200, channels: 3, background: "blue" } })
+      .withExif({ IFD0: { Copyright: "geheim", Artist: "Anna" } }).jpeg().toBuffer();
+    assert.ok((await sharp(jpg).metadata()).exif, "Testbild hat EXIF");
+    const r = await hoch("anna", jpg);
+    assert.equal(r.status, 202);
+    const { id } = await r.json();
+    const s = await fertig(id);
+    assert.equal(s.status, "fertig");
+    assert.deepEqual(Object.keys(s.varianten).sort(), ["gross", "klein"]);
+    assert.deepEqual([s.varianten.klein!.breite, s.varianten.klein!.hoehe], [100, 50]);
+    assert.equal(s.varianten.gross!.breite, 400); // nie größer als das Original
+    const g = await fetch(`${basis}/medien/${id}/gross`);
+    assert.equal(g.headers.get("content-type"), "image/webp");
+    const meta = await sharp(Buffer.from(await g.arrayBuffer())).metadata();
+    assert.equal(meta.format, "webp");
+    assert.equal(meta.exif, undefined);
+    assert.equal((await fetch(`${basis}/medien/${id}/original`)).status, 404);
+    assert.deepEqual(readdirSync(join(wurzel, id)).sort(), ["gross", "klein"]);
+    for (let i = 0; i < 100 && !gehoert.includes(id); i++) await new Promise((ok) => setTimeout(ok, 50));
+    assert.deepEqual(gehoert, [id]);
+  });
+
+  test("Upload abgewiesen: falsche Magic Bytes 400, fremder Typ 415, zu groß 413, ohne Recht 403, ohne Login 401", async () => {
+    assert.equal((await hoch("anna", "<svg onload=alert(1)>xxxxxxxxxxxx", "image/png")).status, 400);
+    const gif = await sharp({ create: { width: 4, height: 4, channels: 3, background: "red" } }).gif().toBuffer();
+    assert.equal((await hoch("anna", gif, "image/png")).status, 400);
+    assert.equal((await hoch("anna", "<b>x</b>", "text/html")).status, 415);
+    assert.equal((await hoch("anna", Buffer.alloc(200_001, 0xff), "image/jpeg")).status, 413);
+    assert.equal((await hoch("gast", Buffer.from("x"))).status, 403);
+    assert.equal((await hoch("niemand", Buffer.from("x"))).status, 401);
+    const { rows } = await ctx.db!.tx(null, (c) => c.query("SELECT count(*)::int AS n FROM medien WHERE status = 'wartet'"));
+    assert.equal(rows[0].n, 0);
+  });
+
+  test("Kaputtes Bild mit gültigem Kopf → Status fehler, Original gelöscht", async () => {
+    const png = await sharp({ create: { width: 50, height: 50, channels: 3, background: "red" } }).png().toBuffer();
+    const r = await hoch("anna", Buffer.concat([png.subarray(0, 40), Buffer.alloc(200, 7)]), "image/png");
+    const { id } = await r.json();
+    assert.equal((await fertig(id)).status, "fehler");
+    assert.equal(await new DateiSpeicher(wurzel).lesen(id, "original"), null);
+  });
+
+  test("Status und Löschen nur für den Besitzer, sonst 404", async () => {
+    const jpg = await sharp({ create: { width: 20, height: 20, channels: 3, background: "green" } }).jpeg().toBuffer();
+    const { id } = await (await hoch("anna", jpg)).json();
+    await fertig(id);
+    const als = (wer: string, method = "GET") => fetch(`${basis}/api/medien/${id}`, { method, headers: { "x-test": wer } });
+    assert.equal((await als("bert")).status, 404);
+    assert.equal((await als("bert", "DELETE")).status, 404);
+    assert.equal((await fetch(`${basis}/api/medien/kaputt`, { headers: { "x-test": "anna" } })).status, 404);
+    assert.equal((await als("anna", "DELETE")).status, 204);
+    assert.equal((await als("anna")).status, 404);
+    assert.equal((await fetch(`${basis}/medien/${id}/klein`)).status, 404);
+    assert.ok(!readdirSync(wurzel).includes(id));
   });
 
   async function lege(besitzer: string, varianten: Record<string, string>): Promise<string> {
