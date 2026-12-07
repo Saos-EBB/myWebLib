@@ -4,12 +4,17 @@
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
-  "engines": { "node": ">=26" },
+  "files": [
+    "dist",
+    "ui"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node --test --test-concurrency=1 \"dist/**/*.test.js\""
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "test": "tsc -p tsconfig.json && tsc -p tsconfig.ui.json && node --test --test-concurrency=1 \"dist/**/*.test.js\""
   },
   "dependencies": {
     "@mylib/kernel": "0.1.0",
