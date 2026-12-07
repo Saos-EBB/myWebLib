@@ -28,7 +28,7 @@ describe("zahlung mit Stripe ohne DB", () => {
   test("mit Stripe gibt es keine Testkasse, auch in Produktion", async () => {
     const k = await ladeKernel({ manifeste: [zahlungModul({ env: { NODE_ENV: "production", STRIPE_SECRET_KEY: SK, STRIPE_WEBHOOK_SECRET: WHSEC } }).manifest], tenant: { module: { zahlung: TENANT } }, log: () => {} });
     const pfade = k.router.routen.filter((r) => r.pfad.startsWith("/api/zahlung")).map((r) => `${r.methode} ${r.pfad}`);
-    assert.deepEqual(pfade, ["POST /api/zahlung/webhook"]);
+    assert.deepEqual(pfade, ["POST /api/zahlung/webhook", "POST /api/zahlung/:id/erstatten"]);
     await k.stoppen();
   });
 });
@@ -43,12 +43,15 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
   let api: Server;
   let url = "";
   let ctx: ModulKontext<ZahlungConfig>;
+  let modul: ReturnType<typeof zahlungModul>;
   let starte: ReturnType<typeof zahlungModul>["starteZahlung"];
+  const refundsListe: unknown[] = [];
   let stripeKaputt = false;
   const anStripe: { body: string; schluessel: string | undefined }[] = [];
   const sitzungen = new Map<string, string>();
   const eingegangen: unknown[] = [];
   const fehlgeschlagen: unknown[] = [];
+  const erstattet: any[] = [];
   const logs: string[] = [];
   const hoerer = defineModul({
     name: "hoerer", version: "0.1.0", zweck: "Hört auf Zahlungs-Events.", braucht: ["zahlung"], rechte: [], routen: () => [],
@@ -56,6 +59,7 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
     events: { hoert: {
       "zahlung.eingegangen": async (d) => { eingegangen.push(d); },
       "zahlung.fehlgeschlagen": async (d) => { fehlgeschlagen.push(d); },
+      "zahlung.erstattet": async (d) => { erstattet.push(d); },
     } },
   });
 
@@ -67,11 +71,17 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
       req.on("end", () => {
         const schluessel = req.headers["idempotency-key"] as string | undefined;
         anStripe.push({ body: decodeURIComponent(b), schluessel });
+        if (req.method === "GET" && req.url!.startsWith("/v1/refunds")) {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ object: "list", data: refundsListe, has_more: false, url: "/v1/refunds" }));
+          return;
+        }
         if (stripeKaputt) { res.writeHead(400, { "content-type": "application/json" }); res.end(JSON.stringify({ error: { type: "invalid_request_error", message: "kaputt" } })); return; }
-        const id = sitzungen.get(schluessel ?? "") ?? `cs_test_${sitzungen.size + 1}`;
+        const erstattung = req.url === "/v1/refunds";
+        const id = sitzungen.get(schluessel ?? "") ?? `${erstattung ? "re" : "cs"}_test_${sitzungen.size + 1}`;
         sitzungen.set(schluessel ?? "", id);
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify({ id, object: "checkout.session", url: `https://checkout.stripe.test/${id}` }));
+        res.end(JSON.stringify(erstattung ? { id, object: "refund", status: "succeeded", amount: 0 } : { id, object: "checkout.session", url: `https://checkout.stripe.test/${id}` }));
       });
     });
     await new Promise<void>((ok) => api.listen(0, "127.0.0.1", ok));
@@ -79,6 +89,7 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
       env: { NODE_ENV: "production", STRIPE_SECRET_KEY: SK, STRIPE_WEBHOOK_SECRET: WHSEC },
       stripeApi: { host: "127.0.0.1", port: (api.address() as AddressInfo).port, protocol: "http" },
     });
+    modul = m;
     starte = m.starteZahlung;
     t = await testDb(DB, ["zahlung", "hoerer"]);
     k = await ladeKernel({
@@ -183,5 +194,43 @@ describe("zahlung mit Stripe gegen Postgres", { skip }, () => {
     assert.equal(await status(a.id), "offen");
     assert.ok(logs.some((l) => l.includes("Betrag vom Anbieter passt nicht")));
     assert.ok(logs.some((l) => l.includes("unbekannter Sitzung")));
+  });
+
+  test("Erstattung über Stripe: payment_intent aus dem Webhook, Idempotency-Key, Fehler bleibt offen, Abgleich holt nach", async () => {
+    const a = await starte(ctx, { betragCent: 5000, referenz: "S-7" });
+    const sitzung = a.url.split("/").pop()!;
+    await webhook(ereignis("checkout.session.completed", { id: sitzung, payment_status: "paid", amount_total: 5000, currency: "eur", payment_intent: "pi_7", metadata: { zahlung_id: a.id } }));
+    assert.equal(await status(a.id), "bezahlt");
+    const r1 = await modul.erstatte(ctx, null, a.id, { betragCent: 1000, grund: "Kulanz", schluessel: "s7-1", quelle: "admin" });
+    assert.equal(r1.status, "erledigt");
+    const anfrage = anStripe.at(-1)!;
+    assert.equal(anfrage.schluessel, `zahlung-erstattung-${r1.id}`);
+    assert.ok(anfrage.body.includes("payment_intent=pi_7") && anfrage.body.includes("amount=1000"), anfrage.body);
+    stripeKaputt = true;
+    const r2 = await modul.erstatte(ctx, null, a.id, { betragCent: 500, grund: "Kulanz", schluessel: "s7-2", quelle: "admin" });
+    assert.equal(r2.status, "offen");
+    stripeKaputt = false;
+    await modul.abgleichen(ctx);
+    const st = await admin(`SELECT status FROM zahlung.erstattungen WHERE id = '${r2.id}'`, DB);
+    assert.equal(st.rows[0].status, "erledigt");
+    assert.equal(anStripe.filter((x) => x.schluessel === `zahlung-erstattung-${r2.id}`).length, 2, "Wiederholung mit demselben Schlüssel");
+    await warte(() => erstattet.filter((e) => e.zahlungId === a.id).length >= 2);
+  });
+
+  test("Abgleich: im Dashboard angelegte Erstattung wird einmal als extern gebucht, fremde payment_intents ignoriert", async () => {
+    const a = await starte(ctx, { betragCent: 800, referenz: "S-8" });
+    const sitzung = a.url.split("/").pop()!;
+    await webhook(ereignis("checkout.session.completed", { id: sitzung, payment_status: "paid", amount_total: 800, currency: "eur", payment_intent: "pi_8", metadata: { zahlung_id: a.id } }));
+    const jetzt = Math.floor(Date.now() / 1000);
+    refundsListe.push(
+      { id: "re_dash_1", object: "refund", amount: 800, payment_intent: "pi_8", status: "succeeded", created: jetzt },
+      { id: "re_fremd", object: "refund", amount: 100, payment_intent: "pi_unbekannt", status: "succeeded", created: jetzt },
+    );
+    await modul.abgleichen(ctx);
+    await modul.abgleichen(ctx);
+    const e = await admin(`SELECT quelle, status, betrag_cent, anbieter_id FROM zahlung.erstattungen WHERE zahlung_id = '${a.id}'`, DB);
+    assert.deepEqual(e.rows, [{ quelle: "extern", status: "erledigt", betrag_cent: 800, anbieter_id: "re_dash_1" }]);
+    assert.equal((await admin("SELECT count(*)::int AS n FROM zahlung.erstattungen WHERE anbieter_id = 're_fremd'", DB)).rows[0].n, 0);
+    await warte(() => erstattet.some((x) => x.zahlungId === a.id && x.quelle === "extern"));
   });
 });

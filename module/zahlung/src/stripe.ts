@@ -26,7 +26,7 @@ export interface CheckoutStart {
 
 /** Neutral: was der Webhook über eine Zahlung sagt. */
 export type StripeErgebnis =
-  | { readonly art: "bezahlt"; readonly ereignisId: string; readonly zahlungId: string; readonly sitzung: string; readonly betragCent: number; readonly waehrung: string }
+  | { readonly art: "bezahlt"; readonly ereignisId: string; readonly zahlungId: string; readonly sitzung: string; readonly betragCent: number; readonly waehrung: string; readonly zahlungsRef: string | null }
   | { readonly art: "fehlgeschlagen"; readonly ereignisId: string; readonly zahlungId: string; readonly sitzung: string }
   | { readonly art: "egal"; readonly ereignisId: string };
 
@@ -49,6 +49,29 @@ export class StripeAnbieter {
     }, { idempotencyKey: `zahlung-checkout-${s.zahlungId}` });
     if (!r.url) throw new Error("Stripe hat keine Checkout-URL geliefert");
     return { sitzung: r.id, url: r.url };
+  }
+
+  /**
+   * Erstattet auf die Zahlung beim Anbieter. Gleicher Idempotency-Key je Erstattung: Wiederholen erstattet nicht doppelt.
+   * `pending` zählt als erledigt (Stripe zahlt in jedem Fall aus oder meldet `failed`; das Nachfassen per Webhook fehlt noch).
+   */
+  async erstatte(e: { erstattungId: string; zahlungsRef: string; betragCent: number }): Promise<{ id: string; ok: boolean }> {
+    const r = await this.stripe.refunds.create(
+      { payment_intent: e.zahlungsRef, amount: e.betragCent, metadata: { erstattung_id: e.erstattungId } },
+      { idempotencyKey: `zahlung-erstattung-${e.erstattungId}` },
+    );
+    return { id: r.id, ok: r.status !== "failed" && r.status !== "canceled" };
+  }
+
+  /** Erstattungen seit `seitSek` (Unix), auch die im Stripe-Dashboard angelegten. Höchstens 1000. */
+  async erstattungenSeit(seitSek: number): Promise<{ id: string; zahlungsRef: string; betragCent: number; ok: boolean }[]> {
+    const aus: { id: string; zahlungsRef: string; betragCent: number; ok: boolean }[] = [];
+    for await (const r of this.stripe.refunds.list({ created: { gte: seitSek }, limit: 100 })) {
+      const pi = typeof r.payment_intent === "string" ? r.payment_intent : r.payment_intent?.id;
+      if (pi) aus.push({ id: r.id, zahlungsRef: pi, betragCent: r.amount, ok: r.status === "succeeded" || r.status === "pending" });
+      if (aus.length >= 1000) break;
+    }
+    return aus;
   }
 
   /** Für `route.webhook`: prüft Signatur und Alter (300 s) über die rohen Bytes, sonst 400 `signatur`. */
@@ -75,7 +98,8 @@ export class StripeAnbieter {
       case "checkout.session.async_payment_succeeded":
         // completed mit payment_status unpaid = z. B. Überweisung noch offen, kommt später als async_payment_succeeded
         if (s.payment_status !== "paid") return egal;
-        return { art: "bezahlt", ereignisId: e.id, zahlungId, sitzung: s.id, betragCent: s.amount_total ?? 0, waehrung: (s.currency ?? "").toUpperCase() };
+        const pi = s.payment_intent;
+        return { art: "bezahlt", ereignisId: e.id, zahlungId, sitzung: s.id, betragCent: s.amount_total ?? 0, waehrung: (s.currency ?? "").toUpperCase(), zahlungsRef: typeof pi === "string" ? pi : pi?.id ?? null };
       case "checkout.session.async_payment_failed":
       case "checkout.session.expired":
         return { art: "fehlgeschlagen", ereignisId: e.id, zahlungId, sitzung: s.id };

@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { defineModul, HttpFehler, KernelStartFehler, type ModulKontext, type ModulManifest, type Route } from "@mylib/kernel";
+import { Antwort, defineModul, HttpFehler, KernelStartFehler, type ModulKontext, type ModulManifest, type Route } from "@mylib/kernel";
 import { StripeAnbieter, type StripeErgebnis, type StripeVerbindung } from "./stripe";
 
 /**
@@ -26,6 +27,24 @@ type Ctx = ModulKontext<ZahlungConfig>;
 
 const Eingegangen = z.object({ zahlungId: z.uuid(), referenz: z.string(), betragCent: z.number().int().positive(), waehrung: z.string() }).strict();
 const Fehlgeschlagen = z.object({ zahlungId: z.uuid(), referenz: z.string() }).strict();
+const Erstattet = z.object({
+  zahlungId: z.uuid(), referenz: z.string(), erstattungId: z.uuid(), betragCent: z.number().int().positive(), waehrung: z.string(),
+  schluessel: z.string(), quelle: z.enum(["admin", "reklamation", "extern"]),
+}).strict();
+/** Vertrag für `reklamation` (noch nicht gebaut): `schluessel` macht die Anfrage idempotent (z. B. Fall-ID). */
+export const ErstattungAngefordert = z.object({
+  referenz: z.string().min(1).max(200), betragCent: z.number().int().positive(), grund: z.string().min(1).max(500), schluessel: z.string().min(1).max(150),
+});
+
+export interface Erstattung {
+  /** Fehlt: der ganze noch nicht erstattete Rest. */
+  readonly betragCent?: number;
+  readonly grund: string;
+  /** Gleicher Schlüssel = dieselbe Erstattung. */
+  readonly schluessel: string;
+  readonly quelle: "admin" | "reklamation";
+}
+export type ErstattungsErgebnis = { readonly id: string; readonly status: "offen" | "erledigt" | "fehlgeschlagen"; readonly betragCent: number };
 
 export interface Start {
   readonly betragCent: number;
@@ -87,12 +106,12 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
    * Nur `offen` ändert sich: ein spätes „abgelaufen“ nach „bezahlt“ (Reihenfolge) oder ein Doppel ändert nichts.
    * Mit `pruefen` nur, wenn Betrag und Währung vom Anbieter passen.
    */
-  async function abschliessen(ctx: Ctx, c: PoolClient, id: string, ergebnis: "bezahlt" | "fehlgeschlagen", pruefen?: { betragCent: number; waehrung: string }) {
+  async function abschliessen(ctx: Ctx, c: PoolClient, id: string, ergebnis: "bezahlt" | "fehlgeschlagen", pruefen?: { betragCent: number; waehrung: string; zahlungsRef?: string | null }) {
     const r = await c.query(
-      `UPDATE zahlungen SET status = $2, geaendert = now() WHERE id = $1 AND anbieter = $3 AND status = 'offen'
+      `UPDATE zahlungen SET status = $2, zahlungs_ref = COALESCE($6, zahlungs_ref), geaendert = now() WHERE id = $1 AND anbieter = $3 AND status = 'offen'
        AND ($4::integer IS NULL OR (betrag_cent = $4 AND waehrung = $5))
        RETURNING id, referenz, betrag_cent, waehrung`,
-      [id, ergebnis, ctx.config.anbieter, pruefen?.betragCent ?? null, pruefen?.waehrung ?? null],
+      [id, ergebnis, ctx.config.anbieter, pruefen?.betragCent ?? null, pruefen?.waehrung ?? null, pruefen?.zahlungsRef ?? null],
     );
     if (r.rowCount) {
       const z0 = r.rows[0];
@@ -106,6 +125,119 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
       ctx.log("error", "zahlung: Betrag vom Anbieter passt nicht, nicht gebucht", { zahlungId: id, erwartet: alt.rows[0].betrag_cent, waehrung: alt.rows[0].waehrung, bekommen: pruefen });
     }
     return { status: alt.rows[0].status as string };
+  }
+
+  /** Bucht die Erstattung als erledigt (nur aus `offen`), sendet `zahlung.erstattet` und schreibt das Audit, in einer tx. */
+  async function erstattungErledigt(ctx: Ctx, c: PoolClient, id: string, anbieterId: string) {
+    const r = await c.query(
+      `UPDATE erstattungen e SET status = 'erledigt', anbieter_id = $2, geaendert = now() FROM zahlungen z
+       WHERE e.id = $1 AND e.status = 'offen' AND z.id = e.zahlung_id
+       RETURNING e.id, e.zahlung_id, e.betrag_cent, e.schluessel, e.quelle, e.grund, z.referenz, z.waehrung`,
+      [id, anbieterId],
+    );
+    if (!r.rowCount) return;
+    const e = r.rows[0];
+    await ctx.events.senden(c, "zahlung.erstattet", {
+      zahlungId: e.zahlung_id, referenz: e.referenz, erstattungId: e.id, betragCent: e.betrag_cent, waehrung: e.waehrung, schluessel: e.schluessel, quelle: e.quelle,
+    });
+    await ctx.audit.log(c, { aktion: "erstattet", ziel: e.zahlung_id, grund: e.grund, details: { erstattungId: e.id, betragCent: e.betrag_cent, quelle: e.quelle } });
+  }
+
+  /** Ruft den Anbieter für eine offene Erstattung. Scheitert der Aufruf, bleibt sie offen (der Job `abgleichen` versucht es wieder). */
+  async function erstattungAusfuehren(ctx: Ctx, userId: string | null, id: string): Promise<void> {
+    const e = (await db(ctx).tx(null, (c) => c.query(
+      "SELECT e.id, e.betrag_cent, e.status, z.zahlungs_ref FROM erstattungen e JOIN zahlungen z ON z.id = e.zahlung_id WHERE e.id = $1", [id],
+    ))).rows[0];
+    if (!e || e.status !== "offen") return;
+    let anbieterId: string, ok = true;
+    if (ctx.config.anbieter === "fake") anbieterId = `fake_re_${e.id}`;
+    else {
+      if (!e.zahlungs_ref) throw new Error(`zahlung: Erstattung ${id} ohne Zahlung beim Anbieter`);
+      const r = await anbieter.get(ctx)!.erstatte({ erstattungId: e.id, zahlungsRef: e.zahlungs_ref, betragCent: e.betrag_cent });
+      anbieterId = r.id; ok = r.ok;
+    }
+    await db(ctx).tx(userId, async (c) => {
+      if (ok) return erstattungErledigt(ctx, c, id, anbieterId);
+      const f = await c.query("UPDATE erstattungen SET status = 'fehlgeschlagen', anbieter_id = $2, geaendert = now() WHERE id = $1 AND status = 'offen' RETURNING zahlung_id", [id, anbieterId]);
+      if (f.rowCount) await ctx.audit.log(c, { aktion: "erstattung_fehlgeschlagen", ziel: f.rows[0].zahlung_id, details: { erstattungId: id } });
+    });
+  }
+
+  /**
+   * Legt eine Erstattung an (oder liefert die mit gleichem Schlüssel) und führt sie aus. Nur auf bezahlte Zahlungen,
+   * höchstens bis zum noch nicht erstatteten Rest. Die Zeile sperrt die Zahlung (FOR UPDATE): zwei gleichzeitige
+   * Erstattungen können zusammen nicht mehr als den Betrag erstatten.
+   */
+  async function erstatte(ctx: Ctx, userId: string | null, zahlungId: string, e: Erstattung): Promise<ErstattungsErgebnis> {
+    const angelegt = await db(ctx).tx(userId, async (c) => {
+      // Erst sperren, dann den Schlüssel prüfen: so sieht eine gleichzeitige zweite Anfrage die erste Zeile.
+      const z0 = await c.query("SELECT status, betrag_cent FROM zahlungen WHERE id = $1 FOR UPDATE", [zahlungId]);
+      if (!z0.rowCount) throw new HttpFehler("nicht_gefunden", "Zahlung nicht gefunden");
+      const da = await c.query("SELECT id, status, betrag_cent FROM erstattungen WHERE schluessel = $1", [e.schluessel]);
+      if (da.rowCount) return { ...da.rows[0], neu: false };
+      if (z0.rows[0].status !== "bezahlt") throw new HttpFehler("ungueltig", "Nur bezahlte Zahlungen lassen sich erstatten");
+      const schon = Number((await c.query("SELECT coalesce(sum(betrag_cent), 0) AS s FROM erstattungen WHERE zahlung_id = $1 AND status <> 'fehlgeschlagen'", [zahlungId])).rows[0].s);
+      const rest = z0.rows[0].betrag_cent - schon;
+      const betrag = e.betragCent ?? rest;
+      if (betrag <= 0 || betrag > rest) throw new HttpFehler("ungueltig", `Höchstens ${rest} Cent erstattbar`);
+      const neu = await c.query(
+        "INSERT INTO erstattungen (zahlung_id, betrag_cent, grund, schluessel, quelle) VALUES ($1, $2, $3, $4, $5) RETURNING id, status, betrag_cent",
+        [zahlungId, betrag, e.grund, e.schluessel, e.quelle],
+      );
+      await ctx.audit.log(c, { aktion: "erstattung_angelegt", ziel: zahlungId, grund: e.grund, details: { erstattungId: neu.rows[0].id, betragCent: betrag, quelle: e.quelle } });
+      return { ...neu.rows[0], neu: true };
+    });
+    if (angelegt.status === "offen") {
+      try {
+        await erstattungAusfuehren(ctx, userId, angelegt.id);
+      } catch (f) {
+        ctx.log("error", "zahlung: Erstattung beim Anbieter gescheitert, bleibt offen", { erstattungId: angelegt.id, fehler: String(f) });
+      }
+    }
+    const jetzt = (await db(ctx).tx(null, (c) => c.query("SELECT id, status, betrag_cent FROM erstattungen WHERE id = $1", [angelegt.id]))).rows[0];
+    return { id: jetzt.id, status: jetzt.status, betragCent: jetzt.betrag_cent };
+  }
+
+  /**
+   * Täglich: offene Erstattungen erneut versuchen; bei Stripe Erstattungen der letzten 3 Tage holen, die außerhalb
+   * (Dashboard) angelegt wurden, und als `extern` buchen. Idempotent über den Schlüssel `extern-<re_…>`.
+   */
+  async function abgleichen(ctx: Ctx): Promise<void> {
+    const offen = (await db(ctx).tx(null, (c) => c.query("SELECT id FROM erstattungen WHERE status = 'offen' ORDER BY erstellt LIMIT 500"))).rows;
+    for (const o of offen) {
+      try { await erstattungAusfuehren(ctx, null, o.id); } catch (f) { ctx.log("error", "zahlung: Erstattung weiter offen", { erstattungId: o.id, fehler: String(f) }); }
+    }
+    const st = anbieter.get(ctx);
+    if (!st) return;
+    for (const r of await st.erstattungenSeit(Math.floor(Date.now() / 1000) - 3 * 86_400)) {
+      if (!r.ok) continue;
+      await db(ctx).tx(null, async (c) => {
+        const bekannt = await c.query("SELECT 1 FROM erstattungen WHERE anbieter_id = $1", [r.id]);
+        if (bekannt.rowCount) return;
+        const z0 = await c.query("SELECT id FROM zahlungen WHERE zahlungs_ref = $1 AND anbieter = 'stripe' FOR UPDATE", [r.zahlungsRef]);
+        if (!z0.rowCount) return;
+        const neu = await c.query(
+          `INSERT INTO erstattungen (zahlung_id, betrag_cent, grund, schluessel, quelle) VALUES ($1, $2, 'außerhalb erstattet (Stripe)', $3, 'extern')
+           ON CONFLICT (schluessel) DO NOTHING RETURNING id`,
+          [z0.rows[0].id, r.betragCent, `extern-${r.id}`],
+        );
+        if (neu.rowCount) await erstattungErledigt(ctx, c, neu.rows[0].id, r.id);
+      });
+    }
+  }
+
+  function erstattenRoute(ctx: Ctx): Route<any, any> {
+    return {
+      methode: "POST", pfad: "/api/zahlung/:id/erstatten", recht: "zahlung.erstatten",
+      body: z.object({ betragCent: z.number().int().positive().optional(), grund: z.string().trim().min(3).max(500), schluessel: z.string().min(1).max(150).optional() }).strict(),
+      handler: async (a) => {
+        const p = Id.safeParse(a.params);
+        if (!p.success) throw new HttpFehler("nicht_gefunden");
+        const b = a.body as { betragCent?: number; grund: string; schluessel?: string };
+        const r = await erstatte(ctx, a.nutzer!.id, p.data.id, { betragCent: b.betragCent, grund: b.grund, schluessel: `admin-${b.schluessel ?? randomUUID()}`, quelle: "admin" });
+        return r.status === "offen" ? new Antwort(202, r) : r;
+      },
+    };
   }
 
   function fakeRouten(ctx: Ctx): Route<any, any>[] {
@@ -150,7 +282,7 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
           const z0 = Id.safeParse({ id: e.zahlungId });
           const ok = z0.success && (await c.query("SELECT 1 FROM zahlungen WHERE id = $1 AND anbieter_id = $2", [z0.data.id, e.sitzung])).rowCount;
           if (!z0.success || !ok) { ctx.log("warn", "zahlung: Webhook zu unbekannter Sitzung", { zahlungId: e.zahlungId }); return; }
-          await abschliessen(ctx, c, z0.data.id, e.art, e.art === "bezahlt" ? { betragCent: e.betragCent, waehrung: e.waehrung } : undefined);
+          await abschliessen(ctx, c, z0.data.id, e.art, e.art === "bezahlt" ? { betragCent: e.betragCent, waehrung: e.waehrung, zahlungsRef: e.zahlungsRef } : undefined);
         });
         return { ok: true };
       },
@@ -159,16 +291,29 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
 
   const manifest: ModulManifest<typeof ZahlungConfig> = defineModul({
     name: "zahlung",
-    version: "0.2.0",
+    version: "0.3.0",
     zweck: "Stripe (Einmalzahlung, Abos), Webhooks, Erstattungen, Fake-Zahlung für Dev.",
     braucht: [],
     config: ZahlungConfig,
     rechte: ["zahlung.erstatten"],
-    routen: (ctx) => (ctx.config.anbieter === "fake" ? fakeRouten(ctx) : stripeRouten(ctx)),
+    routen: (ctx) => [...(ctx.config.anbieter === "fake" ? fakeRouten(ctx) : stripeRouten(ctx)), erstattenRoute(ctx)],
     migrationen: join(__dirname, "..", "sql"),
     ui: {},
     events: {
-      sendet: { "zahlung.eingegangen": Eingegangen, "zahlung.fehlgeschlagen": Fehlgeschlagen },
+      sendet: { "zahlung.eingegangen": Eingegangen, "zahlung.fehlgeschlagen": Fehlgeschlagen, "zahlung.erstattet": Erstattet },
+      hoert: {
+        // Idempotent über den Schlüssel. Unbekannte oder unbezahlte Referenz: Fehler, damit der Job sichtbar in kernel.tot landet.
+        "reklamation.erstattung_angefordert": async (daten, ctx) => {
+          const d = ErstattungAngefordert.parse(daten);
+          const z0 = (await db(ctx).tx(null, (c) => c.query("SELECT id FROM zahlungen WHERE referenz = $1 AND status = 'bezahlt'", [d.referenz]))).rows[0];
+          if (!z0) throw new Error(`zahlung: keine bezahlte Zahlung zur Referenz ${d.referenz}`);
+          await erstatte(ctx, null, z0.id, { betragCent: d.betragCent, grund: d.grund, schluessel: `reklamation-${d.schluessel}`, quelle: "reklamation" });
+        },
+      },
+    },
+    jobs: {
+      // Externe Erstattungen abgleichen, offene erneut versuchen (Handoff: täglich).
+      abgleichen: { handler: (_d, ctx) => abgleichen(ctx), cron: "40 4 * * *", policy: "singleton" },
     },
     // Gespeichert werden Referenz, Betrag und die Stripe-Sitzung, keine Person (kein Stripe-Kunde, keine E-Mail):
     // die Person kennt der Aufrufer. Mit Abos (user_id) kommen daten, export und loeschen (Schritt 3).
@@ -177,9 +322,10 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
       if (ctx.db) await ctx.db.tx(null, (c) => c.query("SELECT 1 FROM zahlungen LIMIT 1"));
     },
   });
-  return { manifest, starteZahlung };
+  return { manifest, starteZahlung, erstatte, abgleichen };
 }
 
 const standard = zahlungModul();
 export const starteZahlung = standard.starteZahlung;
+export const erstatte = standard.erstatte;
 export default standard.manifest;

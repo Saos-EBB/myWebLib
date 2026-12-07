@@ -1,6 +1,6 @@
 # @mylib/modul-zahlung
 
-Modul `zahlung` (Handoff `docs/kernel/module/zahlung.md`). Stand: Schritt 2 (Manifest, Zahlung starten, Anbieter `fake` und `stripe`, Webhook).
+Modul `zahlung` (Handoff `docs/kernel/module/zahlung.md`). Stand: Schritt 3a (Manifest, Starten, Anbieter `fake`/`stripe`, Webhook, Erstattung). Abos fehlen noch.
 
 - Config in `tenant.json`: `{ "module": { "zahlung": { "anbieter": "fake", "waehrung": "EUR" } } }`. `fake` nur mit `NODE_ENV=development` oder `test`, sonst (auch ohne NODE_ENV) startet der Kernel nicht.
 - Stripe: `{ "anbieter": "stripe", "erfolgUrl": "https://…", "abbruchUrl": "https://…" }`, Umgebung `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (nicht in `secrets` des Manifests, weil `fake` sie nicht braucht; geprüft beim Laden, fehlt eins → Kernel startet nicht). Stripe-Bibliothek `stripe` 23.2.0 (MIT).
@@ -9,7 +9,10 @@ Modul `zahlung` (Handoff `docs/kernel/module/zahlung.md`). Stand: Schritt 2 (Man
 - `zahlungModul({ env?, stripeApi? })` baut das Modul (Tests: Ersatz-Server statt api.stripe.com); Standard-Export = `zahlungModul()`.
 - `starteZahlung(ctx, { betragCent, referenz })` → `{ id, url }`. Gleiche Referenz, solange offen: dieselbe Zahlung; bezahlt: Fehler; nach Fehlschlag: neue. Wird zum Port `zahlung.starten`, sobald Ports entschieden sind (bis dahin nicht von außen erreichbar).
 - Testkasse (nur `fake`): `POST /api/zahlung/fake/:id/bezahlen` bzw. `…/ablehnen` (öffentlich, 30/min). Nur `offen` ändert sich, sonst kommt der Status zurück. Events `zahlung.eingegangen { zahlungId, referenz, betragCent, waehrung }`, `zahlung.fehlgeschlagen { zahlungId, referenz }` in derselben tx.
-- Tabellen `zahlung.zahlungen` (SELECT/INSERT/UPDATE), `zahlung.webhook_ereignisse` (SELECT/INSERT), kein DELETE.
-- `daten: "keine"`: gespeichert werden Referenz, Betrag, Stripe-Sitzung, keine Person. Mit Abos (user_id) kommen `daten`, `export`, `loeschen` (nach k06) und Audit (k07).
-- Noch nicht: Abos + Erstattung + Hörer `reklamation.erstattung_angefordert` (Schritt 3), `packages/payment` auflösen (Schritt 4), UI.
-- Tests: `npm test -w module/zahlung`, Postgres-Teil mit `KERNEL_TEST_PG` (DB `modul_zahlung_test`, DB `modul_zahlung_stripe_test`, Rollen `konto`, `dsgvo`, `zahlung`, `hoerer`, `mylib_*`).
+- Erstattung: `POST /api/zahlung/:id/erstatten { betragCent?, grund, schluessel? }` (Recht `zahlung.erstatten`; ohne Betrag = Rest; 200 erledigt, 202 offen). `erstatte(ctx, userId, zahlungId, { betragCent?, grund, schluessel, quelle })`: nur bezahlte Zahlungen, höchstens der Rest (Zahlung wird `FOR UPDATE` gesperrt, dann Schlüssel geprüft), gleicher Schlüssel = dieselbe Erstattung. Anbieter-Aufruf außerhalb der tx mit Idempotency-Key `zahlung-erstattung-<id>`; scheitert er, bleibt sie `offen`. Erledigt → Event `zahlung.erstattet { zahlungId, referenz, erstattungId, betragCent, waehrung, schluessel, quelle }` + Audit `erstattet` in einer tx; Audit auch `erstattung_angelegt`, `erstattung_fehlgeschlagen`. Stripe-`pending` zählt als erledigt (Nachfassen per `refund.failed` fehlt).
+- Hört `reklamation.erstattung_angefordert { referenz, betragCent, grund, schluessel }` (Vertrag hier festgelegt, `reklamation` ist noch nicht gebaut): sucht die bezahlte Zahlung zur Referenz, Schlüssel `reklamation-<schluessel>`. Keine bezahlte Zahlung → Fehler (Job landet nach 5 Versuchen in `kernel.tot`).
+- Job `abgleichen` (04:40, singleton): offene Erstattungen erneut; bei Stripe Erstattungen der letzten 3 Tage holen, unbekannte zu eigenen Zahlungen (`zahlungs_ref` = payment_intent aus dem Webhook) als `extern` buchen.
+- Tabellen `zahlung.zahlungen` (SELECT/INSERT/UPDATE), `zahlung.webhook_ereignisse` (SELECT/INSERT), `zahlung.erstattungen` (SELECT/INSERT/UPDATE), kein DELETE.
+- `daten: "keine"`: gespeichert werden Referenz, Betrag, Stripe-Sitzung/payment_intent, Erstattungen mit Grund (Freitext, keine Personendaten hineinschreiben), keine Person. Mit Abos (user_id) kommen `daten`, `export`, `loeschen`.
+- Noch nicht: Abos (Schritt 3b), Admin-Seiten, `packages/payment` auflösen (Schritt 4)
+- Tests: `npm test -w module/zahlung`, Postgres-Teil mit `KERNEL_TEST_PG` (DB `modul_zahlung_test`, DB `modul_zahlung_stripe_test`, Rollen `konto`, `dsgvo`, `zahlung`, `hoerer`, `reklamation`, `mylib_*`).
