@@ -94,6 +94,25 @@ Gleiches Skript, gleicher Schlüsselweg (eigener Schlüssel für den Pi, eigene 
 
 Ziel besser auf einen USB-Datenträger statt auf die SD-Karte legen.
 
+## Zweite Kopie außer Haus (restic)
+
+Brennt der Abholer ab, sind die Kopien wieder weg. `bin/backup-offsite.sh` legt den ganzen Abhol-Ordner zusätzlich mit restic ab (externe Platte, S3, B2, SFTP): verschlüsselt, als Schnappschuss, mit Aufbewahrung täglich 14 / wöchentlich 8 / monatlich 12 und einer Lese-Stichprobe (`restic check --read-data-subset 5%`).
+
+```sh
+apt install restic                                      # ≥ 0.16
+install -m 600 /dev/null ~/.config/restic/pw && pwgen 32 1 > ~/.config/restic/pw   # oder Passwortmanager
+RESTIC_REPOSITORY=/mnt/usb/restic RESTIC_PASSWORD_FILE=~/.config/restic/pw restic init   # einmal
+RESTIC_REPOSITORY=/mnt/usb/restic RESTIC_PASSWORD_FILE=~/.config/restic/pw bin/backup-offsite.sh ~/sicherungen
+```
+
+- Kein automatisches `init`: ist die Platte nicht eingehängt, bricht das Skript ab, statt still ein Repository auf der Systemplatte anzulegen.
+- Passwort verloren = Kopie verloren. Getrennt aufbewahren.
+- Zugang beim Speicheranbieter ohne Löschrecht (Object Lock / Append-only), sonst löscht ein Angreifer auf dem Abholer auch diese Kopie. `prune` dann von einem anderen Rechner.
+- Die Dateien sind schon mit gpg verschlüsselt, restic dedupliziert sie kaum: jede Nacht kostet ihren vollen Platz.
+- Optional `PUSH_URL`: eigener Push-Monitor, „up“ nach Erfolg, „down“ bei jedem Abbruch.
+
+Zeitplan: als zweiter Befehl im Abhol-Service (`ExecStart=` zweimal, läuft nacheinander), Repository und Passwort über `Environment=RESTIC_REPOSITORY=…` und `Environment=RESTIC_PASSWORD_FILE=%h/.config/restic/pw`.
+
 ## Probe-Wiederherstellung (einmal im Monat)
 
 `backup.sh` prüft jede Nacht nur, ob die Sicherung lesbar ist. Ob sie sich wirklich einspielen lässt, zeigt `bin/backup-restore-test.sh`: neueste `db-*` aus dem Ordner in eine Wegwerf-Datenbank (Docker-Container, Daten nur im RAM), dann Tabellen und Zeilen zählen. Kein Fehler, aber 0 Tabellen oder 0 Zeilen gilt auch als Fehler. Der Container wird immer entfernt.

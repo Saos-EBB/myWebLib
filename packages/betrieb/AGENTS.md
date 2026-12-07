@@ -1,0 +1,16 @@
+# @mylib/betrieb
+
+Werkzeuge außerhalb der App (Plan: `docs/kernel/betrieb/`). Unabhängig vom Kernel: laufen auf dem Abholer (PC, Pi), dem Wächter-Server oder in der CI, nie im Mandanten-Prozess.
+
+- Shell-Skripte liegen in `bin/` (wie `backup-pull.sh`), ihre Selbsttests als `bin/*.test.sh`.
+- `src/skripte.test.ts` führt diese Selbsttests in `npm test` aus. Fehlt ein Werkzeug (z. B. `restic`), ist der Test übersprungen, nicht grün: Ausgabe lesen.
+
+## Backup
+| Schritt | Werkzeug |
+|---|---|
+| pg_dump pro Mandant, verschlüsselt | `skeletons/*/deploy/backup.sh` (Sidecar im Stack, jede Nacht 3 Uhr) |
+| Abholen per rrsync | `bin/backup-pull.sh` |
+| Kopie außer Haus | `bin/backup-offsite.sh` (restic) |
+| Probe-Wiederherstellung | `bin/backup-restore-test.sh` |
+
+Anleitung: `docs/sicherung-wegholen.md`.
