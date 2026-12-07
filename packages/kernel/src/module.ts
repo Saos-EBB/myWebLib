@@ -1,0 +1,19 @@
+/**
+ * Vertrag eines Kernel-Moduls. Vorbild: yb-java kernel/.../module/Module.java.
+ * Der Teil für Nest (nest(ctx)) kommt mit H01 PR 3, hier nur die Metadaten, die der Loader braucht.
+ */
+export interface ModuleMeta {
+  /** ^[a-z][a-z0-9_]{1,30}$: wird Schema, Rolle und Ordnername. */
+  readonly name: string;
+  /** Ein Satz, was das Modul tut (für den Ablaufplan, H02). */
+  readonly describe: string;
+  /** Pflicht: müssen aktiv sein und starten vorher. */
+  readonly requires?: readonly string[];
+  /** Optional: wenn aktiv, starten sie vorher. */
+  readonly uses?: readonly string[];
+}
+
+export const MODULE_NAME = /^[a-z][a-z0-9_]{1,30}$/;
+
+/** Namen, die Kernel und Postgres selbst brauchen. */
+export const RESERVED_NAMES: ReadonlySet<string> = new Set(["kernel", "public", "pg_catalog", "information_schema"]);
