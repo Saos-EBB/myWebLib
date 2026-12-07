@@ -8,6 +8,7 @@ import { Client } from "pg";
 import { migrate, MigrationError, type MigrateModule } from "./migrator";
 import { ModuleDb } from "./module-db";
 import { ladeKernel } from "../kernel";
+import { smokeCli } from "../smoke-cli";
 import { defineModul } from "../manifest";
 import { z } from "zod";
 
@@ -246,4 +247,18 @@ test("Events über die Outbox, Jobs mit Schlüssel, Cron (k04)", { skip }, async
   } finally {
     await k.stoppen();
   }
+});
+
+test("Smoke-CLI gegen echtes Postgres: smoke liest über ctx.db, fehlende Tabelle → Exit 1 (k14)", { skip }, async () => {
+
+  const modul = (smoke: string) => `export const manifeste = [{ name: "mail-eingang", version: "0.1.0", zweck: "x", braucht: [], rechte: [],
+    routen: () => [], migrationen: ${JSON.stringify(join(dir, "mail-eingang"))}, ui: {}, daten: "keine", smoke: ${smoke} }];`;
+  writeFileSync(join(dir, "gruen.mjs"), modul(`async (ctx) => { await ctx.db.tx(null, (c) => c.query("SELECT count(*) FROM eingang")); }`));
+  writeFileSync(join(dir, "rot.mjs"), modul(`async (ctx) => { await ctx.db.tx(null, (c) => c.query("SELECT count(*) FROM gibtsnicht")); }`));
+  writeFileSync(join(dir, "tenant.json"), JSON.stringify({ module: { "mail-eingang": {} } }));
+  const env = { KERNEL_MIGRATOR_URL: migratorUrl, KERNEL_MODUL_URL: dbUrl, KERNEL_URL: kernelUrl, KERNEL_DB_MODULE_SECRET: SECRET };
+  const z: string[] = [];
+  assert.equal(await smokeCli(["--tenant", join(dir, "tenant.json"), "--module", join(dir, "gruen.mjs")], env, (s) => z.push(s)), 0, z.join("\n"));
+  assert.equal(await smokeCli(["--tenant", join(dir, "tenant.json"), "--module", join(dir, "rot.mjs")], env, (s) => z.push(s)), 1);
+  assert.match(z.join("\n"), /ROT {2}mail-eingang .*gibtsnicht/);
 });

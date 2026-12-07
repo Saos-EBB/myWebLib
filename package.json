@@ -5,7 +5,8 @@
   "scripts": {
     "build:packages": "npm run build -w packages/core -w packages/payment -w packages/mail -w packages/kernel -w packages/betrieb",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
-    "test": "npm run build:packages && npm test --workspaces --if-present"
+    "test": "npm run build:packages && npm test --workspaces --if-present",
+    "smoke": "npm run build -w packages/kernel && node packages/kernel/dist/smoke-cli.js"
   },
   "bin": { "mylib": "bin/mylib.mjs" }
 }

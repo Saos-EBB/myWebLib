@@ -8,6 +8,7 @@ import { resolve, type Resolved } from "./loader";
 import { pruefeManifest, type ModulKontext, type ModulManifest } from "./manifest";
 import { ablaufplanRoute, erstelleAblaufplan, type Ablaufplan } from "./ablaufplan";
 import { erstelleEvents, erstelleJobs, starteQueue, type Queue } from "./queue";
+import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
 
 /**
  * Start: Manifeste + tenant.json → geprüfte, sortierte Module mit Kontext und ein Router (Handoff k02).
@@ -46,6 +47,8 @@ export interface Kernel {
   readonly queue: Queue | undefined;
   /** k03: aus den geladenen Modulen erzeugt, auch unter GET /api/kernel/ablaufplan (Recht kernel.admin). */
   readonly ablaufplan: Ablaufplan;
+  /** k14: smoke() aller Module in Startreihenfolge, auch unter POST /api/kernel/smoke (Recht kernel.admin). */
+  smoke(timeoutMs?: number): Promise<SmokeBericht>;
   stoppen(): Promise<void>;
 }
 
@@ -63,6 +66,8 @@ export interface LadeOptionen {
     readonly kernelUrl: string;
   };
   readonly zeitzone?: string;
+  /** false: keine Queue, keine Worker, kein Cron (z. B. Smoke-CLI neben dem laufenden Stack). Standard true. */
+  readonly queue?: boolean;
   /** Schreibt den Ablaufplan als Markdown hierhin (z. B. ins Log-Verzeichnis). */
   readonly ablaufplanDatei?: string;
   readonly log?: Log;
@@ -167,9 +172,10 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     const slug = typeof tenant.slug === "string" ? tenant.slug : undefined;
     ablaufplan = erstelleAblaufplan(geladen, slug ? `Ablaufplan ${slug}` : "Ablaufplan");
     router.add(ablaufplanRoute(ablaufplan));
+    router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
     if (opt.ablaufplanDatei) await writeFile(opt.ablaufplanDatei, ablaufplan.markdown);
     // 8. Queue, Cron, Event-Verteiler (k04)
-    if (opt.db) queue = await starteQueue({ kernelUrl: opt.db.kernelUrl, module: geladen, log, zeitzone: opt.zeitzone });
+    if (opt.db && opt.queue !== false) queue = await starteQueue({ kernelUrl: opt.db.kernelUrl, module: geladen, log, zeitzone: opt.zeitzone });
   } catch (e) {
     await queue?.stoppen().catch(() => {});
     await Promise.all(pools.map((p) => p.end()));
@@ -183,6 +189,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     rechte: new Set(["kernel.admin", ...geladen.flatMap((g) => g.manifest.rechte)]),
     queue,
     ablaufplan: ablaufplan!,
+    smoke: (timeoutMs) => fuehreSmokeAus(geladen, timeoutMs),
     async stoppen() {
       await queue?.stoppen();
       await Promise.all(pools.map((p) => p.end()));

@@ -11,3 +11,4 @@ export { ladeKernel, leseTenant, TenantSchema, KernelStartFehler, type Kernel, t
 export { starteQueue, erstelleEvents, erstelleJobs, evQueue, jobQueue, EventFehler, QUEUE_SCHEMA, type Queue, type QueueOptionen } from "./queue";
 export type { Events, Jobs, JobOptionen, JobDefinition } from "./manifest";
 export { erstelleAblaufplan, ablaufplanRoute, type Ablaufplan, type PlanModul } from "./ablaufplan";
+export { fuehreSmokeAus, smokeRoute, smokeText, SMOKE_TIMEOUT_MS, type SmokeBericht, type SmokeErgebnis } from "./smoke";

@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Kernel-Basis fertig; k05 ff. in eigenen Threads.
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Kernel-Basis fertig; k05 ff. in eigenen Threads. Plattform: Smoke-Runner (k14/1).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -24,6 +24,12 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Zustellung und Jobs: mindestens einmal. Handler müssen idempotent sein. Nach 5 (Events) bzw. `versuche` (Jobs) Fehlversuchen landet der Job in `kernel.tot`.
 - Jobs: `jobs: { name: { handler, cron?, policy?, versuche? } }`, Queue `job.<modul>.<name>`. `schluessel` verhindert Doppel nur mit policy `short`/`singleton`/`stately`. Cron ohne Angabe in Europe/Vienna.
 - pg-boss ist nur als ESM verfügbar: Typen per `import type … with { "resolution-mode": "import" }`, geladen per `await import()`.
+
+## Smoke (`src/smoke.ts`, `src/smoke-cli.ts`, Handoff k14)
+- `kernel.smoke(timeoutMs?)` führt `smoke(ctx)` aller aktiven Module in Startreihenfolge aus, je Modul höchstens 10 s. Ein Fehler oder Timeout = rot, die anderen laufen trotzdem.
+- `POST /api/kernel/smoke` (Recht `kernel.admin`): 200 grün, 503 rot, Körper = Bericht.
+- `npm run smoke -- --tenant <slug|pfad> --module <datei> [--ohne-db] [--timeout ms]`: lädt den Kernel wie die App, aber mit `queue: false` (keine Worker, kein Cron), führt alle Smokes aus. Exit 0 grün, 1 rot, 2 Aufruf/Start kaputt. `<slug>` → `clients/<slug>/tenant.json`. `--module` exportiert `manifeste` (Array). DB aus `KERNEL_MIGRATOR_URL`, `KERNEL_MODUL_URL`, `KERNEL_URL`, `KERNEL_DB_MODULE_SECRET`; der Lauf migriert wie ein Start.
+- Noch nicht angebunden an `bin/update-welle.sh`/`bin/backup-restore-test.sh`: es gibt noch keinen App-Start und keine Modul-Liste.
 
 ## Loader (`src/loader.ts`)
 - `resolve(active, found)`: Kahn, Gleichstand alphabetisch, `after` = braucht + aktive nutzt. Fehler als `ModuleError`.
