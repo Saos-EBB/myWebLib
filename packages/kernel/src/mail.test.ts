@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import nodemailer from "nodemailer";
 import { z } from "zod";
 import { pruefeManifest, type ModulManifest } from "./manifest";
-import { pruefeHeader, SmtpTransport, smtpOptionen, transportAusUmgebung, Trockenlauf } from "./mail";
+import { MAIL_ANHANG_MAX, pruefeAnhaenge, pruefeHeader, SmtpTransport, smtpOptionen, transportAusUmgebung, Trockenlauf } from "./mail";
 
 describe("Mail-Transport (k10)", () => {
   test("im Test-Runner immer Trockenlauf, auch mit SMTP-Host; ohne Host Trockenlauf; mit Host außerhalb SMTP", () => {
@@ -55,6 +55,41 @@ describe("Mail-Transport (k10)", () => {
     });
     assert.match(roh, /^List-Unsubscribe: <https:\/\/a\.example\/api\/newsletter\/abmelden\/abc>$/m);
     assert.match(roh, /^List-Unsubscribe-Post: List-Unsubscribe=One-Click$/m);
+  });
+
+  test("Anhänge: Liste, höchstens 10 Stück und 10 MiB, nur erlaubte Typen, sichere Namen, nicht leer", () => {
+    const pdf = { name: "RE-2026-00001.pdf", typ: "application/pdf", inhalt: Buffer.from("%PDF-1.7") };
+    assert.equal(pruefeAnhaenge(undefined), undefined);
+    assert.deepEqual(pruefeAnhaenge([]), []);
+    assert.equal(pruefeAnhaenge([pdf, { name: "Übersicht März (2).csv", typ: "text/csv", inhalt: Buffer.from("a;b") }])!.length, 2);
+    assert.throws(() => pruefeAnhaenge(pdf), /Liste/);
+    assert.throws(() => pruefeAnhaenge(Array(MAIL_ANHANG_MAX.anzahl + 1).fill(pdf)), /Höchstens 10/);
+    assert.throws(() => pruefeAnhaenge([null]), /Objekt/);
+    for (const name of ["../etc/passwd.pdf", "a/b.pdf", "a\\b.pdf", ".versteckt.pdf", "ohne-endung", "a\r\nBcc: x.pdf", 'a"b.pdf', "x".repeat(101) + ".pdf", ""]) {
+      assert.throws(() => pruefeAnhaenge([{ ...pdf, name }]), /Name/, name);
+    }
+    for (const typ of ["text/html", "application/octet-stream", "application/x-msdownload", "image/svg+xml", undefined]) {
+      assert.throws(() => pruefeAnhaenge([{ ...pdf, typ }]), /Typ/, String(typ));
+    }
+    assert.throws(() => pruefeAnhaenge([{ ...pdf, inhalt: Buffer.alloc(0) }]), /keinen Inhalt/);
+    assert.throws(() => pruefeAnhaenge([{ ...pdf, inhalt: "%PDF" }]), /keinen Inhalt/);
+    const halb = Buffer.alloc(MAIL_ANHANG_MAX.bytes / 2);
+    assert.equal(pruefeAnhaenge([{ ...pdf, inhalt: halb }, { ...pdf, inhalt: halb }])!.length, 2);
+    assert.throws(() => pruefeAnhaenge([{ ...pdf, inhalt: halb }, { ...pdf, inhalt: Buffer.alloc(MAIL_ANHANG_MAX.bytes / 2 + 1) }]), /über/);
+  });
+
+  test("SMTP-Transport hängt Anhänge an (base64, Dateiname, Typ)", async () => {
+    const t = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "unix" });
+    let roh = "";
+    const orig = t.sendMail.bind(t);
+    (t as any).sendMail = async (m: any) => { const info: any = await orig(m); roh = info.message.toString(); return info; };
+    const inhalt = Buffer.from("%PDF-1.7 Testinhalt");
+    await new SmtpTransport({ host: "x", port: 587 }, "Laden <laden@example.at>", t).senden({
+      an: "eva@example.at", betreff: "Rechnung", text: "Anbei.", anhaenge: [{ name: "RE-2026-00001.pdf", typ: "application/pdf", inhalt }],
+    });
+    assert.match(roh, /^Content-Type: application\/pdf; name=RE-2026-00001\.pdf$/m);
+    assert.match(roh, /^Content-Disposition: attachment; filename=RE-2026-00001\.pdf$/m);
+    assert.ok(roh.includes(inhalt.toString("base64")));
   });
 
   test("Manifest: mails brauchen zod-Schema und erstelle()", () => {

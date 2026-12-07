@@ -93,6 +93,11 @@ export interface MailInhalt {
   readonly html?: string;
   /** Nur List-Unsubscribe und List-Unsubscribe-Post (MAIL_HEADER), ohne Zeilenumbrüche. Sonst wird die Mail beim Versand `tot`. */
   readonly header?: Readonly<Record<string, string>>;
+  /**
+   * Beim Versand erzeugt, nicht in der Outbox gespeichert (z. B. PDF aus unveränderlichen Daten). Nur Typen aus
+   * MAIL_ANHANG_TYPEN, höchstens MAIL_ANHANG_MAX; sonst wird die Mail `tot`.
+   */
+  readonly anhaenge?: readonly { readonly name: string; readonly typ: string; readonly inhalt: Buffer }[];
 }
 
 export interface MailVorlage<C = unknown> {

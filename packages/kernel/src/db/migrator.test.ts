@@ -301,6 +301,7 @@ test("Mail über die Outbox: einmal pro Schlüssel, Rollback = keine Mail, Wiede
     mails: {
       bestaetigung: { daten: z.object({ nr: z.number().int() }), erstelle: (d: { nr: number }) => ({ betreff: `Bestellung ${d.nr}`, text: `Danke für Bestellung ${d.nr}.` }) },
       abo: { daten: z.object({ wert: z.string() }), erstelle: (d: { wert: string }) => ({ betreff: "Ausgabe", text: "Hallo.", header: { "List-Unsubscribe": d.wert } }) },
+      beleg: { daten: z.object({ typ: z.string() }), erstelle: (d: { typ: string }) => ({ betreff: "Beleg", text: "Anbei.", anhaenge: [{ name: "beleg.pdf", typ: d.typ, inhalt: Buffer.from("%PDF") }] }) },
     },
   });
   const k = await ladeKernel({
@@ -351,6 +352,14 @@ test("Mail über die Outbox: einmal pro Schlüssel, Rollback = keine Mail, Wiede
     assert.deepEqual((await zeilen()).filter((r) => r.schluessel.startsWith("h-")).map((r) => [r.schluessel, r.status]), [["h-ok", "gesendet"], ["h-crlf", "tot"]]);
     assert.deepEqual(trocken.gesendet.at(-1), { an: "eva@example.at", betreff: "Ausgabe", text: "Hallo.", header: { "List-Unsubscribe": "<https://a.example/ab/1>" } });
     assert.equal(trocken.gesendet.length, 3);
+
+    // 7. Anhang aus der Vorlage (beim Versand erzeugt, nicht in der Outbox): erlaubt → mitgeschickt; HTML-Anhang → sofort tot
+    await v.db!.tx(null, (c) => v.mail.senden(c, "beleg", "eva@example.at", { typ: "application/pdf" }, { schluessel: "a-ok" }));
+    await v.db!.tx(null, (c) => v.mail.senden(c, "beleg", "eva@example.at", { typ: "text/html" }, { schluessel: "a-html" }));
+    await warte(async () => (await zeilen()).filter((r) => r.schluessel.startsWith("a-") && r.status !== "wartet").length === 2);
+    assert.deepEqual((await zeilen()).filter((r) => r.schluessel.startsWith("a-")).map((r) => [r.schluessel, r.status]), [["a-ok", "gesendet"], ["a-html", "tot"]]);
+    assert.deepEqual(trocken.gesendet.at(-1), { an: "eva@example.at", betreff: "Beleg", text: "Anbei.", anhaenge: [{ name: "beleg.pdf", typ: "application/pdf", inhalt: Buffer.from("%PDF") }] });
+    assert.equal(trocken.gesendet.length, 4);
   } finally {
     await k.stoppen();
   }

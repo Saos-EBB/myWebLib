@@ -21,6 +21,44 @@ export interface MailNachricht {
   readonly html?: string;
   /** Nur Namen aus MAIL_HEADER, geprüft mit pruefeHeader (beim Versand). */
   readonly header?: Readonly<Record<string, string>>;
+  /** Geprüft mit pruefeAnhaenge (beim Versand). */
+  readonly anhaenge?: readonly MailAnhang[];
+}
+
+export interface MailAnhang {
+  /** Dateiname, wie ihn der Empfänger sieht, z. B. `RE-2026-00001.pdf`. */
+  readonly name: string;
+  /** Nur Typen aus MAIL_ANHANG_TYPEN. */
+  readonly typ: string;
+  readonly inhalt: Buffer;
+}
+
+/** Was eine Vorlage anhängen darf. Keine ausführbaren Typen, kein HTML. */
+export const MAIL_ANHANG_TYPEN = ["application/pdf", "text/plain", "text/csv", "text/calendar", "image/png", "image/jpeg"] as const;
+/** Höchstens so viele Anhänge und so viele Bytes zusammen (viele Mailserver nehmen um 10–25 MB, Base64 macht ⅓ mehr). */
+export const MAIL_ANHANG_MAX = { anzahl: 10, bytes: 10 * 1024 * 1024 } as const;
+
+/**
+ * Wirft MailFehler (→ Mail `tot`) bei mehr als MAIL_ANHANG_MAX, fremdem Typ, fehlendem Inhalt oder einem Namen mit
+ * Pfad, Steuerzeichen oder Anführungszeichen. Erlaubt: Buchstaben (auch Umlaute), Ziffern, Leerzeichen, `._-()`, mit Endung.
+ */
+export function pruefeAnhaenge(a: unknown): readonly MailAnhang[] | undefined {
+  if (a === undefined) return undefined;
+  if (!Array.isArray(a)) throw new MailFehler("anhaenge muss eine Liste sein");
+  if (a.length > MAIL_ANHANG_MAX.anzahl) throw new MailFehler(`Höchstens ${MAIL_ANHANG_MAX.anzahl} Anhänge`);
+  const typen = new Set<string>(MAIL_ANHANG_TYPEN);
+  let summe = 0;
+  for (const x of a as MailAnhang[]) {
+    if (typeof x !== "object" || x === null) throw new MailFehler("Anhang muss ein Objekt sein");
+    if (typeof x.name !== "string" || !/^[\p{L}\p{N} ._()-]{1,100}\.[A-Za-z0-9]{1,8}$/u.test(x.name) || x.name.startsWith(".")) {
+      throw new MailFehler(`Anhang-Name '${String(x.name).slice(0, 100)}' ist nicht erlaubt`);
+    }
+    if (!typen.has(x.typ)) throw new MailFehler(`Anhang-Typ '${String(x.typ).slice(0, 100)}' ist nicht erlaubt (nur ${MAIL_ANHANG_TYPEN.join(", ")})`);
+    if (!Buffer.isBuffer(x.inhalt) || x.inhalt.length === 0) throw new MailFehler(`Anhang '${x.name}' hat keinen Inhalt`);
+    summe += x.inhalt.length;
+  }
+  if (summe > MAIL_ANHANG_MAX.bytes) throw new MailFehler(`Anhänge zusammen über ${MAIL_ANHANG_MAX.bytes} Bytes`);
+  return a as MailAnhang[];
 }
 
 /**
@@ -79,7 +117,8 @@ export class SmtpTransport implements MailTransport {
     this.#t = transporter ?? nodemailer.createTransport(smtpOptionen(cfg));
   }
   async senden(m: MailNachricht): Promise<void> {
-    await this.#t.sendMail({ from: this.von, to: m.an, subject: m.betreff, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.header ? { headers: { ...m.header } } : {}) });
+    await this.#t.sendMail({ from: this.von, to: m.an, subject: m.betreff, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.header ? { headers: { ...m.header } } : {}),
+      ...(m.anhaenge?.length ? { attachments: m.anhaenge.map((x) => ({ filename: x.name, content: x.inhalt, contentType: x.typ })) } : {}) });
   }
 }
 
@@ -181,9 +220,10 @@ export async function starteMailVersand(opt: VersandOptionen): Promise<MailVerte
         const g = module.get(r.modul);
         const v = g?.manifest.mails?.[r.vorlage];
         if (!g || !v) throw new MailFehler(`Vorlage ${r.modul}/${r.vorlage} gibt es nicht (Modul aus?)`);
-        const { header, ...inhalt } = await v.erstelle(v.daten.parse(r.daten), g.kontext);
+        const { header, anhaenge, ...inhalt } = await v.erstelle(v.daten.parse(r.daten), g.kontext);
         const h = pruefeHeader(header);
-        await opt.transport.senden({ an: r.an, ...inhalt, ...(h ? { header: h } : {}) });
+        const a = pruefeAnhaenge(anhaenge);
+        await opt.transport.senden({ an: r.an, ...inhalt, ...(h ? { header: h } : {}), ...(a?.length ? { anhaenge: a } : {}) });
         await c.query("UPDATE kernel.mail_outbox SET status = 'gesendet', gesendet = now(), versuche = versuche + 1, fehler = NULL WHERE id = $1", [r.id]);
         await c.query("COMMIT");
         return "gesendet";
