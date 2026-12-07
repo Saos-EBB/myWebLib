@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -8,7 +8,7 @@ import { defineModul } from "../manifest";
 import { zip } from "./zip";
 import { erstelleHost, type Host } from "../http/host";
 import { ladeKernel, type Kernel } from "../kernel";
-import { testDb, TEST_PG, type TestDb } from "../testdb";
+import { admin, testDb, TEST_PG, type TestDb } from "../testdb";
 
 const skip = TEST_PG ? false : "KERNEL_TEST_PG nicht gesetzt";
 const UNZIP = spawnSync("unzip", ["-v"]).status === 0;
@@ -120,5 +120,84 @@ describe("DSGVO: Einwilligungen und Export gegen Postgres", { skip }, () => {
     const id = (await (await fetch(`${url}/api/konto/ich`, { headers: { cookie } })).json()).nutzer.id;
     await dsgvo.manifest.loeschen!(id, dsgvo.kontext);
     assert.deepEqual(await (await fetch(`${url}/api/dsgvo/einwilligungen`, { headers: { cookie } })).json(), []);
+  });
+});
+
+describe("DSGVO: Löschen gegen Postgres", { skip }, () => {
+  const DB = "kernel_dsgvo2_test";
+  let t: TestDb;
+  let k: Kernel;
+  let host: Host;
+  let url = "";
+  let cookie = "";
+  let wackelVersuche = 0;
+  const geloescht: unknown[] = [];
+  const dir = mkdtempSync(join(tmpdir(), "dsgvo-mig-"));
+  mkdirSync(join(dir, "rechnungen"));
+  writeFileSync(join(dir, "rechnungen", "001.sql"), [
+    "-- rechnungen",
+    "CREATE TABLE rechnungen (nr int PRIMARY KEY, nutzer_id uuid NOT NULL, name text NOT NULL, gesperrt boolean NOT NULL DEFAULT false);",
+    "GRANT SELECT, INSERT, UPDATE ON rechnungen TO rechnungen;", ""].join("\n"));
+  const rechnungen = defineModul({
+    name: "rechnungen", version: "0.1.0", zweck: "Rechnungen.", braucht: [], rechte: [], routen: () => [], migrationen: join(dir, "rechnungen"), ui: {},
+    daten: [{ tabelle: "rechnungen", personenbezug: ["name"], zweck: "Buchhaltung", aufbewahrung: "gesetzlich" }],
+    export: async () => ({}), smoke: async () => {},
+    // Gesetzliche Aufbewahrung: nicht löschen, sondern Namen entfernen und sperren.
+    loeschen: async (id, ctx) => { await ctx.db!.tx(id, (c) => c.query("UPDATE rechnungen SET name = '[gelöscht]', gesperrt = true WHERE nutzer_id = $1", [id])); },
+    events: { hoert: { "konto.geloescht": async (d) => { geloescht.push(d); } } },
+  });
+  const wackel = defineModul({
+    name: "wackel", version: "0.1.0", zweck: "Scheitert beim ersten Löschen.", braucht: ["rechnungen"], rechte: [], routen: () => [], migrationen: [], ui: {},
+    daten: [{ tabelle: "nichts", personenbezug: ["x"], zweck: "Test", aufbewahrung: "bis-loeschung" }],
+    export: async () => ({}), smoke: async () => {},
+    loeschen: async () => { if (++wackelVersuche === 1) throw new Error("Netz weg"); },
+  });
+
+  before(async () => {
+    t = await testDb(DB, ["rechnungen", "wackel"]);
+    k = await ladeKernel({ manifeste: [rechnungen, wackel], log: () => {}, db: t.db,
+      tenant: { module: { rechnungen: {}, wackel: {}, konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 } } } });
+    host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
+    url = `http://127.0.0.1:${(await host.starten(0)).port}`;
+    const json = { "content-type": "application/json" };
+    await fetch(`${url}/api/konto/registrieren`, { method: "POST", headers: json, body: JSON.stringify({ email: "weg@x.at", passwort: "loeschen-pw-123" }) });
+    cookie = (await fetch(`${url}/api/konto/anmelden`, { method: "POST", headers: json, body: JSON.stringify({ email: "weg@x.at", passwort: "loeschen-pw-123" }) })).headers.get("set-cookie")!.split(";")[0]!;
+  });
+  after(async () => {
+    await host?.stoppen();
+    await k?.stoppen();
+    await t?.abraeumen();
+  });
+
+  const loesche = (body: unknown) => fetch(`${url}/api/dsgvo/loeschen`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) });
+
+  test("Bestätigung und Passwort nötig; Löschen geht durch alle Module rückwärts, Rechnung bleibt gesperrt, Fehler wird wiederholt", async () => {
+    const id = (await (await fetch(`${url}/api/konto/ich`, { headers: { cookie } })).json()).nutzer.id as string;
+    const re = k.module.find((m) => m.manifest.name === "rechnungen")!;
+    await re.kontext.db!.tx(id, (c) => c.query("INSERT INTO rechnungen VALUES (1, $1, 'Erika Muster')", [id]));
+    await fetch(`${url}/api/dsgvo/einwilligungen`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ zweck: "newsletter", version: "1", erteilt: true }) });
+
+    assert.equal((await loesche({ passwort: "loeschen-pw-123" })).status, 400);
+    assert.equal((await loesche({ bestaetigen: true })).status, 403);
+    assert.equal((await loesche({ bestaetigen: true, passwort: "falsch-falsch" })).status, 403);
+    const r = await loesche({ bestaetigen: true, passwort: "loeschen-pw-123" });
+    assert.equal(r.status, 202);
+
+    let auftrag: { status: string; module: string[]; fehler: string | null } | undefined;
+    for (let i = 0; i < 300; i++) {
+      auftrag = (await admin("SELECT status, module, fehler FROM dsgvo.loeschauftraege", DB)).rows[0];
+      if (auftrag?.status === "fertig") break;
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    assert.equal(auftrag?.status, "fertig");
+    assert.equal(wackelVersuche, 2, "erster Versuch scheitert, pg-boss wiederholt");
+    assert.deepEqual(auftrag?.module, ["wackel", "rechnungen", "dsgvo", "konto"]);
+    assert.equal((await admin("SELECT count(*)::int AS n FROM konto.nutzer", DB)).rows[0].n, 0);
+    assert.equal((await admin("SELECT count(*)::int AS n FROM dsgvo.einwilligungen", DB)).rows[0].n, 0);
+    assert.deepEqual((await admin("SELECT name, gesperrt FROM rechnungen.rechnungen", DB)).rows, [{ name: "[gelöscht]", gesperrt: true }]);
+    assert.equal((await fetch(`${url}/api/konto/ich`, { headers: { cookie } })).status, 401);
+    await k.queue!.verteilen();
+    for (let i = 0; i < 100 && geloescht.length === 0; i++) await new Promise((ok) => setTimeout(ok, 100));
+    assert.deepEqual(geloescht, [{ id }]);
   });
 });

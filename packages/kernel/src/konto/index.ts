@@ -126,6 +126,14 @@ export async function pruefeZweitenFaktor(c: PoolClient, nutzerId: string, code:
   return r.rowCount === 1;
 }
 
+/** Für dsgvo (Löschen bestätigen): true/false, null = Konto ohne Passwort (nur Passkey) oder unbekannt. */
+export async function passwortStimmt(ctx: Ctx, nutzerId: string, pw: string): Promise<boolean | null> {
+  const r = await db(ctx).tx(nutzerId, (c) => c.query<{ passwort: string | null }>("SELECT passwort FROM nutzer WHERE id = $1", [nutzerId]));
+  const gespeichert = r.rows[0]?.passwort;
+  if (!gespeichert) return null;
+  return pruefePasswort(pw, gespeichert);
+}
+
 const sha = (v: string) => createHash("sha256").update(v).digest();
 /** Vergleich über SHA-256 beider Werte: gleiche Länge, keine Zeit-Lücke (Reusable erster-owner-nur-mit-setup-token). */
 export function setupTokenOk(gegeben: string | undefined, erwartet: string | undefined): boolean {

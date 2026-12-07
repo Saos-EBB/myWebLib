@@ -37,6 +37,25 @@ export interface DsgvoModulInfo {
 export interface DsgvoOptionen {
   /** Alle geladenen Module in Startreihenfolge (steht erst nach dem Laden fest). */
   readonly module: () => readonly DsgvoModulInfo[];
+  /** Prüft das Passwort beim Konto: true/false, null = Konto hat keins (nur Passkey). */
+  readonly passwortOk: (nutzerId: string, passwort: string) => Promise<boolean | null>;
+}
+
+/**
+ * Ruft loeschen(personId) jedes Moduls mit Personendaten in UMGEKEHRTER Startreihenfolge: wer andere braucht,
+ * löscht zuerst; `konto` (startet zuerst) zuletzt und sendet dann `konto.geloescht`. Module mit
+ * `aufbewahrung: "gesetzlich"` pseudonymisieren oder sperren dort selbst, statt zu löschen.
+ */
+export async function loescheUeberall(module: readonly DsgvoModulInfo[], nutzerId: string, fertig: (modul: string) => Promise<void>): Promise<void> {
+  for (const { manifest: m, kontext } of [...module].reverse()) {
+    if (m.daten === "keine" || !m.loeschen) continue;
+    try {
+      await m.loeschen(nutzerId, kontext);
+    } catch (e) {
+      throw new Error(`${m.name}: ${(e as Error).message}`);
+    }
+    await fertig(m.name);
+  }
 }
 
 export const EXPORT_TAGE = 7;
@@ -94,13 +113,39 @@ export function dsgvoModul(opt: DsgvoOptionen) {
           }
         },
       },
+      loeschen: {
+        versuche: 5,
+        handler: async (d, ctx) => {
+          const { id } = z.object({ id: z.uuid() }).parse(d);
+          const auftrag = (await db(ctx).tx(null, (c) => c.query<{ nutzer_id: string; status: string }>(
+            "SELECT nutzer_id, status FROM loeschauftraege WHERE id = $1", [id]))).rows[0];
+          if (!auftrag || auftrag.status !== "wartet") return;
+          try {
+            await loescheUeberall(opt.module(), auftrag.nutzer_id, (modul) => db(ctx).tx(null, (c) => c.query(
+              "UPDATE loeschauftraege SET module = array_append(array_remove(module, $2), $2) WHERE id = $1", [id, modul])).then(() => {}));
+          } catch (e) {
+            // Fehler merken und werfen: pg-boss versucht es erneut, jedes loeschen() ist idempotent.
+            await db(ctx).tx(null, (c) => c.query("UPDATE loeschauftraege SET fehler = $2 WHERE id = $1", [id, (e as Error).message.slice(0, 500)]));
+            ctx.log("error", "DSGVO-Löschung fehlgeschlagen", { auftrag: id, fehler: (e as Error).message });
+            throw e;
+          }
+          await db(ctx).tx(null, (c) => c.query("UPDATE loeschauftraege SET status = 'fertig', fertig = now(), fehler = NULL WHERE id = $1", [id]));
+          ctx.log("info", "DSGVO-Löschung fertig", { auftrag: id });
+        },
+      },
       "exporte-aufraeumen": {
         cron: "37 3 * * *",
-        handler: async (_d, ctx) => { await db(ctx).tx(null, (c) => c.query("DELETE FROM exporte WHERE ablauf <= now() OR erstellt < now() - interval '30 days'")); },
+        handler: async (_d, ctx) => {
+          await db(ctx).tx(null, async (c) => {
+            await c.query("DELETE FROM exporte WHERE ablauf <= now() OR erstellt < now() - interval '30 days'");
+            await c.query("DELETE FROM loeschauftraege WHERE status = 'fertig' AND fertig < now() - interval '3 years'");
+          });
+        },
       },
     },
     daten: [
       { tabelle: "exporte", personenbezug: ["nutzer_id", "Export aller Personendaten (ZIP)"], zweck: "Auskunft nach Art. 15", aufbewahrung: { tage: 30 } },
+      { tabelle: "loeschauftraege", personenbezug: ["nutzer_id"], zweck: "Nachweis der Löschung (Art. 5 Abs. 2)", aufbewahrung: { tage: 1095 } },
       { tabelle: "einwilligungen", personenbezug: ["nutzer_id", "Zweck", "Version", "Zeitpunkt"], zweck: "Nachweis von Einwilligungen (Art. 7 Abs. 1)", aufbewahrung: "bis-loeschung" },
     ],
     export: async (id, ctx) => ({
@@ -145,6 +190,22 @@ export function dsgvoModul(opt: DsgvoOptionen) {
           const id = r.rows[0]?.id;
           if (!id) throw new HttpFehler("ungueltig", "Ein Export läuft schon");
           await ctx.jobs.senden("export", { id });
+          return new Antwort(202, { id, status: "wartet" });
+        },
+      },
+      {
+        // Konto mit allen Daten löschen. Mit Passwort, falls das Konto eins hat; sonst reicht die Bestätigung.
+        methode: "POST", pfad: "/api/dsgvo/loeschen", oeffentlich: true, rate: { max: 5, fensterSek: 900 },
+        body: z.object({ bestaetigen: z.literal(true), passwort: z.string().max(1024).optional() }).strict(),
+        handler: async ({ nutzer, body }) => {
+          const { id: nutzerId } = angemeldet(nutzer);
+          const ok = await opt.passwortOk(nutzerId, body.passwort ?? "");
+          if (ok === false) throw new HttpFehler("verboten", "Passwort stimmt nicht");
+          const r = await db(ctx).tx(nutzerId, (c) => c.query<{ id: string }>(
+            "INSERT INTO loeschauftraege (nutzer_id) VALUES ($1) ON CONFLICT (nutzer_id) WHERE status = 'wartet' DO NOTHING RETURNING id", [nutzerId]));
+          const id = r.rows[0]?.id;
+          if (!id) throw new HttpFehler("ungueltig", "Die Löschung läuft schon");
+          await ctx.jobs.senden("loeschen", { id });
           return new Antwort(202, { id, status: "wartet" });
         },
       },
