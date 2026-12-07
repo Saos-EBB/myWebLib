@@ -74,3 +74,22 @@ bin/update-welle.sh registry.example.com/mylib@sha256:… security    # Sicherhe
 bin/update-welle.sh registry.example.com/mylib@sha256:… voll demo1  # nur diese
 ```
 Nur per Digest, nie per Tag. Exit 1 = ein Mandant rot und zurückgerollt, Exit 4 = Signatur ungültig (Alarm „alle: Signatur ungueltig“). Rollback tauscht nur das Image: Migrationen müssen mit dem alten Code weiter funktionieren.
+
+## Selbst gehostete Kunden (Lizenz-Key)
+
+Der Kunde fragt mit seinem Lizenz-Key bei dir, welches Image dran ist, zieht es selbst und spielt es über `update-welle.sh` ein. Die Signatur prüft er mit deinem `cosign.pub`: auch wenn der Update-Server lügt, läuft nur, was du signiert hast.
+
+**Bei dir** (z. B. auf dem Wächter, hinter Caddy `updates.example.com { reverse_proxy 127.0.0.1:8090 }`):
+```sh
+node packages/betrieb/dist/update-server.js key           # neuer Key für den Kunden + Zeile für lizenzen.json
+node packages/betrieb/dist/update-server.js serve /srv/updates 8090
+```
+- `/srv/updates/lizenzen.json`: `{ "<sha256 des Keys>": { "kunde": "<slug>", "kanal": "security", "bis": "2027-06-07" } }`. Der Key selbst wird nirgends gespeichert. 6 Gratis-Monate = `kanal: security` mit `bis` in 6 Monaten. Nach `bis` gibt es 403 und keine Updates.
+- `/srv/updates/releases.json`: `{ "security": "<name>@sha256:…", "voll": "<name>@sha256:…" }`, die Zeilen aus `image-signieren.sh`. Neues Release = Datei ändern, kein Neustart.
+
+**Beim Kunden** (täglich per systemd-Timer oder cron):
+```sh
+UPDATE_SERVER=https://updates.example.com LIZENZ_KEY_FILE=/etc/mylib/lizenz.key COSIGN_PUB=/etc/mylib/cosign.pub \
+  MYLIB_CLIENTS=/srv/myweblib/clients bin/update-selbst.sh
+```
+Exit 5 = Lizenz unbekannt oder abgelaufen, 6 = Server nicht erreichbar, sonst wie `update-welle.sh`. Der Key geht über stdin an curl, nicht als Argument.

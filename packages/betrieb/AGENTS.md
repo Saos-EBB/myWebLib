@@ -31,5 +31,6 @@ Offen: Kernel-Anbindung von `melde` an `llm.missbrauch_verdacht` braucht k04 (Ev
 |---|---|
 | Image pushen, signieren, gegenprüfen | `bin/image-signieren.sh` → Zeile `name@sha256:…` |
 | Wellen mit Signaturprüfung, Smoke, Rollback | `bin/update-welle.sh` (cosign ≥ 3, ohne Rekor) |
+| Selbst gehostet: Lizenz-Key → Image | Server `src/update-server.ts` (`lizenzen.json` mit sha256 der Keys, `releases.json`), Kunde `bin/update-selbst.sh` → `update-welle.sh` |
 
 Anleitung: `docs/betrieb.md` „Updates“.

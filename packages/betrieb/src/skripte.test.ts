@@ -16,6 +16,7 @@ const skripte: { datei: string; shell: string; braucht: string[] }[] = [
   { datei: "backup-restore-test.test.sh", shell: "sh", braucht: ["docker", "gpg", "psql"] },
   { datei: "alarm.test.sh", shell: "sh", braucht: ["docker", "node"] },
   { datei: "image-signieren.test.sh", shell: "bash", braucht: ["docker", "cosign", "flock"] },
+  { datei: "update-selbst.test.sh", shell: "bash", braucht: ["docker", "cosign", "node", "python3", "flock"] },
   { datei: "update-welle.test.sh", shell: "bash", braucht: ["docker", "cosign", "python3", "flock"] },
 ];
 
