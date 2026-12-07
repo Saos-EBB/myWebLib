@@ -17,7 +17,8 @@ export interface Resolved<M extends ModulKopf> {
  * Vorbild: yb-java ModuleLoader.java (Kahn mit TreeSet).
  *
  * Fehler: ungültiger oder reservierter Name, doppelter Name, aktives Modul nicht gefunden,
- * unbekannter Name in braucht/nutzt, braucht nicht aktiv, Selbstbezug, Zyklus.
+ * unbekannter Name in braucht, ungültiger Name in nutzt, braucht nicht aktiv, Selbstbezug, Zyklus.
+ * Unbekannte Module in nutzt zählen als nicht aktiv.
  */
 export function resolve<M extends ModulKopf>(active: readonly string[], found: readonly M[]): Resolved<M>[] {
   const byName = new Map<string, M>();
@@ -48,7 +49,10 @@ export function resolve<M extends ModulKopf>(active: readonly string[], found: r
     }
     for (const u of [...(m.nutzt ?? [])].sort()) {
       if (u === name) throw new ModuleError(`Modul '${name}' nutzt sich selbst`);
-      if (!byName.has(u)) throw new ModuleError(`Modul '${name}' nutzt unbekanntes Modul '${u}'`);
+      // Unbekannt = nicht aktiv: nutzt ist optional, ein Modul kann den Partner nicht mitliefern (kein Import).
+      // Der Ablaufplan listet fehlende nutzt-Partner. Nur der Name muss gültig sein (Tippfehler wie 'Medien').
+      const fehler = pruefeName(u);
+      if (fehler) throw new ModuleError(`Modul '${name}' nutzt ungültigen Namen: ${fehler}`);
       if (activeSet.has(u)) after.add(u);
     }
     deps.set(name, after);

@@ -18,7 +18,7 @@ Der Kernel lädt ein Modul nur, wenn alle drei beantwortet sind.
 | `version` | ja | semver | Nachr. 27 |
 | `zweck` | ja | ein Satz, erscheint im Ablaufplan (k03) | Loader #45 (`describe`) |
 | `braucht` | ja, darf leer | Module, die aktiv sein müssen und vorher starten | Nachr. 27 |
-| `nutzt` | nein | Module, die vorher starten, wenn sie aktiv sind | Loader #45 (`uses`) |
+| `nutzt` | nein | Module, die vorher starten, wenn sie aktiv sind. Ein unbekanntes Modul zählt als nicht aktiv; der Ablaufplan listet es. | Loader #45 (`uses`) |
 | `config` | nein | zod-Schema der Mandanten-Config | Nachr. 27, 39 (13 von 30) |
 | `laufzeit` | nein | Felder von `config`, die der Owner zur Laufzeit ändern darf (Whitelist, k09) | k09 |
 | `rechte` | ja | Liste `<modul>.<aktion>` | Nachr. 39 |

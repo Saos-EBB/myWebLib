@@ -43,7 +43,9 @@ test("Fehler bei falschen Angaben", () => {
   assert.throws(() => resolve(["aa", "aa"], [m("aa")]), /doppelt in der Modulliste/);
   assert.throws(() => resolve(["xx"], [m("aa")]), /nicht vorhanden/);
   assert.throws(() => resolve(["aa"], [m("aa", ["zz"])]), /unbekanntes Modul 'zz'/);
-  assert.throws(() => resolve(["aa"], [m("aa", [], ["zz"])]), /nutzt unbekanntes Modul 'zz'/);
+  // nutzt ist optional: ein unbekanntes Modul zählt als nicht aktiv, ein ungültiger Name bleibt ein Fehler.
+  assert.deepEqual(resolve(["aa"], [m("aa", [], ["zz"])]).map((r) => [r.module.name, r.after]), [["aa", []]]);
+  assert.throws(() => resolve(["aa"], [m("aa", [], ["Zz"])]), /nutzt ungültigen Namen/);
   assert.throws(() => resolve(["aa"], [m("aa", ["bb"]), m("bb")]), /braucht 'bb', das ist nicht aktiv/);
   assert.throws(() => resolve(["aa"], [m("aa", ["aa"])]), /braucht sich selbst/);
   assert.throws(() => resolve(["aa"], [{ name: "aa", zweck: " " }]), /zweck fehlt/);
