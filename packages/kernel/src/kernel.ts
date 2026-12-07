@@ -13,6 +13,8 @@ import type { IncomingMessage } from "node:http";
 import type { Nutzer } from "./http/host";
 import { authentifiziere, KONTO, kontoModul, passwortStimmt, type KontoConfig } from "./konto";
 import { dsgvoModul } from "./dsgvo";
+import { Pool } from "pg";
+import { auditRoute } from "./audit";
 import { erstelleVerzeichnis, verzeichnisRoute, type Verarbeitungsverzeichnis } from "./dsgvo/verzeichnis";
 import { Altcha } from "./http/formularschutz";
 import { erstelleMail, starteMailVersand, transportAusUmgebung, type MailTransport, type MailVerteiler } from "./mail";
@@ -191,6 +193,8 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   const router = new Router();
   const geladen: GeladenesModul[] = [];
   const pools: ModuleDb[] = [];
+  // k07/2: liest kernel.audit als mylib_kernel (nur SELECT).
+  const kernelPool = opt.db ? new Pool({ connectionString: opt.db.kernelUrl, max: 2 }) : undefined;
   let queue: Queue | undefined;
   let mailVersand: MailVerteiler | undefined;
   const mailTransport = opt.mailTransport ?? transportAusUmgebung(env, log);
@@ -240,6 +244,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     // k06: Verarbeitungsverzeichnis aus den daten-Blöcken
     verzeichnis = erstelleVerzeichnis(geladen);
     router.add(verzeichnisRoute(verzeichnis));
+    if (kernelPool) router.add(auditRoute(kernelPool));
     // f01: aktive Module und Navigation fürs Frontend
     router.add(uiRoute(geladen.map((g) => g.manifest), typeof tenant.layout === "string" ? tenant.layout : undefined));
     router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
@@ -265,6 +270,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     await mailVersand?.stoppen().catch(() => {});
     await queue?.stoppen().catch(() => {});
     await Promise.all(pools.map((p) => p.end()));
+    await kernelPool?.end();
     throw e;
   }
 
@@ -288,6 +294,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
       await mailVersand?.stoppen();
       await queue?.stoppen();
       await Promise.all(pools.map((p) => p.end()));
+      await kernelPool?.end();
     },
   };
 }

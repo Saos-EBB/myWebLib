@@ -577,6 +577,35 @@ describe("Admin: Nutzer, Rollen, Sperren, Drossel gegen Postgres", { skip }, () 
     assert.deepEqual([z.modul, z.akteur, z.details], ["konto", null, {}]);
   });
 
+  test("Audit-Ansicht (k07/2): GET /api/kernel/audit nur mit kernel.admin, Filter und Blättern", async () => {
+    const hole = async (q: string, wer = owner) => req("GET", `/api/kernel/audit${q}`, undefined, wer);
+    assert.equal((await hole("", verwalter)).status, 403);
+    assert.equal((await req("GET", "/api/kernel/audit")).status, 401);
+    const alle = await (await hole("")).json();
+    assert.ok(alle.eintraege.length >= 7);
+    assert.ok(alle.eintraege.every((e: any, i: number, a: any[]) => i === 0 || a[i - 1].id > e.id), "neueste zuerst");
+    const sperre = await (await hole(`?aktion=gesperrt&ziel=${nutzerId}&modul=konto`)).json();
+    assert.equal(sperre.eintraege.length, 1);
+    assert.deepEqual([sperre.eintraege[0].grund, sperre.eintraege[0].akteur], ["Spam", verwalterId]);
+    assert.match(sperre.eintraege[0].zeit, /^\d{4}-\d{2}-\d{2}T/);
+    assert.equal((await (await hole(`?akteur=${verwalterId}`)).json()).eintraege.every((e: any) => e.akteur === verwalterId), true);
+    assert.equal((await (await hole("?von=2099-01-01T00:00:00Z")).json()).eintraege.length, 0);
+    assert.equal((await (await hole("?bis=2000-01-01T00:00:00Z")).json()).eintraege.length, 0);
+    // Blättern: 2er-Seiten ergeben zusammen dieselbe Liste
+    const ids: number[] = [];
+    let vor = "";
+    for (;;) {
+      const s = await (await hole(`?limit=2${vor}`)).json();
+      ids.push(...s.eintraege.map((e: any) => e.id));
+      if (s.weiter === null) break;
+      vor = `&vor=${s.weiter}`;
+    }
+    assert.deepEqual(ids, alle.eintraege.map((e: any) => e.id));
+    for (const q of ["?limit=0", "?limit=201", "?akteur=kein-uuid", "?aktion=Gross", "?von=gestern", "?unbekannt=1", "?modul=x;drop"]) {
+      assert.equal((await hole(q)).status, 400, q);
+    }
+  });
+
   test("Login-Drossel: nach max Versuchen 429 mit Retry-After", async () => {
     const k2 = await ladeKernel({ manifeste: [], tenant: { module: { konto: { anmeldungenProViertelstunde: 3 } } }, log: () => {} });
     const h2 = erstelleHost({ router: k2.router, log: () => {} });
