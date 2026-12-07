@@ -5,7 +5,9 @@ import { Antwort, defineModul, HttpFehler, type ModulKontext, type Route } from 
 
 /**
  * Modul `newsletter`: Double Opt-in, Abmelden mit einem Klick (Handoff docs/kernel/module/newsletter.md).
- * Schritt 1: Anmelden, Bestätigen, Abmelden (RFC 8058). Ausgaben und Versand-Job: Schritt 2.
+ * Schritt 1: Anmelden, Bestätigen, Abmelden (RFC 8058).
+ * Schritt 2: Bestätigen/Abmelden per Seite + POST (Mail-Scanner öffnen Links vorab), Ausgaben, Versand-Job in Stapeln
+ * mit List-Unsubscribe-Headern (k10).
  * Herkunft: S2 newsletter.module.ts (Idee), Reusable abmelden-mit-einem-klick-rfc8058.
  */
 
@@ -14,6 +16,8 @@ export const NewsletterConfig = z.object({
   basisUrl: z.url().refine((u) => u.startsWith("https://") || /^http:\/\/localhost(:\d+)?$/.test(u.replace(/\/$/, "")), "nur https (lokal http://localhost)").transform((u) => u.replace(/\/$/, "")),
   /** Wie lange ein Bestätigungslink gilt. */
   bestaetigenStunden: z.number().int().min(1).max(24 * 14).default(72),
+  /** Empfänger je Transaktion beim Versand. */
+  stapel: z.number().int().min(1).max(5000).default(200),
 }).strict();
 export type NewsletterConfig = z.output<typeof NewsletterConfig>;
 
@@ -25,14 +29,18 @@ const sha = (t: string) => createHash("sha256").update(t).digest();
 const neuesToken = () => randomBytes(32).toString("hex");
 
 const Bestaetigen = z.object({ link: z.url() }).strict();
+const AusgabeMail = z.object({ betreff: z.string(), text: z.string(), abmeldeLink: z.url() }).strict();
+const AusgabeBody = z.object({ betreff: z.string().trim().min(1).max(200).regex(/^[^\p{Cc}]*$/u, "keine Zeilenumbrüche"), text: z.string().trim().min(1).max(50000) }).strict();
 
 function db(ctx: ModulKontext<NewsletterConfig>) {
   if (!ctx.db) throw new HttpFehler("intern", "newsletter läuft ohne DB");
   return ctx.db;
 }
 
-function seite(status: number, titel: string, text: string): Antwort {
-  const html = `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titel}</title><main><h1>${titel}</h1><p>${text}</p></main></html>`;
+/** Kleine Seite ohne Skript. `knopf`: Formular, das per POST an dieselbe Adresse schickt (Feld wie RFC 8058). Nur feste Texte, nichts vom Nutzer. */
+function seite(status: number, titel: string, text: string, knopf?: { label: string; feld: string }): Antwort {
+  const form = knopf ? `<form method="post"><input type="hidden" name="${knopf.feld.split("=")[0]}" value="${knopf.feld.split("=")[1]}"><button type="submit">${knopf.label}</button></form>` : "";
+  const html = `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${titel}</title><main><h1>${titel}</h1><p>${text}</p>${form}</main></html>`;
   return new Antwort(status, Buffer.from(html), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
 }
 
@@ -63,8 +71,16 @@ function routen(ctx: ModulKontext<NewsletterConfig>): Route<any, any>[] {
       },
     },
     {
-      // GET, weil der Link aus der Mail kommt. Einmal gültig, läuft nach bestaetigenStunden ab.
+      // Link aus der Mail: nur eine Seite mit Knopf. Mail-Scanner öffnen Links vorab, darum bestätigt erst der POST.
       methode: "GET", pfad: "/api/newsletter/bestaetigen/:token", oeffentlich: true, rate: { max: 30, fensterSek: 600 },
+      handler: ({ params }) => TOKEN.test(params.token ?? "")
+        ? seite(200, "Anmeldung bestätigen", "Ein Klick, dann bekommst du unseren Newsletter.", { label: "Anmeldung bestätigen", feld: "bestaetigen=ja" })
+        : seite(400, "Link ungültig", "Der Bestätigungslink ist unvollständig. Bitte melde dich neu an."),
+    },
+    {
+      // Einmal gültig, läuft nach bestaetigenStunden ab.
+      methode: "POST", pfad: "/api/newsletter/bestaetigen/:token", oeffentlich: true, rate: { max: 30, fensterSek: 600 },
+      roh: { maxBytes: 256, typen: ["application/x-www-form-urlencoded"] },
       handler: async ({ params }) => {
         const token = params.token ?? "";
         if (!TOKEN.test(token)) return seite(400, "Link ungültig", "Der Bestätigungslink ist unvollständig. Bitte melde dich neu an.");
@@ -84,6 +100,13 @@ function routen(ctx: ModulKontext<NewsletterConfig>): Route<any, any>[] {
       },
     },
     {
+      // Abmelde-Link für Menschen (sichtbar in jeder Ausgabe): Seite mit Knopf, der wie ein Mail-Programm per POST abmeldet.
+      methode: "GET", pfad: "/api/newsletter/abmelden/:token", oeffentlich: true, rate: { max: 30, fensterSek: 600 },
+      handler: ({ params }) => TOKEN.test(params.token ?? "")
+        ? seite(200, "Newsletter abbestellen", "Ein Klick, dann bekommst du keine Ausgaben mehr.", { label: "Abmelden", feld: "List-Unsubscribe=One-Click" })
+        : seite(400, "Link ungültig", "Der Abmeldelink ist unvollständig."),
+    },
+    {
       // RFC 8058: Mail-Programme schicken POST mit "List-Unsubscribe=One-Click" (Formular-Kodierung, ohne Cookies).
       methode: "POST", pfad: "/api/newsletter/abmelden/:token", oeffentlich: true, rate: { max: 30, fensterSek: 600 },
       roh: { maxBytes: 1024, typen: ["application/x-www-form-urlencoded", "multipart/form-data"] },
@@ -92,10 +115,64 @@ function routen(ctx: ModulKontext<NewsletterConfig>): Route<any, any>[] {
         const token = params.token ?? "";
         // Unbekannt oder schon abgemeldet: trotzdem 200, Abmelden ist idempotent.
         if (TOKEN.test(token)) await db(ctx).tx(null, (c) => c.query("DELETE FROM abonnenten WHERE abmelde_token = $1", [token]));
-        return { ok: true };
+        return seite(200, "Abgemeldet", "Du bekommst keine Ausgaben mehr. Deine Adresse ist gelöscht.");
+      },
+    },
+    {
+      methode: "GET", pfad: "/api/newsletter/abonnenten", recht: "newsletter.senden",
+      handler: async ({ nutzer }) => {
+        const r = await db(ctx).tx(nutzer?.id ?? null, (c) => c.query("SELECT email, status, angefragt, bestaetigt_am FROM abonnenten ORDER BY angefragt DESC LIMIT 5000"));
+        return { abonnenten: r.rows, bestaetigt: r.rows.filter((x) => x.status === "bestaetigt").length };
+      },
+    },
+    {
+      methode: "GET", pfad: "/api/newsletter/ausgaben", recht: "newsletter.senden",
+      handler: async ({ nutzer }) => {
+        const r = await db(ctx).tx(nutzer?.id ?? null, (c) => c.query("SELECT id, betreff, erstellt, versendet, empfaenger FROM ausgaben ORDER BY erstellt DESC LIMIT 200"));
+        return { ausgaben: r.rows };
+      },
+    },
+    {
+      // Legt die Ausgabe an und stößt den Versand an. Geht der Job verloren, schickt ein zweites Anstoßen nichts doppelt.
+      methode: "POST", pfad: "/api/newsletter/ausgaben", recht: "newsletter.senden", body: AusgabeBody,
+      handler: async ({ body, nutzer }) => {
+        const b = body as z.output<typeof AusgabeBody>;
+        const id = await db(ctx).tx(nutzer?.id ?? null, async (c) => {
+          const r = await c.query<{ id: string }>("INSERT INTO ausgaben (betreff, text) VALUES ($1, $2) RETURNING id", [b.betreff, b.text]);
+          const id = r.rows[0]!.id;
+          await ctx.audit.log(c, { aktion: "ausgabe_angelegt", ziel: id, details: { betreff: b.betreff } });
+          return id;
+        });
+        await ctx.jobs.senden("versand", { ausgabe: id }, { schluessel: id });
+        return new Antwort(202, { id });
       },
     },
   ];
+}
+
+/** Schickt eine Ausgabe an alle bestätigten Abonnenten, in Stapeln. Idempotent über den Mail-Schlüssel je Empfänger. */
+export async function versende(ausgabeId: string, ctx: ModulKontext<NewsletterConfig>): Promise<number> {
+  const d = db(ctx);
+  const a = (await d.tx(null, (c) => c.query<{ betreff: string; text: string }>("SELECT betreff, text FROM ausgaben WHERE id = $1", [ausgabeId]))).rows[0];
+  if (!a) throw new Error(`Ausgabe ${ausgabeId} gibt es nicht`);
+  let cursor = "00000000-0000-0000-0000-000000000000";
+  let n = 0;
+  for (;;) {
+    const stapel = await d.tx(null, async (c) => {
+      const r = await c.query<{ id: string; email: string; abmelde_token: string }>(
+        "SELECT id, email, abmelde_token FROM abonnenten WHERE status = 'bestaetigt' AND id > $1 ORDER BY id LIMIT $2", [cursor, ctx.config.stapel]);
+      for (const x of r.rows) {
+        const abmeldeLink = `${ctx.config.basisUrl}/api/newsletter/abmelden/${x.abmelde_token}`;
+        await ctx.mail.senden(c, "ausgabe", x.email, { betreff: a.betreff, text: a.text, abmeldeLink }, { schluessel: `ausgabe-${ausgabeId}-${x.id}` });
+      }
+      return r.rows;
+    });
+    n += stapel.length;
+    if (stapel.length < ctx.config.stapel) break;
+    cursor = stapel.at(-1)!.id;
+  }
+  await d.tx(null, (c) => c.query("UPDATE ausgaben SET versendet = COALESCE(versendet, now()), empfaenger = $2 WHERE id = $1", [ausgabeId, n]));
+  return n;
 }
 
 export default defineModul({
@@ -109,6 +186,13 @@ export default defineModul({
   migrationen: join(__dirname, "..", "sql"),
   ui: {},
   events: { sendet: { "newsletter.angemeldet": z.object({ id: z.uuid() }).strict() } },
+  jobs: {
+    versand: {
+      policy: "short",
+      versuche: 5,
+      handler: async (daten, ctx) => { await versende(z.object({ ausgabe: z.uuid() }).parse(daten).ausgabe, ctx as ModulKontext<NewsletterConfig>); },
+    },
+  },
   mails: {
     bestaetigen: {
       daten: Bestaetigen,
@@ -124,6 +208,23 @@ export default defineModul({
             ctx.mail.bausteine.klein("Ohne Bestätigung schicken wir dir nichts."),
           ],
         }),
+      }),
+    },
+    ausgabe: {
+      daten: AusgabeMail,
+      erstelle: (d: z.output<typeof AusgabeMail>, ctx) => ({
+        betreff: d.betreff,
+        ...ctx.mail.layout({
+          titel: d.betreff,
+          vorschau: d.text.slice(0, 80),
+          grund: "Du bekommst diese Mail, weil du unseren Newsletter abonniert und bestätigt hast.",
+          inhalt: [
+            ...d.text.split(/\n{2,}/).map((x) => ctx.mail.bausteine.absatz(x)),
+            ctx.mail.bausteine.klein(`Abmelden: ${d.abmeldeLink}`),
+          ],
+        }),
+        // RFC 2369 + 8058: Mail-Programme zeigen „Abbestellen“ und schicken den POST selbst.
+        header: { "List-Unsubscribe": `<${d.abmeldeLink}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       }),
     },
   },
