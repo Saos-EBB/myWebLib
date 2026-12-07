@@ -26,8 +26,8 @@ Vorbild: yb-java `kernel/.../module/Module.java:9-41`.
 - Vorbild: yb-java `ModuleLoader.java`, `ModuleLoaderTest.java`. Snippet: Reusable `architektur/entwurfsmuster/plugin-module-serviceloader-toposort`.
 
 ## PR 2: DB und Migrator
-- Rollen: `<prefix>_migrator` (Eigentümer aller Tabellen), `<prefix>_kernel`, je Modul eine LOGIN-Rolle `<prefix>_<modul>` ohne Vererbung. Passwörter der Modulrollen per HMAC aus `KERNEL_DB_MODULE_SECRET` (min. 32 Zeichen). Init-Skript `packages/kernel/db/init.sh` für Compose und CI.
-- Migrator: pro Modul `migrations/NNN.sql` bis zur ersten Lücke, erste Zeile `-- Beschreibung`, eine tx pro Datei mit `SET LOCAL search_path = <modul>`, SHA-256 in `kernel.migrations` gespeichert, geänderte Datei = Startfehler, `pg_advisory_xact_lock`.
+- Rollen: `mylib_migrator` (Eigentümer aller Tabellen), `mylib_kernel`, je Modul eine LOGIN-Rolle mit dem Modulnamen ohne Vererbung (so schreiben Migrationen `GRANT … TO <modul>`; deshalb eine Postgres-Instanz pro Kunde, wie heute in den Compose-Stacks). Passwörter der Modulrollen per HMAC aus `KERNEL_DB_MODULE_SECRET` (min. 32 Zeichen). Init-Skript `packages/kernel/db/init.sql` (psql) für Compose und CI.
+- Migrator: pro Modul `migrations/NNN.sql` bis zur ersten Lücke, erste Zeile `-- Beschreibung`, eine tx pro Datei mit `SET LOCAL search_path = <modul>`, SHA-256 in `kernel.migrations` gespeichert, geänderte Datei = Startfehler, `pg_advisory_lock` (Sitzung, weil eine tx pro Datei).
 - Ports: `dbPorts` müssen `SECURITY DEFINER` mit festem `search_path` sein, kein EXECUTE für PUBLIC. Der Kernel vergibt `GRANT EXECUTE` laut `dbUses` beim Start und nimmt entfallene zurück.
 - `ctx.db.tx(userId, fn)`: Pool je Modul, setzt `app.user_id` per `SET LOCAL`.
 - Tests gegen Postgres 16 (wie CI-Service): zweiter Lauf ändert nichts, Modul A bekommt 42501 auf Tabelle von B, geänderte Datei bricht ab, Port-Grant wirkt und wird entzogen.

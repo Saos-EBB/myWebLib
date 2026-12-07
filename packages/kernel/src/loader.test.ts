@@ -38,6 +38,7 @@ test("Zyklus nennt nur die Module im Kreis", () => {
 test("Fehler bei falschen Angaben", () => {
   assert.throws(() => resolve(["legal"], [m("Legal")]), /ungültig/);
   assert.throws(() => resolve(["kernel"], [m("kernel")]), /reserviert/);
+  assert.throws(() => resolve(["pg_x"], [m("pg_x")]), /reserviert/);
   assert.throws(() => resolve([], [m("aa"), m("aa")]), /doppelt gefunden/);
   assert.throws(() => resolve(["aa", "aa"], [m("aa")]), /doppelt in der Modulliste/);
   assert.throws(() => resolve(["xx"], [m("aa")]), /nicht vorhanden/);

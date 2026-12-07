@@ -1,4 +1,4 @@
-import { MODULE_NAME, RESERVED_NAMES, type ModuleMeta } from "./module";
+import { MODULE_NAME, isReservedName, type ModuleMeta } from "./module";
 
 export class ModuleError extends Error {
   override name = "ModuleError";
@@ -23,7 +23,7 @@ export function resolve<M extends ModuleMeta>(active: readonly string[], found: 
   const byName = new Map<string, M>();
   for (const m of found) {
     if (!MODULE_NAME.test(m.name)) throw new ModuleError(`Modulname '${m.name}' ungültig (erlaubt: ${MODULE_NAME.source})`);
-    if (RESERVED_NAMES.has(m.name)) throw new ModuleError(`Modulname '${m.name}' ist reserviert`);
+    if (isReservedName(m.name)) throw new ModuleError(`Modulname '${m.name}' ist reserviert`);
     if (byName.has(m.name)) throw new ModuleError(`Modul '${m.name}' doppelt gefunden`);
     if (!m.describe || !m.describe.trim()) throw new ModuleError(`Modul '${m.name}': describe fehlt`);
     byName.set(m.name, m);

@@ -15,5 +15,9 @@ export interface ModuleMeta {
 
 export const MODULE_NAME = /^[a-z][a-z0-9_]{1,30}$/;
 
-/** Namen, die Kernel und Postgres selbst brauchen. */
-export const RESERVED_NAMES: ReadonlySet<string> = new Set(["kernel", "public", "pg_catalog", "information_schema"]);
+/** Namen, die Kernel und Postgres selbst brauchen. Dazu alles mit "pg_" (Postgres reserviert es für Rollen und Schemas). */
+export const RESERVED_NAMES: ReadonlySet<string> = new Set(["kernel", "public", "information_schema", "postgres", "mylib_migrator", "mylib_kernel"]);
+
+export function isReservedName(name: string): boolean {
+  return RESERVED_NAMES.has(name) || name.startsWith("pg_");
+}

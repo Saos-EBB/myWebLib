@@ -1,4 +1,4 @@
-# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), Audit (npm audit, kritisch bricht), S2-Smoke mit Postgres,
+# CI: Lib (Typen, Tests, S2-Builds aller S1- und S2-Kunden), Kernel (Migrator gegen Postgres), Audit (npm audit, kritisch bricht), S2-Smoke mit Postgres,
 # S3-Shop (Jest, Typen, Lint, Integration mit Postgres), S4-Community (Jest, Typen, Integration mit PostGIS).
 name: CI
 
@@ -61,6 +61,36 @@ jobs:
             echo "::endgroup::"
           done
           exit $fail
+
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16.16-trixie
+        env:
+          POSTGRES_USER: ci_test
+          POSTGRES_PASSWORD: ci_test
+          POSTGRES_DB: ci_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U ci_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Superuser nur für die Testdatenbank; die Tests legen Rollen an und räumen sie wieder ab
+      KERNEL_TEST_PG: postgres://ci_test:ci_test@localhost:5432/ci_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run build -w packages/kernel
+      - run: npm test -w packages/kernel
 
   s2-smoke:
     runs-on: ubuntu-latest
