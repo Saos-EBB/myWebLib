@@ -41,12 +41,23 @@ interface Zeile {
   user_id: string;
   anzeigename: string;
   bild_medien_id: string | null;
+  /** Variantennamen des Bildes aus medien.hochgeladen (nur mit JOIN gefüllt). */
+  bild_varianten?: string[] | null;
   felder: Record<string, string>;
   sichtbarkeit: Sichtbarkeit;
   geaendert: Date;
 }
 
 const SPALTEN = "user_id, anzeigename, bild_medien_id, felder, sichtbarkeit, geaendert";
+/** Profil mit Bild-Varianten (profile p, bilder b). */
+const MIT_BILD = `SELECT p.user_id, p.anzeigename, p.bild_medien_id, p.felder, p.sichtbarkeit, p.geaendert, b.varianten AS bild_varianten
+  FROM profile p LEFT JOIN bilder b ON b.medien_id = p.bild_medien_id`;
+
+/** Bild zum Anzeigen: Variante → URL der öffentlichen medien-Route. */
+function bild(z: Zeile) {
+  if (!z.bild_medien_id || !z.bild_varianten) return null;
+  return { id: z.bild_medien_id, varianten: Object.fromEntries(z.bild_varianten.map((v) => [v, `/medien/${z.bild_medien_id}/${v}`])) };
+}
 
 function db(ctx: ModulKontext<ProfilConfig>) {
   if (!ctx.db) throw new Error("profil braucht eine Datenbank");
@@ -54,8 +65,12 @@ function db(ctx: ModulKontext<ProfilConfig>) {
 }
 
 const aussen = (z: Zeile) => ({
-  id: z.user_id, anzeigename: z.anzeigename, bildMedienId: z.bild_medien_id, felder: z.felder, sichtbarkeit: z.sichtbarkeit, geaendert: z.geaendert,
+  id: z.user_id, anzeigename: z.anzeigename, bildMedienId: z.bild_medien_id, bild: bild(z), felder: z.felder, sichtbarkeit: z.sichtbarkeit, geaendert: z.geaendert,
 });
+
+async function lesen(c: PoolClient, id: string): Promise<Zeile | undefined> {
+  return (await c.query<Zeile>(`${MIT_BILD} WHERE p.user_id = $1`, [id])).rows[0];
+}
 
 /** Darf `nutzer` das Profil sehen? Eigenes und Moderation immer, sonst nach Sichtbarkeit. */
 export function darfSehen(p: { user_id: string; sichtbarkeit: Sichtbarkeit }, nutzer: Nutzer | null): boolean {
@@ -66,7 +81,25 @@ export function darfSehen(p: { user_id: string; sichtbarkeit: Sichtbarkeit }, nu
 
 async function snapshot(ctx: ModulKontext<ProfilConfig>, c: PoolClient, p: Zeile) {
   await ctx.events.senden(c, "profil.geaendert", { id: p.user_id, anzeigename: p.anzeigename, bildMedienId: p.bild_medien_id, sichtbarkeit: p.sichtbarkeit });
-  return aussen(p);
+  return aussen((await lesen(c, p.user_id))!);
+}
+
+/**
+ * Bild setzen (null = entfernen). Ist das Medium schon über medien.hochgeladen bekannt, gilt nur das eigene.
+ * Sonst wird es vorgemerkt: die Varianten laufen bei medien als Job, der Hörer setzt das Bild, sobald das Event
+ * mit passendem Besitzer kommt. Ein fremdes Medium vorzumerken bringt nichts, der Hörer prüft den Besitzer.
+ */
+async function bildSetzen(ctx: ModulKontext<ProfilConfig>, c: PoolClient, id: string, medienId: string | null) {
+  const { rows: b } = medienId ? await c.query<{ besitzer: string }>("SELECT besitzer FROM bilder WHERE medien_id = $1", [medienId]) : { rows: [] };
+  if (b[0] && b[0].besitzer !== id) throw new HttpFehler("ungueltig", "Bild gehört jemand anderem");
+  const sofort = medienId === null || b[0] !== undefined;
+  const { rows } = await c.query<Zeile>(
+    sofort
+      ? `UPDATE profile SET bild_medien_id = $2, bild_wartet = NULL, geaendert = now() WHERE user_id = $1 RETURNING ${SPALTEN}`
+      : `UPDATE profile SET bild_wartet = $2 WHERE user_id = $1 RETURNING ${SPALTEN}`,
+    [id, medienId]);
+  if (!rows[0]) throw new HttpFehler("nicht_gefunden", "Erst ein Profil anlegen");
+  return { wartet: !sofort, profil: sofort ? await snapshot(ctx, c, rows[0]) : aussen((await lesen(c, id))!) };
 }
 
 /** Eigenes Profil: anlegen oder ersetzen. Nicht genannte Felder bleiben. */
@@ -84,16 +117,18 @@ async function speichern(ctx: ModulKontext<ProfilConfig>, c: PoolClient, id: str
 }
 
 /** Moderation: nur ein vorhandenes Profil ändern, nie eins anlegen. null = kein Profil. */
-async function aendern(ctx: ModulKontext<ProfilConfig>, c: PoolClient, id: string, w: { anzeigename?: string; felder?: Record<string, string>; sichtbarkeit?: Sichtbarkeit }) {
+async function aendern(ctx: ModulKontext<ProfilConfig>, c: PoolClient, id: string, w: { anzeigename?: string; felder?: Record<string, string>; sichtbarkeit?: Sichtbarkeit; bild?: null }) {
   const { rows } = await c.query<Zeile>(
     `UPDATE profile SET
        anzeigename  = COALESCE($2, anzeigename),
        felder       = COALESCE($3::jsonb, felder),
        sichtbarkeit = COALESCE($4, sichtbarkeit),
+       bild_medien_id = CASE WHEN $5::boolean THEN NULL ELSE bild_medien_id END,
+       bild_wartet    = CASE WHEN $5::boolean THEN NULL ELSE bild_wartet END,
        geaendert    = now()
      WHERE user_id = $1
      RETURNING ${SPALTEN}`,
-    [id, w.anzeigename ?? null, w.felder ? JSON.stringify(w.felder) : null, w.sichtbarkeit ?? null]);
+    [id, w.anzeigename ?? null, w.felder ? JSON.stringify(w.felder) : null, w.sichtbarkeit ?? null, w.bild === null]);
   return rows[0] ? snapshot(ctx, c, rows[0]) : null;
 }
 
@@ -102,30 +137,52 @@ export default defineModul({
   version: "0.1.0",
   zweck: "Öffentliches Profil zum Konto: Anzeigename, Bild, Texte, Sichtbarkeit.",
   braucht: [],
-  // nutzt: medien, orte (laut Handoff). Der Kernel lehnt unbekannte Namen in `nutzt` ab, darum erst, wenn es die Module gibt.
+  // orte kommt dazu, wenn es das Modul gibt (PostGIS offen).
+  nutzt: ["medien"],
   config: ProfilConfig,
   rechte: [MODERIEREN],
   migrationen: join(__dirname, "..", "sql"),
-  ui: {},
+  ui: { seiten: "./ui/seiten" },
   events: {
     sendet: { "profil.geaendert": ProfilGeaendert },
     hoert: {
       // Idempotent: zweimal zugestellt löscht beim zweiten Mal nichts mehr.
       "konto.geloescht": async (d, ctx) => {
         const { id } = z.object({ id: z.uuid() }).parse(d);
-        await db(ctx).tx(null, (c) => c.query("DELETE FROM profile WHERE user_id = $1", [id]));
+        await db(ctx).tx(null, async (c) => {
+          await c.query("DELETE FROM profile WHERE user_id = $1", [id]);
+          await c.query("DELETE FROM bilder WHERE besitzer = $1", [id]);
+        });
+      },
+      // Snapshot merken; ein vorgemerktes Bild des Besitzers jetzt setzen. Doppelt zugestellt ändert nichts mehr.
+      "medien.hochgeladen": async (d, ctx) => {
+        const m = z.object({ id: z.uuid(), besitzer: z.uuid(), varianten: z.array(z.string()) }).parse(d);
+        await db(ctx).tx(null, async (c) => {
+          await c.query("INSERT INTO bilder (medien_id, besitzer, varianten) VALUES ($1, $2, $3) ON CONFLICT (medien_id) DO NOTHING", [m.id, m.besitzer, m.varianten]);
+          const { rows } = await c.query<Zeile>(
+            `UPDATE profile SET bild_medien_id = $2, bild_wartet = NULL, geaendert = now() WHERE user_id = $1 AND bild_wartet = $2 RETURNING ${SPALTEN}`,
+            [m.besitzer, m.id]);
+          if (rows[0]) await snapshot(ctx, c, rows[0]);
+        });
       },
     },
   },
   daten: [
     { tabelle: "profile", personenbezug: ["anzeigename", "bild", "freitext", "ort"], zweck: "Darstellung in der Community", aufbewahrung: "bis-loeschung" },
+    { tabelle: "bilder", personenbezug: ["besitzer"], zweck: "Prüfen, wem ein Profilbild gehört", aufbewahrung: "bis-loeschung" },
   ],
   // Pflicht laut Manifest, sobald `daten` gesetzt ist. Angebunden an Auskunft/Löschung wird es mit k06.
   export: async (id, ctx) => db(ctx).tx(id, async (c) => {
-    const { rows } = await c.query<Zeile>(`SELECT ${SPALTEN} FROM profile WHERE user_id = $1`, [id]);
-    return { profil: rows[0] ? aussen(rows[0]) : null };
+    const p = await lesen(c, id);
+    const { rows: b } = await c.query<{ medien_id: string }>("SELECT medien_id FROM bilder WHERE besitzer = $1 ORDER BY medien_id", [id]);
+    return { profil: p ? aussen(p) : null, bilder: b.map((r) => r.medien_id) };
   }),
-  loeschen: async (id, ctx) => { await db(ctx).tx(id, (c) => c.query("DELETE FROM profile WHERE user_id = $1", [id])); },
+  loeschen: async (id, ctx) => {
+    await db(ctx).tx(id, async (c) => {
+      await c.query("DELETE FROM profile WHERE user_id = $1", [id]);
+      await c.query("DELETE FROM bilder WHERE besitzer = $1", [id]);
+    });
+  },
   smoke: async (ctx) => { await ctx.db?.tx(null, (c) => c.query("SELECT 1 FROM profile LIMIT 1")); },
   routen: (ctx) => [
     {
@@ -134,8 +191,7 @@ export default defineModul({
       handler: async ({ params, nutzer }) => {
         const id = Uuid.safeParse(params.id);
         if (!id.success) throw new HttpFehler("nicht_gefunden", "Profil nicht gefunden");
-        const { rows } = await db(ctx).tx(nutzer?.id ?? null, (c) => c.query<Zeile>(`SELECT ${SPALTEN} FROM profile WHERE user_id = $1`, [id.data]));
-        const p = rows[0];
+        const p = await db(ctx).tx(nutzer?.id ?? null, (c) => lesen(c, id.data));
         if (!p || !darfSehen(p, nutzer)) throw new HttpFehler("nicht_gefunden", "Profil nicht gefunden");
         return aussen(p);
       },
@@ -152,9 +208,19 @@ export default defineModul({
       },
     },
     {
+      // Eigenes Profilbild: Medium vorher per POST /api/medien hochladen. 200 { wartet, profil }.
+      methode: "PUT", pfad: "/api/profil/bild", oeffentlich: true,
+      body: z.object({ medienId: Uuid.nullable() }).strict(),
+      handler: async ({ body, nutzer }) => {
+        if (!nutzer) throw new HttpFehler("nicht_angemeldet", "Anmeldung nötig");
+        return db(ctx).tx(nutzer.id, (c) => bildSetzen(ctx, c, nutzer.id, body.medienId));
+      },
+    },
+    {
       // Moderation: fremdes Profil ändern (z. B. beleidigenden Namen ersetzen). Grund und geänderte Felder ins Audit-Log (k07).
       methode: "PUT", pfad: "/api/profil/:id", recht: MODERIEREN,
-      body: z.object({ anzeigename: Anzeigename.optional(), felder: Felder.optional(), sichtbarkeit: z.enum(SICHTBARKEIT).optional(), grund: z.string().trim().min(1).max(500) }).strict(),
+      // `bild: null` entfernt das Bild (das Medium selbst bleibt bei medien).
+      body: z.object({ anzeigename: Anzeigename.optional(), felder: Felder.optional(), sichtbarkeit: z.enum(SICHTBARKEIT).optional(), bild: z.null().optional(), grund: z.string().trim().min(1).max(500) }).strict(),
       handler: async ({ params, body, nutzer }) => {
         const id = Uuid.safeParse(params.id);
         if (!id.success) throw new HttpFehler("nicht_gefunden", "Profil nicht gefunden");

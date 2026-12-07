@@ -1,0 +1,10 @@
+/* profil: Profilkarte und Bearbeiten. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.profil-karte, .profil-bearbeiten { max-width: var(--max); margin: var(--s5) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.profil-karte h1, .profil-bearbeiten h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0 0 var(--s3); }
+.profil-bild { display: block; width: 10rem; height: 10rem; object-fit: cover; border-radius: 50%; margin-bottom: var(--s3); }
+.profil-karte dl { margin: 0; }
+.profil-karte dt { font-size: var(--fs-small); color: var(--text-soft); }
+.profil-karte dd { margin: 0 0 var(--s2); white-space: pre-line; }
+.profil-bearbeiten form, .profil-bild-bereich { display: grid; gap: var(--s3); margin-bottom: var(--s4); }
+.profil-bearbeiten fieldset { border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s2) var(--s3); display: grid; gap: var(--s1); }
+.profil-hinweis { color: var(--text-soft); font-size: var(--fs-small); }

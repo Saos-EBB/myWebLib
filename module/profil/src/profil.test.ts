@@ -139,10 +139,62 @@ describe("profil gegen Postgres", { skip }, () => {
     ]);
   });
 
+  test("Profilbild: nur eigenes Medium, vormerken bis medien.hochgeladen, entfernen; Moderation entfernt mit Grund", async () => {
+    const m = k.module.find((x) => x.manifest.name === "profil")!;
+    const hochgeladen = (id: string, besitzer: string) => m.manifest.events!.hoert!["medien.hochgeladen"]!({ id, besitzer, varianten: ["klein", "gross"] }, m.kontext);
+    const eins = "11111111-1111-4111-8111-111111111111";
+    const zwei = "22222222-2222-4222-8222-222222222222";
+    const fremd = "33333333-3333-4333-8333-333333333333";
+    const bild = (body: unknown, cookie?: string) => senden("PUT", "/api/profil/bild", body, cookie);
+
+    assert.equal((await bild({ medienId: eins })).status, 401);
+    assert.equal((await bild({ medienId: eins }, ben.cookie)).status, 404, "ohne Profil kein Bild");
+    assert.equal((await bild({ medienId: "x" }, anna.cookie)).status, 400);
+
+    // Schon bekannt: sofort gesetzt, Varianten als URLs.
+    await hochgeladen(eins, anna.id);
+    await hochgeladen(eins, anna.id); // doppelt zugestellt
+    let r = await bild({ medienId: eins }, anna.cookie);
+    assert.equal(r.status, 200);
+    let j = await r.json();
+    assert.equal(j.wartet, false);
+    assert.deepEqual(j.profil.bild, { id: eins, varianten: { klein: `/medien/${eins}/klein`, gross: `/medien/${eins}/gross` } });
+    assert.deepEqual((await (await holen(`/api/profil/${anna.id}`, ben.cookie)).json()).bild.id, eins);
+    await warte(() => geaendert.some((g) => (g as { bildMedienId: string | null }).bildMedienId === eins));
+
+    // Fremdes, bekanntes Medium: 400. Fremdes, noch unbekanntes wird nur vorgemerkt und nie gesetzt.
+    await hochgeladen(fremd, mod.id);
+    assert.equal((await bild({ medienId: fremd }, anna.cookie)).status, 400);
+
+    // Noch nicht verarbeitet: vormerken, altes Bild bleibt, der Hörer setzt es mit passendem Besitzer.
+    r = await bild({ medienId: zwei }, anna.cookie);
+    j = await r.json();
+    assert.equal(j.wartet, true);
+    assert.equal(j.profil.bild.id, eins, "altes Bild bleibt, bis das neue fertig ist");
+    await hochgeladen(zwei, ben.id); // falscher Besitzer: nichts
+    assert.equal((await (await holen(`/api/profil/${anna.id}`, anna.cookie)).json()).bild.id, eins);
+    await admin(`DELETE FROM profil.bilder WHERE medien_id = '${zwei}'`, DB);
+    await hochgeladen(zwei, anna.id);
+    assert.equal((await (await holen(`/api/profil/${anna.id}`, anna.cookie)).json()).bild.id, zwei);
+
+    // Entfernen
+    j = await (await bild({ medienId: null }, anna.cookie)).json();
+    assert.equal(j.profil.bild, null);
+    assert.equal((await bild({ medienId: zwei }, anna.cookie)).status, 200);
+
+    // Moderation: bild null mit Grund, Audit nennt das Feld.
+    const mr = await senden("PUT", `/api/profil/${anna.id}`, { bild: null, grund: "anstößiges Bild" }, mod.cookie);
+    assert.equal(mr.status, 200);
+    assert.equal((await mr.json()).bild, null);
+    const audit = (await admin("SELECT grund, details FROM kernel.audit WHERE modul = 'profil' ORDER BY id DESC LIMIT 1", DB)).rows[0];
+    assert.deepEqual(audit, { grund: "anstößiges Bild", details: { felder: ["bild"] } });
+  });
+
   test("Export, Löschen, konto.geloescht entfernt das Profil; Schema ohne FK ohne Index", async () => {
     const m = k.module.find((x) => x.manifest.name === "profil")!;
-    const daten = await m.manifest.export!(anna.id, m.kontext) as { profil: { anzeigename: string } | null };
+    const daten = await m.manifest.export!(anna.id, m.kontext) as { profil: { anzeigename: string } | null; bilder: string[] };
     assert.equal(daten.profil?.anzeigename, "Ersetzt");
+    assert.deepEqual(daten.bilder, ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"]);
     assert.equal((await senden("PUT", "/api/profil", { anzeigename: "Ben", felder: { ueber_mich: "B" } }, ben.cookie)).status, 200);
     await m.manifest.loeschen!(ben.id, m.kontext);
     assert.equal((await admin(`SELECT count(*)::int AS n FROM profil.profile WHERE user_id = '${ben.id}'`, DB)).rows[0].n, 0);
@@ -153,6 +205,7 @@ describe("profil gegen Postgres", { skip }, () => {
     await k.queue!.verteilen();
     for (let i = 0; i < 150 && !(await leer()); i++) await new Promise((r) => setTimeout(r, 100));
     assert.ok(await leer(), "Profil nach konto.geloescht weg");
+    assert.equal((await admin(`SELECT count(*)::int AS n FROM profil.bilder WHERE besitzer = '${anna.id}'`, DB)).rows[0].n, 0, "Bilder-Snapshots weg");
 
     const s = await k.smoke();
     assert.ok(s.ok, JSON.stringify(s));
