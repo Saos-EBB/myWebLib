@@ -48,7 +48,22 @@ try {
   await seite.getByRole("heading", { name: "Nicht gefunden" }).waitFor();
   assert.equal(await seite.locator("h1").textContent(), "Nicht gefunden", "Seite des inaktiven Moduls shop nicht erreichbar");
   assert.deepEqual(konsole.filter((k) => /Modul/.test(k)), []);
-  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden");
+
+  // Wächter: Gast → Anmeldung mit zurueck, Leser → Kein Zugriff, Autor → Seite + Navigation mit Recht
+  await seite.goto(`${basis}/blog/neu`);
+  await seite.getByRole("heading", { name: "Anmelden" }).waitFor();
+  assert.equal(seite.url(), `${basis}/anmelden?zurueck=%2Fblog%2Fneu`);
+  assert.equal(await seite.locator("[data-zurueck]").textContent(), "/blog/neu");
+  const ctx = seite.context();
+  await ctx.addCookies([{ name: "demo", value: "leser", url: basis }]);
+  await seite.goto(`${basis}/blog/neu`);
+  await seite.getByRole("heading", { name: "Kein Zugriff" }).waitFor();
+  assert.deepEqual(await seite.locator("nav a").allTextContents(), ["Start", "Blog"]);
+  await ctx.addCookies([{ name: "demo", value: "autor", url: basis }]);
+  await seite.goto(`${basis}/blog/neu`);
+  await seite.getByRole("heading", { name: "Neuer Beitrag" }).waitFor();
+  assert.deepEqual(await seite.locator("nav a").allTextContents(), ["Start", "Blog", "Schreiben"], "Navigation nur mit Recht");
+  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor");
 } finally {
   await browser.close();
   web.kill();

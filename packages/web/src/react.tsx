@@ -1,5 +1,5 @@
 import type { ReadonlySignal } from "@preact/signals-core";
-import { createContext, useContext, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import type { SpaRouter } from "./router.js";
 
 /** Liest ein Signal und rendert neu, wenn es sich ändert. Mit Preact später durch @preact/signals ersetzbar. */
@@ -23,13 +23,29 @@ export function useRouter(): SpaRouter {
   return r;
 }
 
-/** Rendert die Seite zum aktuellen Ort, sonst `nichtGefunden`. */
-export function Ansicht({ nichtGefunden }: { nichtGefunden: ReactNode }) {
+/**
+ * Rendert die Seite zum aktuellen Ort nach dem Wächter: `nichtGefunden`, `verboten` (angemeldet, Recht fehlt)
+ * oder Weiterleitung zur Anmeldung (Gast auf geschützter Seite).
+ */
+export function Ansicht({ nichtGefunden, verboten }: { nichtGefunden: ReactNode; verboten: ReactNode }) {
   const router = useRouter();
-  const t = useWert(router.treffer);
-  if (!t) return <>{nichtGefunden}</>;
-  const A = t.seite.ansicht;
-  return <A params={t.params} />;
+  const s = useWert(router.status);
+  const ziel = s.art === "anmelden" ? s.ziel : null;
+  useEffect(() => {
+    if (ziel) router.navigiere(ziel, { ersetzen: true });
+  }, [router, ziel]);
+  switch (s.art) {
+    case "seite": {
+      const A = s.treffer.seite.ansicht;
+      return <A params={s.treffer.params} />;
+    }
+    case "nicht-gefunden":
+      return <>{nichtGefunden}</>;
+    case "verboten":
+      return <>{verboten}</>;
+    case "anmelden":
+      return null;
+  }
 }
 
 /** `<a>` mit SPA-Navigation. Neuer Tab, Modifier-Tasten und `target` bleiben beim Browser. */

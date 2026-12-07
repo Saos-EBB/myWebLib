@@ -8,7 +8,7 @@ import { ladeSeiten, quellenAusGlob, type SeiteDef, type SeitenProps } from "./s
 import { fakeUmgebung } from "./testhilfe.js";
 
 const ansicht = (text: string) => ({ params }: SeitenProps) => <p>{`${text} ${JSON.stringify(params)}`}</p>;
-const def = (pfad: string, text = pfad): SeiteDef => ({ pfad, ansicht: ansicht(text) });
+const def = (pfad: string, text = pfad): SeiteDef => ({ pfad, ansicht: ansicht(text), oeffentlich: true });
 
 const blogSeiten = [def("/blog", "Liste"), def("/blog/:slug", "Beitrag"), def("/blog/neu", "Neu")];
 const shopSeiten = [def("/shop", "Shop")];
@@ -104,9 +104,9 @@ describe("Router", () => {
   test("React: Ansicht rendert Seite oder 404, Link hat echtes href", async () => {
     const { r } = await router("/blog/abc");
     const html = (n: React.ReactNode) => renderToString(<RouterProvider router={r}>{n}</RouterProvider>);
-    assert.equal(html(<Ansicht nichtGefunden={<p>404</p>} />), "<p>Beitrag {&quot;slug&quot;:&quot;abc&quot;}</p>");
+    assert.equal(html(<Ansicht nichtGefunden={<p>404</p>} verboten={<p>403</p>} />), "<p>Beitrag {&quot;slug&quot;:&quot;abc&quot;}</p>");
     assert.equal(html(<Link href="/blog">Blog</Link>), '<a href="/blog">Blog</a>');
     const { r: leer } = await router("/shop");
-    assert.equal(renderToString(<RouterProvider router={leer}><Ansicht nichtGefunden={<p>404</p>} /></RouterProvider>), "<p>404</p>");
+    assert.equal(renderToString(<RouterProvider router={leer}><Ansicht nichtGefunden={<p>404</p>} verboten={<p>403</p>} /></RouterProvider>), "<p>404</p>");
   });
 });

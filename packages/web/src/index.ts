@@ -1,4 +1,5 @@
 export { PfadFehler, zerlegePfad, type Teil } from "./pfad.js";
-export { ladeSeiten, quellenAusGlob, type LadeSeitenOptionen, type Seite, type SeiteDef, type SeitenProps, type SeitenQuelle, type UiModul } from "./seiten.js";
-export { SpaRouter, type Ort, type Treffer, type Umgebung } from "./router.js";
+export { ladeSeiten, quellenAusGlob, type LadeSeitenOptionen, type Seite, type SeiteDef, type SeitenProps, type SeitenQuelle, type UiModul, type Zugriff } from "./seiten.js";
+export { GAST, SpaRouter, darf, sichererZurueck, type Ort, type RouterOptionen, type Status, type Treffer, type Umgebung, type Zugang } from "./router.js";
 export { Ansicht, Link, RouterProvider, useRouter, useWert } from "./react.js";
+export { ApiFehler, erstelleApi, ladeUi, type Anfrage, type Api, type ApiFehlerCode, type ApiOptionen, type UiDaten } from "./api.js";

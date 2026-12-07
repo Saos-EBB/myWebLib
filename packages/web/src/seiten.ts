@@ -2,20 +2,29 @@ import type { ComponentType } from "react";
 import { form, PfadFehler, zerlegePfad, type Teil } from "./pfad.js";
 
 /** Was die Seiten-Datei eines Moduls (`ui.seiten` im Manifest) exportiert: `export const seiten: SeiteDef[]`. */
-export interface SeiteDef {
+export type SeiteDef = {
   readonly pfad: string;
   readonly ansicht: ComponentType<SeitenProps>;
-}
+} & Zugriff;
+
+/**
+ * Wer die Seite sehen darf, wie bei den API-Routen genau eine Angabe: ein Recht des Moduls
+ * (`<modul>.<aktion>`), nur angemeldet oder öffentlich. Nur Anzeige: geschützt sind die Daten im Backend.
+ */
+export type Zugriff =
+  | { readonly recht: string; readonly angemeldet?: never; readonly oeffentlich?: never }
+  | { readonly angemeldet: true; readonly recht?: never; readonly oeffentlich?: never }
+  | { readonly oeffentlich: true; readonly recht?: never; readonly angemeldet?: never };
 
 export interface SeitenProps {
   readonly params: Readonly<Record<string, string>>;
 }
 
-export interface Seite extends SeiteDef {
+export type Seite = SeiteDef & {
   /** Modul, dem die Seite gehört; `null` für Seiten der App selbst (z. B. `/`). */
   readonly modul: string | null;
   readonly teile: readonly Teil[];
-}
+};
 
 /** Ausschnitt aus `GET /api/kernel/ui` (packages/kernel/src/ui.ts). */
 export interface UiModul {
@@ -54,6 +63,15 @@ export async function ladeSeiten(opt: LadeSeitenOptionen): Promise<{ seiten: Sei
     }
     if (modul !== null && (teile.length === 0 || !("fest" in teile[0]!) || teile[0].fest !== modul)) {
       fehler.push(`${wer}: Seite ${def.pfad} liegt nicht unter /${modul}`);
+      return;
+    }
+    const angaben = [def.recht !== undefined, def.angemeldet === true, def.oeffentlich === true].filter(Boolean).length;
+    if (angaben !== 1) {
+      fehler.push(`${wer}: Seite ${def.pfad} braucht genau eins von recht, angemeldet, oeffentlich`);
+      return;
+    }
+    if (modul !== null && def.recht !== undefined && !def.recht.startsWith(`${modul}.`)) {
+      fehler.push(`${wer}: Seite ${def.pfad} nutzt fremdes Recht '${def.recht}'`);
       return;
     }
     const f = form(teile);

@@ -2,7 +2,7 @@
 
 Frontend-Stack für alle Mandanten: Vite + React (später Preact über `preact/compat`), eigener kleiner Router, State über Signals (`@preact/signals-core`). Plan: `docs/kernel/frontend/f01-vite-router.md`.
 
-Stand: f01 Schritt 1 (Router + Seiten aus Manifesten).
+Stand: f01 Schritte 1–2 (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper).
 
 ## Seiten aus Manifesten (`src/seiten.ts`)
 - Ein Modul mit `ui.seiten` im Manifest legt `<modul>/ui/seiten.tsx` an: `export const seiten: SeiteDef[] = [{ pfad, ansicht }]`.
@@ -15,12 +15,24 @@ Stand: f01 Schritt 1 (Router + Seiten aus Manifesten).
 - `navigiere(ziel)`: passt eine SPA-Seite → `pushState`, sonst normale Navigation. So übernehmen vom Backend gerenderte SEO-Seiten (inhalte, katalog) ohne Sonderfall.
 - React: `<RouterProvider>`, `<Ansicht nichtGefunden>`, `<Link href>` (echtes `href`, Modifier-Tasten/`target` bleiben beim Browser), `useWert(signal)`.
 
+## Wächter (`src/router.ts`)
+- Jede Seite hat genau eins von `recht` (nur `<modul>.<aktion>` des eigenen Moduls), `angemeldet: true`, `oeffentlich: true`. Sonst lädt sie nicht.
+- `router.zugang` (Signal, `{ angemeldet, rechte }` aus `GET /api/kernel/ui`) → `router.status`: `seite`, `nicht-gefunden`, `verboten` (angemeldet, Recht fehlt), `anmelden` (Gast; `<Ansicht>` leitet zu `anmeldePfad?zurueck=…` weiter, Standard `/konto/anmelden`).
+- Nach der Anmeldung nur `sichererZurueck(zurueck)` verwenden (keine offene Weiterleitung).
+- Nur Anzeige. Geschützt sind die Daten durch die Rechte an den API-Routen.
+
+## fetch-Wrapper (`src/api.ts`)
+- `erstelleApi({ beiNichtAngemeldet })` → `api(pfad, { methode?, body?, query?, signal? })`. Nur Pfade unter `/api/`, Cookie nur same-origin, JSON rein/raus, 204 → `undefined`.
+- Fehler als `ApiFehler { code, status, details, requestId }` mit den Codes aus `packages/kernel/src/http/fehler.ts`, plus `netz` und `antwort_kaputt`. 401 ruft `beiNichtAngemeldet`.
+- CSRF: kein Token. Der Kernel prüft `Sec-Fetch-Site`/`Origin` (k01), der Browser setzt beide selbst.
+- `ladeUi(api)` holt `/api/kernel/ui`.
+
 ## Demo und E2E (`demo/`)
-- `demo/server.ts`: Kernel mit `blog` (aktiv) und `shop` (inaktiv). `demo/main.tsx`: App wie oben.
+- `demo/server.ts`: Kernel mit `blog` (aktiv) und `shop` (inaktiv), Demo-Anmeldung per Cookie `demo=autor|leser`. `demo/main.tsx`: App wie oben.
 - `npm run build -w packages/web && npm run demo:build -w packages/web && npm run e2e -w packages/web`: echter Kernel + `vite preview` + Chromium. Braucht ein installiertes `playwright` (keine Paket-Abhängigkeit).
 
 ## Tests
 `npm test -w packages/web` (Node 26, nach `build`). React wird mit `react-dom/server` geprüft, kein DOM nötig.
 
 ## Noch nicht
-Wächter + fetch-Wrapper (Schritt 2), Navigation oben/unten mobil (3), Admin-Shell (4).
+Navigation oben/unten mobil (3), Admin-Shell (4).

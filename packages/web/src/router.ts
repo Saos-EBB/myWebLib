@@ -21,19 +21,63 @@ export interface Treffer {
   readonly params: Readonly<Record<string, string>>;
 }
 
+/** Was der Kernel über den Nutzer sagt (`GET /api/kernel/ui`). */
+export interface Zugang {
+  readonly angemeldet: boolean;
+  readonly rechte: readonly string[];
+}
+
+export const GAST: Zugang = { angemeldet: false, rechte: [] };
+
+/** Ergebnis des Wächters für den aktuellen Ort. */
+export type Status =
+  | { readonly art: "seite"; readonly treffer: Treffer }
+  | { readonly art: "nicht-gefunden" }
+  | { readonly art: "anmelden"; readonly ziel: string }
+  | { readonly art: "verboten" };
+
+export interface RouterOptionen {
+  /** Wohin Gäste bei geschützten Seiten geschickt werden, mit `?zurueck=<pfad>`. */
+  readonly anmeldePfad?: string;
+  readonly zugang?: Zugang;
+}
+
+export function darf(seite: Seite, z: Zugang): boolean {
+  if (seite.oeffentlich) return true;
+  if (!z.angemeldet) return false;
+  return seite.recht === undefined || z.rechte.includes(seite.recht);
+}
+
 export class SpaRouter {
   private readonly _ort;
   readonly ort: ReadonlySignal<Ort>;
   /** Passende Seite zum aktuellen Ort oder null (404 bzw. Seite vom Backend). */
   readonly treffer: ReadonlySignal<Treffer | null>;
+  /** Treffer nach dem Wächter. */
+  readonly status: ReadonlySignal<Status>;
+  readonly zugang;
+  readonly anmeldePfad: string;
 
   constructor(
     readonly seiten: readonly Seite[],
     private readonly umgebung: Umgebung,
+    opt: RouterOptionen = {},
   ) {
+    this.anmeldePfad = opt.anmeldePfad ?? "/konto/anmelden";
     this._ort = signal<Ort>(this.leseOrt());
     this.ort = this._ort;
+    /** Nach Login/Logout neu setzen (z. B. aus `ladeUi`). */
+    this.zugang = signal<Zugang>(opt.zugang ?? GAST);
     this.treffer = computed(() => this.finde(this._ort.value.pfad));
+    this.status = computed<Status>(() => {
+      const t = this.treffer.value;
+      if (!t) return { art: "nicht-gefunden" };
+      const z = this.zugang.value;
+      if (darf(t.seite, z)) return { art: "seite", treffer: t };
+      if (z.angemeldet) return { art: "verboten" };
+      const { pfad, suche } = this._ort.value;
+      return { art: "anmelden", ziel: `${this.anmeldePfad}?zurueck=${encodeURIComponent(pfad + suche)}` };
+    });
   }
 
   finde(pfad: string): Treffer | null {
@@ -73,5 +117,19 @@ export class SpaRouter {
 
   private leseOrt(): Ort {
     return { pfad: this.umgebung.location.pathname, suche: this.umgebung.location.search };
+  }
+}
+
+/**
+ * `?zurueck=` nach der Anmeldung: nur Pfade dieser Seite, sonst `/`. Verhindert offene Weiterleitung
+ * (`//boese.test`, `/\boese.test`, `https://…`).
+ */
+export function sichererZurueck(wert: string | null | undefined): string {
+  if (!wert || !wert.startsWith("/") || wert.startsWith("//") || wert.includes("\\")) return "/";
+  try {
+    const u = new URL(wert, "https://x.invalid");
+    return u.origin === "https://x.invalid" ? u.pathname + u.search + u.hash : "/";
+  } catch {
+    return "/";
   }
 }
