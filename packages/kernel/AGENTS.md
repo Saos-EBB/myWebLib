@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Kernel-Basis fertig; k05 ff. in eigenen Threads. Plattform: Smoke-Runner (k14/1).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Kernel-Basis fertig; k05 ff. in eigenen Threads. Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -10,7 +10,6 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Rechte und gesendete Events beginnen mit `<name>.`. Bei `daten` ≠ `"keine"` sind `export` und `loeschen` Pflicht. Ohne `daten` lädt das Modul nicht.
 - `ladeKernel({ manifeste, tenant, env, db? })`: prüft Manifeste und `tenant.json` (`{ "module": { "<name>": {config} } }`), sortiert (Loader), prüft Config gegen `config` (ohne Schema: leeres strict-Objekt) und `secrets` gegen die Umgebung, migriert (nur mit `db`), baut `ctx` und hängt Routen ein. Routen nur unter `/api/<name>` oder `/<name>`, Rechte nur aus `rechte`. Sammelt alle Fehler und wirft einen `KernelStartFehler`.
 - Den Host baut die App: `erstelleHost({ router: kernel.router, … })`.
-- Noch nicht: Strukturtest „kein Modul importiert ein anderes“ (kommt mit dem ersten Modul-Ordner).
 
 ## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
 - `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.
@@ -30,6 +29,12 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - `POST /api/kernel/smoke` (Recht `kernel.admin`): 200 grün, 503 rot, Körper = Bericht.
 - `npm run smoke -- --tenant <slug|pfad> --module <datei> [--ohne-db] [--timeout ms]`: lädt den Kernel wie die App, aber mit `queue: false` (keine Worker, kein Cron), führt alle Smokes aus. Exit 0 grün, 1 rot, 2 Aufruf/Start kaputt. `<slug>` → `clients/<slug>/tenant.json`. `--module` exportiert `manifeste` (Array). DB aus `KERNEL_MIGRATOR_URL`, `KERNEL_MODUL_URL`, `KERNEL_URL`, `KERNEL_DB_MODULE_SECRET`; der Lauf migriert wie ein Start.
 - Noch nicht angebunden an `bin/update-welle.sh`/`bin/backup-restore-test.sh`: es gibt noch keinen App-Start und keine Modul-Liste.
+
+## Strukturtests (`src/struktur.ts`, Handoff k14)
+- `modulImporte(wurzel)`: `wurzel` hat je Modul einen Ordner. Verstoß = relativer Import, der in einem anderen Modulordner oder außerhalb landet, oder Paket `@mylib/modul-<anderes>`. Erkennt `import/export … from`, `import()`, `require()`, `import "x"`; `node_modules`, `dist` und Punkt-Ordner werden übersprungen. Erkennt keine zusammengesetzten Pfade (`import(a + b)`).
+- `fkOhneIndex(client, schemas?)`: Fremdschlüssel, deren Spalten nicht vorne in einem Index stehen (Reihenfolge egal). Ohne `schemas`: alles außer System und `kernel_queue`.
+- „Jede Route braucht Recht oder oeffentlich“ erzwingt `Router.add` (k01), kein eigener Test nötig.
+- Wo die Modul-Ordner liegen, ist noch nicht festgelegt; der erste Modul-Thread ruft `modulImporte` in seinem Test auf.
 
 ## Loader (`src/loader.ts`)
 - `resolve(active, found)`: Kahn, Gleichstand alphabetisch, `after` = braucht + aktive nutzt. Fehler als `ModuleError`.

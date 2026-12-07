@@ -9,6 +9,7 @@ import { migrate, MigrationError, type MigrateModule } from "./migrator";
 import { ModuleDb } from "./module-db";
 import { ladeKernel } from "../kernel";
 import { smokeCli } from "../smoke-cli";
+import { fkOhneIndex } from "../struktur";
 import { defineModul } from "../manifest";
 import { z } from "zod";
 
@@ -261,4 +262,27 @@ test("Smoke-CLI gegen echtes Postgres: smoke liest über ctx.db, fehlende Tabell
   assert.equal(await smokeCli(["--tenant", join(dir, "tenant.json"), "--module", join(dir, "gruen.mjs")], env, (s) => z.push(s)), 0, z.join("\n"));
   assert.equal(await smokeCli(["--tenant", join(dir, "tenant.json"), "--module", join(dir, "rot.mjs")], env, (s) => z.push(s)), 1);
   assert.match(z.join("\n"), /ROT {2}mail-eingang .*gibtsnicht/);
+});
+
+test("Fremdschlüssel ohne Index wird gefunden, mit Index (auch mehrspaltig, andere Reihenfolge) nicht (k14)", { skip }, async () => {
+  await admin(`CREATE SCHEMA fk_test;
+    CREATE TABLE fk_test.eltern (a int, b int, PRIMARY KEY (a, b));
+    CREATE TABLE fk_test.ohne (id int PRIMARY KEY, a int, b int, FOREIGN KEY (a, b) REFERENCES fk_test.eltern);
+    CREATE TABLE fk_test.mit (id int PRIMARY KEY, a int, b int, FOREIGN KEY (a, b) REFERENCES fk_test.eltern);
+    CREATE INDEX ON fk_test.mit (b, a);
+    CREATE TABLE fk_test.halb (id int PRIMARY KEY, a int, b int, FOREIGN KEY (a, b) REFERENCES fk_test.eltern);
+    CREATE INDEX ON fk_test.halb (a);
+    CREATE TABLE fk_test.spaeter (id int PRIMARY KEY, a int, b int, FOREIGN KEY (a, b) REFERENCES fk_test.eltern);
+    CREATE INDEX ON fk_test.spaeter (id, a, b);`, DB);
+  const u = new URL(ADMIN!); u.pathname = `/${DB}`;
+  const c = new Client({ connectionString: u.toString() });
+  await c.connect();
+  try {
+    const f = await fkOhneIndex(c, ["fk_test"]);
+    assert.deepEqual(f.map((x) => [x.tabelle, x.spalten]), [["fk_test.halb", ["a", "b"]], ["fk_test.ohne", ["a", "b"]], ["fk_test.spaeter", ["a", "b"]]]);
+    assert.deepEqual(await fkOhneIndex(c, ["gibtsnicht"]), []);
+  } finally {
+    await c.end();
+    await admin("DROP SCHEMA fk_test CASCADE", DB);
+  }
 });
