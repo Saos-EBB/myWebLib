@@ -14,7 +14,7 @@ Jedes Modul liefert `smoke`. Der Kernel führt alle aus. CI testet gegen alle ec
 
 1. Smoke-Runner
 2. Strukturtests
-3. CI-Matrix über clients/*
+3. CI-Matrix über clients/* ✓ `bin/smoke-matrix.sh` (Job `kernel`); greift ab der ersten Kernel-`tenant.json` (u01–u04)
 
 ## Abnahme
 

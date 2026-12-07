@@ -33,3 +33,8 @@ test("kein Modul importiert ein anderes (k14)", () => {
     "bestellung/src/index.ts:4 außerhalb der Module",
   ]);
 });
+
+test("echtes Repo: module/* importieren sich nicht gegenseitig (k14/3)", () => {
+  const wurzel = join(__dirname, "..", "..", "..", "module");
+  assert.deepEqual(modulImporte(wurzel), []);
+});

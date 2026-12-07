@@ -77,7 +77,7 @@ Bauwelle = wie tief die `braucht`-Kette ist. Welle 1 braucht nur den Kernel.
 
 ### Betrieb (außerhalb der App)
 
-[backup](betrieb/backup.md), [monitoring](betrieb/monitoring.md), [updates](betrieb/updates.md): ✓ gebaut (#50–#60, `packages/betrieb`, Anleitung `docs/betrieb.md`). Offen: Missbrauchsmeldung an `llm` anbinden, CI-Matrix in k14.
+[backup](betrieb/backup.md), [monitoring](betrieb/monitoring.md), [updates](betrieb/updates.md): ✓ gebaut (#50–#60, `packages/betrieb`, Anleitung `docs/betrieb.md`). Offen: Missbrauchsmeldung an `llm` anbinden. CI-Matrix: k14/3 ✓.
 
 ### Umstellung der Mandanten
 

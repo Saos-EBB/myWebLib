@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin), DSGVO fertig (k06: Einwilligungen, Export, Löschen, Verzeichnis), Audit-Log fertig (k07: Tabelle, ctx.audit, Admin-Ansicht), Systemeinstellungen fertig (k09: Whitelist, API, Admin-Seite), Rechtstexte fertig (k11: Versionen, Zustimmung, Seiten). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1), Mail-Layout (k10/2), Echtzeit-SSE (k08/1), ctx.echtzeit (k08/2), Admin-Alarme (k08/3).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin), DSGVO fertig (k06: Einwilligungen, Export, Löschen, Verzeichnis), Audit-Log fertig (k07: Tabelle, ctx.audit, Admin-Ansicht), Systemeinstellungen fertig (k09: Whitelist, API, Admin-Seite), Rechtstexte fertig (k11: Versionen, Zustimmung, Seiten). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Smoke-Matrix (k14/3), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1), Mail-Layout (k10/2), Echtzeit-SSE (k08/1), ctx.echtzeit (k08/2), Admin-Alarme (k08/3).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -78,6 +78,8 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - `kernel.smoke(timeoutMs?)` führt `smoke(ctx)` aller aktiven Module in Startreihenfolge aus, je Modul höchstens 10 s. Ein Fehler oder Timeout = rot, die anderen laufen trotzdem.
 - `POST /api/kernel/smoke` (Recht `kernel.admin`): 200 grün, 503 rot, Körper = Bericht.
 - `npm run smoke -- --tenant <slug|pfad> --module <datei> [--ohne-db] [--timeout ms]`: lädt den Kernel wie die App, aber mit `queue: false` (keine Worker, kein Cron), führt alle Smokes aus. Exit 0 grün, 1 rot, 2 Aufruf/Start kaputt. `<slug>` → `clients/<slug>/tenant.json`. `--module` exportiert `manifeste` (Array). DB aus `KERNEL_MIGRATOR_URL`, `KERNEL_MODUL_URL`, `KERNEL_URL`, `KERNEL_DB_MODULE_SECRET`; der Lauf migriert wie ein Start.
+- Matrix (k14/3): `bin/smoke-matrix.sh` baut alles und ruft die CLI für jede `clients/*/tenant.json` mit Schlüssel `module` auf (alte S4-Dateien mit `modules` werden übersprungen), `--module bin/kernel-module.mjs` sammelt alle `module/*/dist`. Ohne DB-Umgebung `--ohne-db`. Läuft im CI-Job `kernel`; zurzeit 0 Kernel-tenant.json (kommen mit u01–u04).
+- `struktur.test.ts` prüft zusätzlich das echte `module/`: kein Modul importiert ein anderes.
 - Noch nicht angebunden an `bin/update-welle.sh`/`bin/backup-restore-test.sh`: es gibt noch keinen App-Start und keine Modul-Liste.
 
 ## Strukturtests (`src/struktur.ts`, Handoff k14)

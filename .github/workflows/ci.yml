@@ -90,6 +90,8 @@ jobs:
       - run: npm ci
       - run: npm run build -w packages/kernel
       - run: npm test -w packages/kernel
+      # Handoff k14 Schritt 3: Smoke gegen jede Kernel-tenant.json in clients/* (ohne DB: Config + smoke() der Module)
+      - run: bin/smoke-matrix.sh
 
   s2-smoke:
     runs-on: ubuntu-latest
