@@ -18,7 +18,7 @@ import { auditRoute } from "./audit";
 import { EinstellungsSpeicher } from "./einstellungen";
 import { erstelleVerzeichnis, verzeichnisRoute, type Verarbeitungsverzeichnis } from "./dsgvo/verzeichnis";
 import { Altcha } from "./http/formularschutz";
-import { Echtzeit } from "./echtzeit";
+import { Echtzeit, erstelleEchtzeit } from "./echtzeit";
 import { mailFarben } from "./mail-layout";
 import { erstelleMail, starteMailVersand, transportAusUmgebung, type MailTransport, type MailVerteiler } from "./mail";
 import { baueTexte, formatiere, SPRACHE, TexteSchema, texteRoute, type TexteErgebnis } from "./texte";
@@ -226,7 +226,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
       einstellungen.anmelden(m, (tenant.module[m.name] ?? {}) as Record<string, unknown>, configs.get(m.name));
       const kontext: ModulKontext = {
         name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
-        events: erstelleEvents(m), mail: erstelleMail(m, mailAussehen), jobs: erstelleJobs(m, () => queue?.boss), audit,
+        events: erstelleEvents(m), mail: erstelleMail(m, mailAussehen), echtzeit: erstelleEchtzeit(m, echtzeit), jobs: erstelleJobs(m, () => queue?.boss), audit,
         einstellungen: einstellungen.fuer(m.name, configs.get(m.name)),
         text: (k, werte, sprache = texte.sprachen[0]!) => {
           const v = texte.woerterbuecher[sprache]?.[`${m.name}.${k}`];

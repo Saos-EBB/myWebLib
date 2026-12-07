@@ -136,3 +136,30 @@ describe("Echtzeit im Kernel (k08)", () => {
     }
   });
 });
+
+describe("ctx.echtzeit (k08)", () => {
+  test("Modul sendet über ctx.echtzeit nur mit eigenem Präfix, Event landet im Kanal", async () => {
+    const k = await ladeKernel({
+      manifeste: [{ name: "shop", version: "0.1.0", zweck: "Shop.", braucht: [], rechte: ["shop.admin"], routen: () => [], migrationen: [], ui: {}, daten: "keine", smoke: async () => {} }],
+      tenant: { module: { shop: {} } }, log: () => {},
+    });
+    const ctx = k.module.find((m) => m.manifest.name === "shop")!.kontext;
+    const s = new Map<string, Nutzer>([["a", { id: "anna", rechte: new Set(["shop.admin"]) }]]);
+    const auth = async (req: { headers: Record<string, unknown> }) => s.get(String(req.headers["x-sitzung"])) ?? null;
+    // Kanal des Kernels; die Sitzung kommt hier von außen (ohne DB kein Login über Konto), Herzschlag ist 25 s und läuft im Test nicht.
+    const host = erstelleHost({ router: new Router().add(k.router.routen.find((r) => r.pfad === "/api/kernel/echtzeit")!), authentifiziere: auth as any, log: () => {} });
+    const { port } = await host.starten(0);
+    try {
+      const a = leser(await fetch(`http://127.0.0.1:${port}/api/kernel/echtzeit`, { headers: { "x-sitzung": "a" } }));
+      assert.equal(await a.naechster(), "retry: 3000");
+      await warteBis(() => k.echtzeit.anzahl === 1);
+      ctx.echtzeit.an({ recht: "shop.admin" }, "shop.alarm", { art: "dispute" });
+      assert.equal(await a.naechster(), 'id: 1\nevent: shop.alarm\ndata: {"art":"dispute"}');
+      assert.throws(() => ctx.echtzeit.an({ nutzer: "anna" }, "konto.gesperrt", {}), /darf Echtzeit-Event 'konto.gesperrt' nicht senden/);
+      await a.zu();
+    } finally {
+      await host.stoppen();
+      await k.stoppen();
+    }
+  });
+});

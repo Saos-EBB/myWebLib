@@ -6,6 +6,7 @@ import type { ModuleDb } from "./db/module-db";
 import { MODULE_NAME } from "./module";
 import { TexteSchema } from "./texte";
 import type { MailVersand } from "./mail";
+import type { EchtzeitKontext } from "./echtzeit";
 
 /**
  * Manifest eines Moduls: der Vertrag mit dem Kernel (Chat „Tschobbot“ Nachr. 27–39, docs/kernel/manifest.md).
@@ -24,6 +25,8 @@ export interface ModulKontext<C = unknown> {
   readonly jobs: Jobs;
   /** k10: Mail über die Outbox des Kernels, in der eigenen Transaktion. */
   readonly mail: MailVersand;
+  /** k08: an Nutzer oder Recht per SSE, Event mit eigenem Präfix. Nur an gerade verbundene (plus Puffer für Reconnects). */
+  readonly echtzeit: EchtzeitKontext;
   /** k09: Config mit den Laufzeit-Einstellungen des Owners (nur Felder aus `laufzeit`). Ohne `laufzeit` = config. */
   readonly einstellungen: Einstellungen<C>;
   /** k07: append-only Audit-Log (kernel.audit). */

@@ -109,8 +109,8 @@ Ein Modul ist aktiv, wenn es als Schlüssel in `module` steht. Der Wert wird geg
 | `ctx.events` | `senden(client, name, daten)` in der eigenen tx, verteilt nach dem Commit | k04 (fertig) |
 | `ctx.jobs` | `senden(name, daten, { schluessel?, startNachSekunden? })`, Queue `job.<modul>.<name>` | k04 (fertig) |
 | `ctx.ports` | synchrone Aufrufe anderer Module (Vorschlag) | k04 |
-| `ctx.mail` | `senden(vorlage, an, daten)` | k10 |
-| `ctx.echtzeit` | `an(userId \| rolle, event, daten)` per SSE | k08 |
+| `ctx.mail` | `senden(c, vorlage, an, daten, { schluessel })` in der eigenen tx, `layout()`, `bausteine` | k10 (fertig) |
+| `ctx.echtzeit` | `an({ nutzer } \| { recht }, event, daten)` per SSE, Event mit eigenem Präfix | k08 (fertig) |
 | `ctx.audit` | `log(client, { aktion, ziel?, grund?, details? })` in der eigenen tx | k07 (fertig) |
 | `ctx.einstellungen` | `lesen()`: Config aus tenant.json + Laufzeit-Änderungen (nur `laufzeit`-Felder) | k09 (fertig) |
 | `ctx.log` | strukturiertes Log mit Modulname | k01 |
