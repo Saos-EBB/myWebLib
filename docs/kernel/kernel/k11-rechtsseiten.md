@@ -14,6 +14,10 @@ Impressum, Datenschutz, AGB mit Versionen. Zustimmung wird mit Version gespeiche
 1. Versionen + Zustimmung
 2. Seiten + mehrsprachig
 
+## Stand
+
+Schritt 1 im PR „Rechtstexte Schritt 1“: Teil des Kernel-Moduls `dsgvo` (`src/dsgvo/rechtstexte.ts`, `db/dsgvo/004.sql`), Zustimmung über die vorhandenen `einwilligungen`. Details in `packages/kernel/AGENTS.md`. Offen (Schritt 2): Seiten, Datenschutz mit Auszug aus dem Verarbeitungsverzeichnis, Zustimmungs-Hinweis im Frontend.
+
 ## Abnahme
 
 - `npm run typecheck && npm test` grün, Tests gegen echtes Postgres wo DB im Spiel ist

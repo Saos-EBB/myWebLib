@@ -69,7 +69,7 @@ describe("ladeKernel", () => {
     assert.deepEqual(k.module[3]!.nach, ["kunden"]);
     assert.deepEqual(k.module[3]!.kontext.config, { nummernPrefix: "RE-", zahlungszielTage: 30 });
     assert.deepEqual(k.module[3]!.kontext.secrets, { RECHNUNG_SIGNATUR: "geheim" });
-    assert.deepEqual([...k.rechte].sort(), ["kernel.admin", "konto.admin", "rechnungen.erstellen", "rechnungen.lesen"]);
+    assert.deepEqual([...k.rechte].sort(), ["dsgvo.rechtstexte", "kernel.admin", "konto.admin", "rechnungen.erstellen", "rechnungen.lesen"]);
 
     const host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: async () => ({ id: "u", rechte: k.rechte }) });
     const { port } = await host.starten(0);

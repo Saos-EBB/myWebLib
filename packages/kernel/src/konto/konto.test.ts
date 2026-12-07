@@ -254,7 +254,7 @@ describe("Setup und Rechte gegen Postgres", { skip }, () => {
     const r = await post("/api/konto/anmelden", { email, passwort: owner.passwort });
     const cookie = r.headers.get("set-cookie")!.split(";")[0]!;
     const ich = await (await fetch(`${url}/api/konto/ich`, { headers: { cookie } })).json();
-    assert.deepEqual(ich.rechte, ["geheim.lesen", "geheim.schreiben", "kernel.admin", "konto.admin"]);
+    assert.deepEqual(ich.rechte, ["dsgvo.rechtstexte", "geheim.lesen", "geheim.schreiben", "kernel.admin", "konto.admin"]);
     assert.equal((await fetch(`${url}/api/geheim`, { headers: { cookie } })).status, 200);
   });
 
