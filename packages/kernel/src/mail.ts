@@ -3,6 +3,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { z } from "zod";
 import type { Log } from "./http/host";
+import { alsText, bausteine, mailLayout, type Bausteine, type LayoutAngaben, type MailFarben, type MailMarke } from "./mail-layout";
 import type { ModulKontext, ModulManifest } from "./manifest";
 
 /**
@@ -85,13 +86,28 @@ export interface MailOptionen {
 export interface MailVersand {
   /** In der Transaktion `c` (ctx.db.tx). false = mit diesem Schlüssel schon eingereiht. */
   senden(c: PoolClient, vorlage: string, an: string, daten: unknown, opt?: MailOptionen): Promise<boolean>;
+  /** k10/2: Bausteine für `layout`, escapen selbst. */
+  readonly bausteine: Bausteine;
+  /** k10/2: Rahmen mit Marke und Farben des Mandanten → { html, text } für `erstelle`. */
+  layout(o: LayoutAngaben & { sprache?: string }): { html: string; text: string };
+}
+
+export interface MailAussehen {
+  readonly marke: MailMarke;
+  readonly farben: MailFarben;
+  readonly sprache: string;
 }
 
 const Adresse = z.email();
 
 /** ctx.mail eines Moduls. Prüft Vorlage, Adresse und Daten vor dem Schreiben. */
-export function erstelleMail(m: ModulManifest): MailVersand {
+export function erstelleMail(m: ModulManifest, aussehen: MailAussehen): MailVersand {
   return {
+    bausteine: bausteine(aussehen.farben),
+    layout(o) {
+      const html = mailLayout(aussehen.marke, aussehen.farben, o.sprache ?? aussehen.sprache, o);
+      return { html, text: alsText(html) };
+    },
     async senden(c, vorlage, an, daten, opt = {}) {
       const v = m.mails?.[vorlage];
       if (!v) throw new MailFehler(`Modul '${m.name}' hat keine Mail-Vorlage '${vorlage}'`);

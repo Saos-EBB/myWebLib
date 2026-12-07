@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin), DSGVO fertig (k06: Einwilligungen, Export, Löschen, Verzeichnis), Audit-Log fertig (k07: Tabelle, ctx.audit, Admin-Ansicht). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin), DSGVO fertig (k06: Einwilligungen, Export, Löschen, Verzeichnis), Audit-Log fertig (k07: Tabelle, ctx.audit, Admin-Ansicht). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1), Mail-Layout (k10/2).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -133,6 +133,7 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Gesendete und tote Zeilen (mit Adresse) werden nach 30 Tagen gelöscht, die Sperre gilt also 30 Tage.
 - Transport: `KERNEL_SMTP_HOST` (+ `_PORT` 587, `_USER`, `_PASS`, `KERNEL_MAIL_VON`) → SMTP über nodemailer, TLS Pflicht außer lokal (Mailpit: `localhost:1025`). Ohne Host oder unter `node --test` (`NODE_TEST_CONTEXT`) → `Trockenlauf` (sendet nie). `ladeKernel({ mailTransport })` für Tests.
 - Läuft nur mit `db` und ohne `queue: false` (nicht in der Smoke-CLI).
+- Layout (`src/mail-layout.ts`, k10/2): in `erstelle` `...ctx.mail.layout({ titel, vorschau, grund, oberzeile?, inhalt: [ctx.mail.bausteine.absatz(…), .klein, .knopf(https-URL, label), .fakten([[k, v]])] })` → `{ html, text }`. Bausteine nehmen nur Text und escapen; Knopf nur `https://` (Dev: `http://localhost`). Farben aus den hellen Theme-Tokens (Nicht-Hex → Standard), Kopf/Fuß aus `tenant.json marke` (`name`, `rechtlicherName?`, `adresse?`, `email?`; ohne: slug). Sprache = Grundsprache, Texte über `ctx.text`.
 
 ## Grenzen (bewusst)
 - Migrationen laufen als `mylib_migrator` mit CREATEROLE: eine Migration könnte Rollen anlegen. Sie werden reviewt wie Code.

@@ -27,3 +27,4 @@ export { zip, type ZipDatei } from "./dsgvo/zip";
 export { Trockenlauf, SmtpTransport, smtpOptionen, transportAusUmgebung, erstelleMail, starteMailVersand, MailFehler, type MailNachricht, type MailTransport, type MailVersand, type MailOptionen, type MailVerteiler, type SmtpConfig } from "./mail";
 export type { MailVorlage } from "./manifest";
 export { erstelleVerzeichnis, verzeichnisRoute, loeschfrist, type Verarbeitungsverzeichnis, type VerzeichnisEintrag } from "./dsgvo/verzeichnis";
+export { mailLayout, mailFarben, bausteine, alsText, esc, type MailMarke, type MailFarben, type Baustein, type Bausteine, type LayoutAngaben } from "./mail-layout";

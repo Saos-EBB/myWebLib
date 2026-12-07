@@ -17,6 +17,7 @@ import { Pool } from "pg";
 import { auditRoute } from "./audit";
 import { erstelleVerzeichnis, verzeichnisRoute, type Verarbeitungsverzeichnis } from "./dsgvo/verzeichnis";
 import { Altcha } from "./http/formularschutz";
+import { mailFarben } from "./mail-layout";
 import { erstelleMail, starteMailVersand, transportAusUmgebung, type MailTransport, type MailVerteiler } from "./mail";
 import { baueTexte, formatiere, SPRACHE, TexteSchema, texteRoute, type TexteErgebnis } from "./texte";
 import { baueTheme, kontrastWarnungen, themeRoute, ThemeSchema, type ThemeErgebnis } from "./theme";
@@ -32,6 +33,8 @@ export const TenantSchema = z.looseObject({
   module: z.record(z.string(), z.unknown()),
   /** k12: erste = Grundsprache. Standard ["de"]. */
   sprachen: z.array(z.string().regex(SPRACHE, "Sprache als zwei Kleinbuchstaben")).min(1).refine((a) => new Set(a).size === a.length, "Sprache doppelt").optional(),
+  /** k10: Absender in Mails (Kopf und Fußzeile). Ohne: slug als Name. */
+  marke: z.object({ name: z.string().min(1).max(100), rechtlicherName: z.string().max(200).optional(), adresse: z.string().max(300).optional(), email: z.email().optional() }).strict().optional(),
   /** k12: Sprache → "<modul>.<schluessel>" → Text. */
   texte: TexteSchema.optional(),
 });
@@ -198,6 +201,10 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   let queue: Queue | undefined;
   let mailVersand: MailVerteiler | undefined;
   const mailTransport = opt.mailTransport ?? transportAusUmgebung(env, log);
+  const mailAussehen = {
+    marke: tenant.marke ?? { name: typeof tenant.slug === "string" ? tenant.slug : "" },
+    farben: mailFarben(theme.hell), sprache: texte.sprachen[0]!,
+  };
   let ablaufplan: Ablaufplan | undefined;
   let verzeichnis: Verarbeitungsverzeichnis | undefined;
   let altcha: Altcha | undefined;
@@ -208,7 +215,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
       const modulLog: Log = (stufe, nachricht, daten) => log(stufe, nachricht, { modul: m.name, ...daten });
       const kontext: ModulKontext = {
         name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
-        events: erstelleEvents(m), mail: erstelleMail(m), jobs: erstelleJobs(m, () => queue?.boss), audit,
+        events: erstelleEvents(m), mail: erstelleMail(m, mailAussehen), jobs: erstelleJobs(m, () => queue?.boss), audit,
         text: (k, werte, sprache = texte.sprachen[0]!) => {
           const v = texte.woerterbuecher[sprache]?.[`${m.name}.${k}`];
           if (v === undefined) throw new Error(`Modul '${m.name}': Text '${k}' in Sprache '${sprache}' gibt es nicht`);
