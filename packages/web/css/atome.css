@@ -1,0 +1,26 @@
+/* @mylib/web Atome: Button, Input, Card, Dialog, Toast. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.mylib-btn { font: inherit; font-family: var(--font-body); font-size: var(--fs-body); padding: var(--s2) var(--s4); min-height: 44px; border-radius: var(--s1); border: 1px solid transparent; cursor: pointer; }
+.mylib-btn--primaer { background: var(--accent); color: var(--on-accent); }
+.mylib-btn--sekundaer { background: transparent; color: var(--text); border-color: var(--line); }
+.mylib-btn--leise { background: transparent; color: var(--accent); }
+.mylib-btn:hover { filter: brightness(1.08); }
+.mylib-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mylib-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.mylib-feld { display: grid; gap: var(--s1); font-family: var(--font-body); }
+.mylib-feld label { color: var(--text); font-size: var(--fs-small); }
+.mylib-feld input { font: inherit; font-size: var(--fs-body); padding: var(--s2) var(--s3); min-height: 44px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--s1); }
+.mylib-feld input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mylib-feld input[aria-invalid="true"] { border-color: var(--text); border-width: 2px; }
+.mylib-feld-hinweis, .mylib-feld-fehler { margin: 0; font-size: var(--fs-small); color: var(--text-soft); }
+.mylib-feld-fehler { color: var(--text); font-weight: 600; }
+
+.mylib-card { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--s2); padding: var(--s4); }
+
+.mylib-dialog { color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--s2); padding: var(--s4); max-width: min(32rem, calc(100vw - 2 * var(--gutter))); }
+.mylib-dialog::backdrop { background: color-mix(in srgb, var(--text) 40%, transparent); }
+.mylib-dialog h2 { margin-top: 0; font-family: var(--font-display); }
+
+.mylib-toasts { position: fixed; z-index: 20; right: var(--gutter); bottom: calc(var(--s4) + env(safe-area-inset-bottom)); display: grid; gap: var(--s2); max-width: min(24rem, calc(100vw - 2 * var(--gutter))); }
+.mylib-toast { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--s1); background: var(--text); color: var(--bg); font-family: var(--font-body); }
+.mylib-toast button { font: inherit; background: none; border: 0; color: inherit; cursor: pointer; min-width: 44px; min-height: 44px; }

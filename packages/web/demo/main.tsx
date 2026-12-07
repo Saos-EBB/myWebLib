@@ -1,9 +1,10 @@
 // Demo-App für @mylib/web: Seiten aus den aktiven Modulen, Wächter, fetch-Wrapper.
 import { createRoot } from "react-dom/client";
-import "../../../webLab/design/tokens.css";
 import "@mylib/web/css/navigation.css";
 import "@mylib/web/css/admin.css";
-import { AdminShell, AdminStart, Ansicht, Navigation, RouterProvider, kernelAdmin, type AdminQuelle, SpaRouter, erstelleApi, ladeSeiten, ladeUi, quellenAusGlob, sichererZurueck } from "@mylib/web";
+import "@mylib/web/css/atome.css";
+import { AtomSeite } from "./atome.tsx";
+import { Toasts, AdminShell, AdminStart, Ansicht, Navigation, RouterProvider, kernelAdmin, type AdminQuelle, SpaRouter, erstelleApi, ladeSeiten, ladeUi, quellenAusGlob, sichererZurueck } from "@mylib/web";
 
 let router: SpaRouter | undefined;
 const api = erstelleApi({ beiNichtAngemeldet: () => { if (router) router.zugang.value = { angemeldet: false, rechte: [] }; } });
@@ -15,6 +16,7 @@ const { seiten, admin, fehler } = await ladeSeiten({
   festeAdmin: { kernel: kernelAdmin },
   eigene: [
     { pfad: "/", oeffentlich: true, ansicht: () => <h1>Start</h1> },
+    { pfad: "/atome", oeffentlich: true, ansicht: AtomSeite },
     { pfad: "/admin", angemeldet: true, ansicht: () => <AdminStart eintraege={admin} /> },
     { pfad: "/anmelden", oeffentlich: true, ansicht: () => (
       <><h1>Anmelden</h1><p data-zurueck>{sichererZurueck(new URLSearchParams(location.search).get("zurueck"))}</p></>
@@ -29,6 +31,7 @@ createRoot(document.getElementById("app")!).render(
   <RouterProvider router={router}>
     <Navigation eintraege={[{ label: "Start", pfad: "/" }, ...ui.navigation]} />
     <main><Ansicht nichtGefunden={<h1>Nicht gefunden</h1>} verboten={<h1>Kein Zugriff</h1>}
-      admin={(inhalt) => <AdminShell eintraege={admin}>{inhalt}</AdminShell>} /></main>
+      admin={(inhalt) => <AdminShell eintraege={admin}>{inhalt}</AdminShell>} />
+    <Toasts /></main>
   </RouterProvider>,
 );

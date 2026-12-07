@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import kernelPaket from "@mylib/kernel";
 
 const { chromium } = createRequire(import.meta.url)("playwright") as typeof import("playwright");
 const dir = import.meta.dirname;
@@ -96,7 +97,47 @@ try {
   await ctx.addCookies([{ name: "demo", value: "leser", url: basis }]);
   await seite.goto(`${basis}/admin`);
   await seite.getByText("Keine Verwaltungsseiten für dieses Konto.").waitFor();
-  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor, Navigation oben/unten, Admin-Shell + Ablaufplan");
+
+  // Atome: Dialog (Escape), Toast verschwindet
+  await seite.goto(`${basis}/atome`);
+  await seite.getByRole("button", { name: "Dialog öffnen" }).click();
+  await seite.getByRole("dialog", { name: "Wirklich löschen?" }).waitFor();
+  await seite.keyboard.press("Escape");
+  await seite.getByRole("dialog").waitFor({ state: "hidden" });
+  await seite.getByRole("button", { name: "Toast" }).click();
+  await seite.getByRole("status").getByText("Gespeichert").waitFor();
+  await seite.getByText("Gespeichert").waitFor({ state: "detached", timeout: 4000 });
+
+  // Jeder Button passt zu jeder Palette: zwei Mandanten (Standard + eigene Marke über baueTheme), je hell und dunkel
+  const mandantB = kernelPaket.baueTheme({ tokens: { accent: "#8a1c4a", glow: "#8a1c4a", bg: "#fffaf3", text: "#2b1d14", "text-soft": "#6b5544" }, dunkel: { accent: "#ff9ec4", glow: "#ff9ec4", bg: "#1b1310", text: "#f6eee8", "text-soft": "#c9b8ab", "on-accent": "#1b1310" } });
+  const kontraste: string[] = [];
+  for (const [mandant, css] of [["standard", null], ["marke-b", mandantB.css]] as const) {
+    if (css) await seite.route("**/api/kernel/theme.css", (r) => r.fulfill({ status: 200, contentType: "text/css", body: css }));
+    for (const look of ["hell", "dunkel"]) {
+      await seite.goto(`${basis}/atome`);
+      await seite.getByRole("heading", { name: "Atome" }).waitFor();
+      await seite.evaluate((l) => document.documentElement.setAttribute("data-look", l), look);
+      const werte = await seite.evaluate(() => {
+        const rgb = (s: string) => (s.match(/[\d.]+/g) ?? []).map(Number);
+        const lum = ([r, g, b]: number[]) => { const f = (c: number) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r!) + 0.7152 * f(g!) + 0.0722 * f(b!); };
+        const seiteBg = getComputedStyle(document.body).backgroundColor;
+        return [...document.querySelectorAll<HTMLElement>(".mylib-btn")].slice(0, 3).map((b) => {
+          const s = getComputedStyle(b);
+          const bg = rgb(s.backgroundColor)[3] === 0 ? seiteBg : s.backgroundColor;
+          const [a, c] = [lum(rgb(s.color)), lum(rgb(bg))];
+          return { name: b.textContent, kontrast: (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05) };
+        });
+      });
+      assert.equal(werte.length, 3);
+      for (const w of werte) {
+        kontraste.push(`${mandant}/${look}/${w.name}: ${w.kontrast.toFixed(1)}`);
+        assert.ok(w.kontrast >= 4.5, `${mandant}/${look}/${w.name} Kontrast ${w.kontrast.toFixed(2)} < 4.5`);
+      }
+      await seite.screenshot({ path: join(dir, "dist", `atome-${mandant}-${look}.png`) });
+    }
+  }
+  console.log(`Kontraste: ${kontraste.join(", ")}`);
+  console.log("e2e grün: /blog, Link ohne Neuladen, Zurück, /shop (inaktiv) = Nicht gefunden, Wächter Gast/Leser/Autor, Navigation oben/unten, Admin-Shell + Ablaufplan, Atome + 2 Paletten");
 } finally {
   await browser.close();
   web.kill();

@@ -2,7 +2,7 @@
 
 Frontend-Stack für alle Mandanten: Vite + React (später Preact über `preact/compat`), eigener kleiner Router, State über Signals (`@preact/signals-core`). Plan: `docs/kernel/frontend/f01-vite-router.md`.
 
-Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation, Admin-Shell). Nächster Handoff: `docs/kernel/frontend/f02-baukasten.md`.
+Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Navigation, Admin-Shell). f02 (`docs/kernel/frontend/f02-baukasten.md`): Schritt 1 Atome.
 
 ## Seiten aus Manifesten (`src/seiten.ts`)
 - Ein Modul mit `ui.seiten` im Manifest legt `<modul>/ui/seiten.tsx` an: `export const seiten: SeiteDef[] = [{ pfad, ansicht }]`.
@@ -38,6 +38,10 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 - `<Ansicht admin={(i) => <AdminShell eintraege={admin}>{i}</AdminShell>}>` legt alle Seiten unter `/admin` in den Rahmen. Menü nur mit Recht, gruppiert nach Modul. `/admin` selbst stellt die App (`AdminStart`, `angemeldet: true`).
 - `kernelAdmin`: Ablaufplan (k03) unter `/admin/kernel/ablaufplan`, Recht `kernel.admin`.
 
+## Atome (`src/atome/`, `css/atome.css`, f02 Schritt 1)
+- Nur was mehrfach gebraucht wird: `Button` (`primaer|sekundaer|leise`, Standard `type="button"`), `Input` (Label, Hinweis, Fehler per id verknüpft), `Card`, `Dialog` (natives `<dialog>`/`showModal`: Fokus-Falle und Escape vom Browser), `Toasts` + `zeigeToast` (Signal-Warteschlange, max. 3, Fehler bleiben bis zum Schließen, `aria-live`).
+- Farben, Abstände, Schriften nur aus den k12-Tokens (`GET /api/kernel/theme.css` per `<link>` im `<head>`). Kein Token für Gefahr/Erfolg: Toast-Arten unterscheiden sich in Rolle und Dauer, nicht in Farbe.
+
 ## Demo und E2E (`demo/`)
 - `demo/server.ts`: Kernel mit `blog` (aktiv) und `shop` (inaktiv), Demo-Anmeldung per Cookie `demo=autor|chef|leser`. `demo/main.tsx`: App wie oben.
 - `npm run build -w packages/web && npm run demo:build -w packages/web && npm run e2e -w packages/web`: echter Kernel + `vite preview` + Chromium. Braucht ein installiertes `playwright` (keine Paket-Abhängigkeit).
@@ -46,4 +50,4 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 `npm test -w packages/web` (Node 26, nach `build`). React wird mit `react-dom/server` geprüft, kein DOM nötig.
 
 ## Noch nicht
-Preact-Umstellung, Baukasten (f02).
+Preact-Umstellung; f02 Schritte 2–4 (Block-Registry, Layouts, Token-Lint).

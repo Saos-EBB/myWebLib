@@ -29,7 +29,7 @@ describe("Navigation", () => {
   });
 
   test("CSS nur mit Tokens: keine festen Farben", () => {
-    for (const datei of ["navigation.css", "admin.css"]) {
+    for (const datei of ["navigation.css", "admin.css", "atome.css"]) {
       const css = readFileSync(new URL(`../css/${datei}`, import.meta.url), "utf8");
       assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i, datei);
     }
