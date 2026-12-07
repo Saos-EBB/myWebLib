@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritte 1–4 (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -24,7 +24,10 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Grenze: das TOTP-Secret liegt im Klartext in `konto.totp` (nur Rolle `konto` liest es). Verschlüsseln braucht einen Schlüssel außerhalb der DB; kommt, wenn es einen Kernel-Schlüssel gibt.
 - Passkeys (`src/konto/passkeys.ts`, @simplewebauthn/server 14.1.0): nur mit `tenant.module.konto.passkeys = { rpId, origin, rpName? }`, sonst 404. `POST /api/konto/passkeys/registrieren/optionen` + `…/registrieren { antwort, name? }` (angemeldet), `…/anmelden/optionen` + `…/anmelden { antwort }` (ohne Namen, setzt Sitzung, ersetzt Passwort und TOTP, darum `userVerification: required`), `GET /api/konto/passkeys`, `DELETE /api/konto/passkeys/:id`. Challenge in `konto.webauthn_challenges`: einmal, 5 min, je Zweck, beim Registrieren an den Nutzer gebunden. WebAuthn-Nutzer-ID zufällig (`nutzer.webauthn_id`), nicht die Mail.
 - Tests der Passkeys laufen mit `src/konto/test-authenticator.ts` (Software-Authenticator ES256, Attestation none) gegen die echte Prüfung der Bibliothek; ein echtes Gerät/Browser ist nicht getestet.
-- Noch nicht: Admin, Bestätigungsmail (k10), Login-Drossel (Route `rate` aus k13).
+- Admin (`src/konto/admin.ts`, Recht `konto.admin`, nur API): `GET/POST /api/konto/admin/nutzer` (Liste mit `?suche=`, anlegen), `PUT …/nutzer/:id/rollen { rollen, grund }`, `POST …/nutzer/:id/sperren|entsperren { grund }`, `GET /api/konto/admin/rollen` (Rollen + vergebbare Rechte), `PUT|DELETE …/rollen/:name`. Aussperr-Schutz: `owner` vergibt und nimmt nur ein Owner, der letzte Owner bleibt (Advisory-Lock), Owner und sich selbst nicht sperren, Rolle `owner` nicht ändern/löschen, nur Rechte aktiver Module. Eingriffe mit Grund gehen ins Modul-Log (`konto.admin: …`); k07 schreibt sie ins Audit-Log.
+- Sperren: `nutzer.gesperrt` + Grund, löscht alle Sitzungen und Tickets; `neueSitzung` legt für Gesperrte keine an (gleiche Meldung wie falsches Passwort), `authentifiziere` ignoriert sie.
+- Login-Drossel (Route `rate`, k13): anmelden, zweiter Faktor, Passkey-Anmelden je `anmeldungenProViertelstunde` (Standard 10), registrieren 10/h, setup 20/15 min. Im Speicher je Host-Prozess.
+- Noch nicht: Bestätigungs-/Hinweismail (k10), Admin-Seiten (Frontend).
 
 ## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
 - `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.

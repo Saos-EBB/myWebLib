@@ -30,6 +30,7 @@ export interface PasskeyHilfen {
   readonly db: () => ModuleDb;
   readonly angemeldet: (n: Nutzer | null) => Nutzer;
   readonly neueSitzung: (nutzerId: string) => Promise<string>;
+  readonly drossel: { readonly max: number; readonly fensterSek: number };
 }
 
 // Die Bibliothek prüft die Antwort selbst; hier nur Form und Größe begrenzen.
@@ -109,7 +110,7 @@ export function passkeyRouten(h: PasskeyHilfen): Route<any, any>[] {
       },
     },
     {
-      methode: "POST", pfad: "/api/konto/passkeys/anmelden", oeffentlich: true,
+      methode: "POST", pfad: "/api/konto/passkeys/anmelden", oeffentlich: true, rate: h.drossel,
       body: z.object({ antwort: AntwortSchema }).strict(),
       handler: async ({ body }) => {
         const c = cfg();

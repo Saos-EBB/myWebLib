@@ -95,7 +95,7 @@ describe("Konto gegen Postgres", { skip }, () => {
     t = await testDb(DB, ["konto", "hoerer"]);
     k = await ladeKernel({
       manifeste: [hoerer], log: () => {}, db: t.db,
-      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true }, hoerer: {} } },
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, hoerer: {} } },
     });
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
@@ -218,7 +218,7 @@ describe("Setup und Rechte gegen Postgres", { skip }, () => {
     t = await testDb(DB2, ["konto", "geheim"]);
     k = await ladeKernel({
       manifeste: [geheim], log: () => {}, db: t.db, env: { SETUP_TOKEN: TOKEN },
-      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true }, geheim: {} } },
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, geheim: {} } },
     });
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
@@ -254,7 +254,7 @@ describe("Setup und Rechte gegen Postgres", { skip }, () => {
     const r = await post("/api/konto/anmelden", { email, passwort: owner.passwort });
     const cookie = r.headers.get("set-cookie")!.split(";")[0]!;
     const ich = await (await fetch(`${url}/api/konto/ich`, { headers: { cookie } })).json();
-    assert.deepEqual(ich.rechte, ["geheim.lesen", "geheim.schreiben", "kernel.admin"]);
+    assert.deepEqual(ich.rechte, ["geheim.lesen", "geheim.schreiben", "kernel.admin", "konto.admin"]);
     assert.equal((await fetch(`${url}/api/geheim`, { headers: { cookie } })).status, 200);
   });
 
@@ -301,7 +301,7 @@ describe("Zwei-Faktor gegen Postgres", { skip }, () => {
   before(async () => {
     t = await testDb(DB3, ["konto"]);
     k = await ladeKernel({ manifeste: [], log: () => {}, db: t.db,
-      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, aussteller: "Halde" } } } });
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000, aussteller: "Halde" } } } });
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
   });
@@ -390,7 +390,7 @@ describe("Passkeys gegen Postgres (Software-Authenticator, echte Prüfung)", { s
   before(async () => {
     t = await testDb(DB4, ["konto"]);
     k = await ladeKernel({ manifeste: [], log: () => {}, db: t.db, tenant: { module: { konto: {
-      registrierung: true, hibp: false, cookieUnsicher: true, passkeys: { rpId: "halde.example", origin: ORIGIN, rpName: "Halde" },
+      registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000, passkeys: { rpId: "halde.example", origin: ORIGIN, rpName: "Halde" },
     } } } });
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
@@ -461,6 +461,108 @@ describe("Passkeys gegen Postgres (Software-Authenticator, echte Prüfung)", { s
     const u2 = `http://127.0.0.1:${(await h2.starten(0)).port}`;
     try {
       assert.equal((await fetch(`${u2}/api/konto/passkeys/anmelden/optionen`, { method: "POST" })).status, 404);
+    } finally {
+      await h2.stoppen();
+    }
+  });
+});
+
+describe("Admin: Nutzer, Rollen, Sperren, Drossel gegen Postgres", { skip }, () => {
+  const DB5 = "kernel_konto5_test";
+  const TOKEN = "b".repeat(64);
+  let t: TestDb;
+  let k: Kernel;
+  let host: Host;
+  let url = "";
+  const logs: { nachricht: string; daten?: Record<string, unknown> }[] = [];
+
+  before(async () => {
+    t = await testDb(DB5, ["konto"]);
+    k = await ladeKernel({ manifeste: [], db: t.db, env: { SETUP_TOKEN: TOKEN }, log: (_s, nachricht, daten) => { logs.push({ nachricht, daten }); },
+      tenant: { module: { konto: { hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 } } } });
+    host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
+    url = `http://127.0.0.1:${(await host.starten(0)).port}`;
+  });
+  after(async () => {
+    await host?.stoppen();
+    await k?.stoppen();
+    await t?.abraeumen();
+  });
+
+  const req = (methode: string, pfad: string, body?: unknown, cookie?: string, extra: Record<string, string> = {}) => fetch(url + pfad, {
+    method: methode,
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(cookie ? { cookie } : {}), ...extra },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const keks = (r: Response) => r.headers.get("set-cookie")!.split(";")[0]!;
+  const login = async (email: string, passwort: string) => keks(await req("POST", "/api/konto/anmelden", { email, passwort }));
+  let owner = "", ownerId = "", verwalter = "", verwalterId = "", nutzerId = "";
+
+  test("Owner legt Nutzer und Rolle an, vergibt sie mit Grund; ohne konto.admin 403", async () => {
+    const s = await req("POST", "/api/konto/setup", { email: "owner@x.at", passwort: "owner-passwort-1" }, undefined, { "x-setup-token": TOKEN });
+    owner = keks(s);
+    ownerId = (await s.json()).nutzer.id;
+    for (const [email, pw] of [["verwalter@x.at", "verwalter-passwort-1"], ["nutzer@x.at", "nutzer-passwort-1"]] as const) {
+      const r = await req("POST", "/api/konto/admin/nutzer", { email, passwort: pw }, owner);
+      assert.equal(r.status, 201);
+      if (email.startsWith("verwalter")) verwalterId = (await r.json()).id; else nutzerId = (await r.json()).id;
+    }
+    assert.equal((await req("POST", "/api/konto/admin/nutzer", { email: "nutzer@x.at", passwort: "nutzer-passwort-1" }, owner)).status, 400);
+    assert.equal((await req("PUT", "/api/konto/admin/rollen/verwalter", { rechte: ["konto.admin", "gibt.esnicht"] }, owner)).status, 400);
+    assert.equal((await req("PUT", "/api/konto/admin/rollen/verwalter", { rechte: ["konto.admin"] }, owner)).status, 204);
+    assert.equal((await req("PUT", "/api/konto/admin/rollen/owner", { rechte: [] }, owner)).status, 403);
+    verwalter = await login("verwalter@x.at", "verwalter-passwort-1");
+    assert.equal((await req("GET", "/api/konto/admin/nutzer", undefined, verwalter)).status, 403);
+    assert.equal((await req("PUT", `/api/konto/admin/nutzer/${verwalterId}/rollen`, { rollen: ["verwalter"] }, owner)).status, 400, "ohne Grund");
+    assert.equal((await req("PUT", `/api/konto/admin/nutzer/${verwalterId}/rollen`, { rollen: ["verwalter"], grund: "macht die Verwaltung" }, owner)).status, 204);
+    const liste = await (await req("GET", "/api/konto/admin/nutzer?suche=X.AT", undefined, verwalter)).json();
+    assert.deepEqual(liste.map((n: { email: string; rollen: string[] }) => [n.email, n.rollen]),
+      [["nutzer@x.at", []], ["owner@x.at", ["owner"]], ["verwalter@x.at", ["verwalter"]]]);
+    assert.ok(logs.some((l) => l.nachricht === "konto.admin: rollen_geaendert" && l.daten?.grund === "macht die Verwaltung"));
+  });
+
+  test("Aussperr-Schutz: owner nur durch Owner, letzter Owner bleibt, Owner und sich selbst nicht sperren", async () => {
+    assert.equal((await req("PUT", `/api/konto/admin/nutzer/${verwalterId}/rollen`, { rollen: ["owner", "verwalter"], grund: "will mehr" }, verwalter)).status, 403);
+    assert.equal((await req("PUT", `/api/konto/admin/nutzer/${ownerId}/rollen`, { rollen: [], grund: "weg damit" }, verwalter)).status, 403);
+    assert.equal((await req("PUT", `/api/konto/admin/nutzer/${ownerId}/rollen`, { rollen: [], grund: "weg damit" }, owner)).status, 403);
+    assert.equal((await req("POST", `/api/konto/admin/nutzer/${ownerId}/sperren`, { grund: "versuch" }, verwalter)).status, 403);
+    assert.equal((await req("POST", `/api/konto/admin/nutzer/${verwalterId}/sperren`, { grund: "versuch" }, verwalter)).status, 403);
+    assert.equal((await req("PUT", `/api/konto/admin/nutzer/${nutzerId}/rollen`, { rollen: ["gibt-es-nicht"], grund: "test" }, owner)).status, 400);
+    // Owner darf einen zweiten Owner machen; dann darf der erste die Rolle abgeben.
+    assert.equal((await req("PUT", `/api/konto/admin/nutzer/${verwalterId}/rollen`, { rollen: ["owner", "verwalter"], grund: "Vertretung" }, owner)).status, 204);
+    assert.equal((await req("PUT", `/api/konto/admin/nutzer/${verwalterId}/rollen`, { rollen: ["verwalter"], grund: "Vertretung vorbei" }, owner)).status, 204);
+  });
+
+  test("Sperren meldet sofort ab und verhindert Login; Entsperren gibt ihn frei", async () => {
+    const n = await login("nutzer@x.at", "nutzer-passwort-1");
+    assert.equal((await req("GET", "/api/konto/ich", undefined, n)).status, 200);
+    assert.equal((await req("POST", `/api/konto/admin/nutzer/${nutzerId}/sperren`, { grund: "Spam" }, verwalter)).status, 204);
+    assert.equal((await req("GET", "/api/konto/ich", undefined, n)).status, 401);
+    const r = await req("POST", "/api/konto/anmelden", { email: "nutzer@x.at", passwort: "nutzer-passwort-1" });
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).fehler.nachricht, "E-Mail oder Passwort stimmt nicht");
+    assert.equal((await req("POST", `/api/konto/admin/nutzer/${nutzerId}/entsperren`, { grund: "Einspruch ok" }, verwalter)).status, 204);
+    assert.equal((await req("POST", "/api/konto/anmelden", { email: "nutzer@x.at", passwort: "nutzer-passwort-1" })).status, 200);
+  });
+
+  test("Rolle löschen nimmt sie allen weg; owner bleibt", async () => {
+    assert.equal((await req("DELETE", "/api/konto/admin/rollen/owner", undefined, owner)).status, 403);
+    assert.equal((await req("DELETE", "/api/konto/admin/rollen/verwalter", undefined, owner)).status, 204);
+    assert.equal((await req("GET", "/api/konto/admin/nutzer", undefined, verwalter)).status, 403);
+  });
+
+  test("Login-Drossel: nach max Versuchen 429 mit Retry-After", async () => {
+    const k2 = await ladeKernel({ manifeste: [], tenant: { module: { konto: { anmeldungenProViertelstunde: 3 } } }, log: () => {} });
+    const h2 = erstelleHost({ router: k2.router, log: () => {} });
+    const u2 = `http://127.0.0.1:${(await h2.starten(0)).port}/api/konto/anmelden`;
+    try {
+      const status: number[] = [];
+      for (let i = 0; i < 4; i++) {
+        const r = await fetch(u2, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "a@b.at", passwort: "x" }) });
+        status.push(r.status);
+        if (r.status === 429) assert.ok(Number(r.headers.get("retry-after")) > 0);
+      }
+      assert.deepEqual(status.slice(3), [429]);
     } finally {
       await h2.stoppen();
     }

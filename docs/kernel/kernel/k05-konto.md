@@ -22,6 +22,10 @@ Der Kernel besitzt `users`. Module speichern nur die ID oder einen Snapshot.
 4. Passkeys
 5. Admin: Nutzer, Rollen
 
+## Stand
+
+Fertig: Schritt 1 #63, 2 #67, 3 #70, 4 #73, 5 im PR „Konto Schritt 5“. Gebaut als Kernel-Modul `konto` (`packages/kernel/src/konto`), Details in `packages/kernel/AGENTS.md`. Offen: Bestätigungsmail (braucht k10), Admin-Seiten (Frontend), Verschlüsselung des TOTP-Secrets.
+
 ## Abnahme
 
 - `npm run typecheck && npm test` grün, Tests gegen echtes Postgres wo DB im Spiel ist

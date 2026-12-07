@@ -9,6 +9,7 @@ import { HttpFehler } from "../http/fehler";
 import { defineModul, type ModulKontext } from "../manifest";
 import { cookieLoeschen, cookieSetzen, leseCookie, neuerToken, tokenHash } from "./cookie";
 import { PasskeyConfig, passkeyRouten } from "./passkeys";
+import { ADMIN_RECHT, adminRouten } from "./admin";
 import { backupHash, neueBackupCodes, neuesSecret, otpauthUri, passenderSchritt } from "./totp";
 import { dummyHash, hashePasswort, passwortGeleakt, pruefePasswort, PASSWORT_MAX, PASSWORT_MIN } from "./passwort";
 
@@ -38,6 +39,8 @@ export const KontoConfig = z.object({
   aussteller: z.string().trim().min(1).max(60).default("Konto"),
   /** Ohne: Passkey-Routen antworten 404. */
   passkeys: PasskeyConfig.optional(),
+  /** Login-Drossel je Browser-Adresse und Viertelstunde (anmelden, zweiter Faktor, Passkey). */
+  anmeldungenProViertelstunde: z.number().int().min(1).max(10_000).default(10),
   /** Nur lokal über http: Cookie ohne Secure. */
   cookieUnsicher: z.boolean().default(false),
 }).strict();
@@ -66,8 +69,11 @@ export async function pruefeNeuesPasswort(ctx: Ctx, pw: string): Promise<void> {
 export async function neueSitzung(ctx: Ctx, nutzerId: string): Promise<string> {
   const { token, hash } = neuerToken();
   const tage = ctx.config.sitzungTage;
-  await db(ctx).tx(nutzerId, (c) =>
-    c.query("INSERT INTO sitzungen (token_hash, nutzer_id, ablauf) VALUES ($1, $2, now() + make_interval(days => $3))", [hash, nutzerId, tage]));
+  const r = await db(ctx).tx(nutzerId, (c) => c.query(
+    `INSERT INTO sitzungen (token_hash, nutzer_id, ablauf)
+     SELECT $1, id, now() + make_interval(days => $3) FROM nutzer WHERE id = $2 AND gesperrt IS NULL`, [hash, nutzerId, tage]));
+  // Gesperrt: keine Sitzung, gleiche Meldung wie bei falschem Passwort.
+  if (!r.rowCount) throw new HttpFehler("nicht_angemeldet", FALSCH);
   return cookieSetzen(token, tage * 86_400, ctx.config.cookieUnsicher);
 }
 
@@ -83,6 +89,7 @@ export async function authentifiziere(ctx: Ctx, req: IncomingMessage, alleRechte
             coalesce(bool_or(nr.rolle = $2), false) AS owner,
             coalesce(array_agg(DISTINCT x.recht) FILTER (WHERE x.recht IS NOT NULL), '{}') AS rechte
        FROM sitzungen s
+       JOIN nutzer n ON n.id = s.nutzer_id AND n.gesperrt IS NULL
        LEFT JOIN nutzer_rollen nr ON nr.nutzer_id = s.nutzer_id
        LEFT JOIN rollen r ON r.name = nr.rolle
        LEFT JOIN LATERAL unnest(r.rechte) AS x (recht) ON true
@@ -136,7 +143,7 @@ export function kontoModul(opt: KontoOptionen) {
   zweck: "Nutzer, Anmeldung und Sitzungen; gehört zum Kernel.",
   braucht: [],
   config: KontoConfig,
-  rechte: [],
+  rechte: [ADMIN_RECHT],
   migrationen: join(__dirname, "../../db/konto"),
   ui: {},
   events: {
@@ -182,7 +189,7 @@ export function kontoModul(opt: KontoOptionen) {
   smoke: async (ctx) => { await ctx.db?.tx(null, (c) => c.query("SELECT 1 FROM nutzer LIMIT 1")); },
   routen: (ctx) => [
     {
-      methode: "POST", pfad: "/api/konto/anmelden", oeffentlich: true,
+      methode: "POST", pfad: "/api/konto/anmelden", oeffentlich: true, rate: { max: ctx.config.anmeldungenProViertelstunde, fensterSek: 900 }, 
       body: z.object({ email: z.string().max(254), passwort: z.string().max(PASSWORT_MAX) }).strict(),
       handler: async ({ body }) => {
         const email = body.email.trim().toLowerCase();
@@ -227,7 +234,7 @@ export function kontoModul(opt: KontoOptionen) {
       },
     },
     {
-      methode: "POST", pfad: "/api/konto/registrieren", oeffentlich: true,
+      methode: "POST", pfad: "/api/konto/registrieren", oeffentlich: true, rate: { max: 10, fensterSek: 3600 },
       body: z.object({ email: Email, passwort: Passwort, name: z.string().trim().max(100).default("") }).strict(),
       handler: async ({ body }) => {
         if (!ctx.config.registrierung) throw new HttpFehler("verboten", "Registrierung ist aus");
@@ -245,7 +252,7 @@ export function kontoModul(opt: KontoOptionen) {
       },
     },
     {
-      methode: "POST", pfad: "/api/konto/anmelden/zweiter-faktor", oeffentlich: true,
+      methode: "POST", pfad: "/api/konto/anmelden/zweiter-faktor", oeffentlich: true, rate: { max: ctx.config.anmeldungenProViertelstunde, fensterSek: 900 }, 
       body: z.object({ ticket: z.string().regex(/^[A-Za-z0-9_-]{43}$/), code: z.string().max(40) }).strict(),
       handler: async ({ body }) => {
         const id = await db(ctx).tx(null, async (c) => {
@@ -311,9 +318,13 @@ export function kontoModul(opt: KontoOptionen) {
         return undefined;
       },
     },
-    ...passkeyRouten({ config: ctx.config.passkeys, db: () => db(ctx), angemeldet, neueSitzung: (id) => neueSitzung(ctx, id) }),
+    ...adminRouten({
+      db: () => db(ctx), alleRechte: opt.alleRechte, hashePasswort, pruefeNeuesPasswort: (pw) => pruefeNeuesPasswort(ctx, pw),
+      email: Email, passwort: Passwort, angelegt: (c, id) => ctx.events.senden(c, "konto.angelegt", { id }), log: ctx.log,
+    }),
+    ...passkeyRouten({ config: ctx.config.passkeys, db: () => db(ctx), angemeldet, neueSitzung: (id) => neueSitzung(ctx, id), drossel: { max: ctx.config.anmeldungenProViertelstunde, fensterSek: 900 } }),
     {
-      methode: "POST", pfad: "/api/konto/setup", oeffentlich: true,
+      methode: "POST", pfad: "/api/konto/setup", oeffentlich: true, rate: { max: 20, fensterSek: 900 },
       body: z.object({ email: Email, passwort: Passwort, name: z.string().trim().max(100).default("") }).strict(),
       handler: async ({ body, req, log }) => {
         // Ohne SETUP_TOKEN in der Umgebung bleibt /setup zu.
