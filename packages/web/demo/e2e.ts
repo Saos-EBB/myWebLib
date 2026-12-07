@@ -94,7 +94,7 @@ try {
   await ctx.addCookies([{ name: "demo", value: "chef", url: basis }]);
   await seite.goto(`${basis}/admin`);
   await seite.getByRole("heading", { name: "Verwaltung" }).waitFor();
-  assert.deepEqual(await seite.locator(".mylib-admin-menue a").allTextContents(), ["Ablaufplan", "Beiträge"]);
+  assert.deepEqual(await seite.locator(".mylib-admin-menue a").allTextContents(), ["Ablaufplan", "Einstellungen", "Audit-Log", "Beiträge"]);
   await seite.getByRole("link", { name: "Ablaufplan" }).click();
   await seite.locator(".mylib-admin-plan").waitFor();
   const plan = await seite.locator(".mylib-admin-plan").textContent();

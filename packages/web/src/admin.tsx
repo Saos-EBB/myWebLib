@@ -3,6 +3,7 @@ import { ApiFehler, erstelleApi, type Api } from "./api.js";
 import { aktiverEintrag } from "./navigation.js";
 import { Link, useRouter, useWert } from "./react.js";
 import type { AdminEintrag, AdminSeiteDef } from "./seiten.js";
+import { AuditSeite, EinstellungenSeite } from "./kernel-admin.js";
 
 /** Admin-Menü: nur Einträge, für die der Nutzer das Recht hat. */
 export function sichtbareAdmin(eintraege: readonly AdminEintrag[], rechte: readonly string[]): AdminEintrag[] {
@@ -72,7 +73,9 @@ function AblaufplanSeite({ api = erstelleApi() }: { api?: Api }) {
   );
 }
 
-/** Admin-Seiten des Kernels selbst (k03: Ablaufplan). Für `ladeSeiten({ festeAdmin: { kernel: kernelAdmin } })`. */
+/** Admin-Seiten des Kernels selbst (k03 Ablaufplan, k09 Einstellungen, k07 Audit). Für `ladeSeiten({ festeAdmin: { kernel: kernelAdmin } })`. */
 export const kernelAdmin: readonly AdminSeiteDef[] = [
   { pfad: "/admin/kernel/ablaufplan", titel: "Ablaufplan", recht: "kernel.admin", ansicht: () => <AblaufplanSeite /> },
+  { pfad: "/admin/kernel/einstellungen", titel: "Einstellungen", recht: "kernel.admin", ansicht: () => <EinstellungenSeite /> },
+  { pfad: "/admin/kernel/audit", titel: "Audit-Log", recht: "kernel.admin", ansicht: () => <AuditSeite /> },
 ];

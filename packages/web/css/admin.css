@@ -8,6 +8,13 @@
 .mylib-admin-menue a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mylib-admin-inhalt { min-width: 0; }
 .mylib-admin-plan { white-space: pre-wrap; font-size: var(--fs-small); }
+.mylib-admin-einstellung { display: grid; gap: var(--s2); padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.mylib-admin-knoepfe { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.mylib-admin-filter { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); margin-bottom: var(--s4); }
+.mylib-admin-tabelle { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.mylib-admin-tabelle th, .mylib-admin-tabelle td { text-align: left; vertical-align: top; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--line); }
+.mylib-admin-tabelle code { white-space: pre-wrap; word-break: break-word; }
+.mylib-admin-inhalt textarea, .mylib-admin-inhalt select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); padding: var(--s2); }
 
 @media (max-width: 600px) {
   .mylib-admin { grid-template-columns: 1fr; }

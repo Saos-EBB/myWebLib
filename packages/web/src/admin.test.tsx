@@ -41,8 +41,8 @@ describe("Admin-Shell", () => {
       "Modul 'blog': Seite /blog/verwalten liegt nicht unter /admin/blog",
       "Modul 'kalender': Admin-Datei fehlt im Build",
     ]);
-    assert.deepEqual(seiten.map((s) => s.pfad).sort(), ["/admin", "/admin/blog/beitraege", "/admin/blog/beitraege/:id", "/admin/kernel/ablaufplan"]);
-    assert.deepEqual(admin.map((e) => `${e.modul}:${e.titel}`), ["kernel:Ablaufplan", "blog:Beiträge"], "Seiten mit Parameter nicht im Menü");
+    assert.deepEqual(seiten.map((s) => s.pfad).sort(), ["/admin", "/admin/blog/beitraege", "/admin/blog/beitraege/:id", "/admin/kernel/ablaufplan", "/admin/kernel/audit", "/admin/kernel/einstellungen"]);
+    assert.deepEqual(admin.map((e) => `${e.modul}:${e.titel}`), ["kernel:Ablaufplan", "kernel:Einstellungen", "kernel:Audit-Log", "blog:Beiträge"], "Seiten mit Parameter nicht im Menü");
   });
 
   test("Menü nur mit Recht, Seite im Rahmen, Wächter greift weiter", async () => {

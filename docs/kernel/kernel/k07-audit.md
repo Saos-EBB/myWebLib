@@ -17,7 +17,7 @@ Append-only Log für Admin-Eingriffe und sicherheitsrelevante Ereignisse.
 
 ## Stand
 
-Fertig. Schritt 1 #97: `db/kernel/004.sql`, `ctx.audit.log(c, …)`, Konto-Admin schreibt mit Grund. Details in `packages/kernel/AGENTS.md`. Abweichung: `log` nimmt die tx `c` als ersten Parameter (wie `ctx.events.senden`) und `grund` als eigene Spalte. Schritt 2 im PR „Audit-Log Schritt 2“: `GET /api/kernel/audit` mit Filtern (`src/audit.ts`). Offen: Seite im Frontend.
+Fertig. Schritt 1 #97: `db/kernel/004.sql`, `ctx.audit.log(c, …)`, Konto-Admin schreibt mit Grund. Details in `packages/kernel/AGENTS.md`. Abweichung: `log` nimmt die tx `c` als ersten Parameter (wie `ctx.events.senden`) und `grund` als eigene Spalte. Schritt 2 im PR „Audit-Log Schritt 2“: `GET /api/kernel/audit` mit Filtern (`src/audit.ts`). Seite `/admin/kernel/audit` kam mit k09 Schritt 2.
 
 ## Abnahme
 

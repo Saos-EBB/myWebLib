@@ -36,7 +36,9 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 - Kein Admin-Modul: ein Modul mit `ui.admin` legt `<modul>/ui/admin.tsx` an: `export const admin: AdminSeiteDef[] = [{ pfad, titel, recht, ansicht }]`. Pfad unter `/admin/<modul>`, Recht Pflicht und aus dem eigenen Modul.
 - App: `ladeSeiten({ …, adminQuellen: quellenAusGlob<AdminQuelle>(import.meta.glob("…/module/*/ui/admin.tsx"), "admin"), festeAdmin: { kernel: kernelAdmin } })` liefert zusätzlich `admin` (Menü-Einträge, nur Pfade ohne Parameter).
 - `<Ansicht admin={(i) => <AdminShell eintraege={admin}>{i}</AdminShell>}>` legt alle Seiten unter `/admin` in den Rahmen. Menü nur mit Recht, gruppiert nach Modul. `/admin` selbst stellt die App (`AdminStart`, `angemeldet: true`).
-- `kernelAdmin`: Ablaufplan (k03) unter `/admin/kernel/ablaufplan`, Recht `kernel.admin`.
+- `kernelAdmin` (Recht `kernel.admin`): Ablaufplan (k03) `/admin/kernel/ablaufplan`, Einstellungen (k09) `/admin/kernel/einstellungen`, Audit-Log (k07) `/admin/kernel/audit` (`src/kernel-admin.tsx`).
+- Einstellungen: Eingabefeld je Feld aus dem JSON-Schema des Kernels (`feldArt`: Text, Zahl, Ganzzahl, Schalter, Auswahl, sonst JSON-Text), Grund optional fürs Audit, „Auf tenant.json zurück“ nur bei geänderten Feldern. Prüfen tut der Kernel; dessen 400-Meldung steht am Feld.
+- Audit: Filter Modul/Aktion/Ziel/Akteur (leere werden nicht geschickt), Tabelle neueste zuerst, „Ältere laden“ über `weiter`. Ohne DB im Kernel gibt es die API nicht: die Seiten zeigen dann den 404-Fehler.
 
 ## Atome (`src/atome/`, `css/atome.css`, f02 Schritt 1)
 - Nur was mehrfach gebraucht wird: `Button` (`primaer|sekundaer|leise`, Standard `type="button"`), `Input` (Label, Hinweis, Fehler per id verknüpft), `Card`, `Dialog` (natives `<dialog>`/`showModal`: Fokus-Falle und Escape vom Browser), `Toasts` + `zeigeToast` (Signal-Warteschlange, max. 3, Fehler bleiben bis zum Schließen, `aria-live`).
