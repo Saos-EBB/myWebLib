@@ -125,6 +125,11 @@ describe("inhalte gegen Postgres", { skip: TEST_PG ? false : "KERNEL_TEST_PG feh
       { pfad: "start", version: 1, veroeffentlicht: false },
       { pfad: "start", version: 2, veroeffentlicht: true },
     ]);
+    const audit = await admin("SELECT modul, akteur IS NOT NULL AS mit_akteur, aktion, ziel, details FROM kernel.audit WHERE modul = 'inhalte' ORDER BY id", DB);
+    assert.deepEqual(audit.rows, [
+      { modul: "inhalte", mit_akteur: true, aktion: "seite_gespeichert", ziel: "start", details: { version: 1, veroeffentlicht: false } },
+      { modul: "inhalte", mit_akteur: true, aktion: "seite_gespeichert", ziel: "start", details: { version: 2, veroeffentlicht: true } },
+    ]);
   });
 
   test("unbekannter und vom Mandanten nicht erlaubter Block-Typ → 400, nichts gespeichert, kein Event", async () => {
@@ -136,6 +141,7 @@ describe("inhalte gegen Postgres", { skip: TEST_PG ? false : "KERNEL_TEST_PG feh
     }
     assert.equal((await admin("SELECT version FROM inhalte.seiten WHERE pfad = 'start'", DB)).rows[0].version, 2);
     assert.equal((await admin("SELECT count(*)::int AS n FROM kernel.outbox", DB)).rows[0].n, vorher);
+    assert.equal((await admin("SELECT count(*)::int AS n FROM kernel.audit WHERE modul = 'inhalte'", DB)).rows[0].n, 2, "abgelehnt = kein Audit");
   });
 
   test("Pfad prüfen, ohne Login 401, Admin-Lesen", async () => {

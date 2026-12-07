@@ -5,7 +5,7 @@ import { BLOCK_TYPEN, bloeckeSchema, type Block, type BlockTyp } from "./bloecke
 
 /**
  * Modul `inhalte`: Seiten aus Blöcken (Handoff docs/kernel/module/inhalte.md).
- * Schritt 1: Manifest, Tabelle `seiten`, Block-Schemas, Speichern und Admin-Lesen.
+ * Schritt 1: Manifest, Tabelle `seiten`, Block-Schemas, Speichern und Admin-Lesen. Speichern steht im Audit (k07).
  * Öffentliches Lesen, SSR und Sitemap kommen mit Schritt 2.
  */
 
@@ -86,6 +86,7 @@ function routen(ctx: ModulKontext<InhalteConfig>): Route<any, any>[] {
           );
           const s = zeile(r.rows[0]);
           await ctx.events.senden(c, "inhalte.seite_geaendert", { pfad, version: s.version, veroeffentlicht: s.veroeffentlicht });
+          await ctx.audit.log(c, { aktion: "seite_gespeichert", ziel: pfad, details: { version: s.version, veroeffentlicht: s.veroeffentlicht } });
           return s;
         });
       },
