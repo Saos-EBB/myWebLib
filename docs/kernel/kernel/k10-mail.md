@@ -15,7 +15,7 @@ Ein Versandweg für alle Module: `ctx.mail.senden(vorlage, an, daten)`.
 
 1. Outbox + Transport + Trockenlauf
 2. Layout + Vorlagen aus Modulen
-3. packages/mail hier aufgehen lassen
+3. packages/mail hier aufgehen lassen: Layout und TLS-Regel sind im Kernel (Schritte 1–2), das Paket bleibt nur für das alte S2-Skelett und wird mit u04 gelöscht
 
 ## Abnahme
 
