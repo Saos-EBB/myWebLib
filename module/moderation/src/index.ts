@@ -1,11 +1,13 @@
 import { join } from "node:path";
 import { z } from "zod";
 import { Antwort, defineModul, HttpFehler, type ModulKontext } from "@mylib/kernel";
+import type { PoolClient } from "pg";
 
 /**
- * Modul `moderation` (Handoff docs/kernel/module/moderation.md), Schritt 1: Meldungen.
- * Sperren, Strikes und Auto-Sperre kommen mit Schritt 2, der Wortfilter danach.
- * Herkunft der Gründe: skeletons/s4-community/backend/src/modules/core/moderation/entities/report.entity.ts (ReportReason).
+ * Modul `moderation` (Handoff docs/kernel/module/moderation.md): Meldungen (Schritt 1), Sperren und Auto-Sperre (Schritt 2).
+ * Eine Sperre sperrt nicht das Konto (das gehört dem Kernel), sondern geht als Event `moderation.gesperrt` an Module wie chat.
+ * Herkunft: skeletons/s4-community/backend/src/modules/core/moderation (Gründe aus ReportReason; Auto-Sperre nur auf Zeit
+ * und nur nach verschiedenen Meldern aus auto-suspend.processor.ts).
  */
 
 export const BEARBEITEN = "moderation.bearbeiten";
@@ -16,6 +18,8 @@ export const ModerationConfig = z.object({
   gruende: z.array(z.string().regex(GRUND)).min(1).default(["belaestigung", "spam", "fake", "sexuell", "gewalt", "sonstiges"]),
   /** Höchstens so viele Meldungen pro Person in 24 Stunden. */
   meldungenProTag: z.number().int().positive().default(20),
+  /** Ab so vielen verschiedenen Meldern mit offener Meldung automatisch auf Zeit sperren. Ohne Angabe aus. */
+  autoSperre: z.object({ schwelle: z.number().int().min(2), stunden: z.number().int().positive().default(72) }).strict().optional(),
 }).strict();
 export type ModerationConfig = z.output<typeof ModerationConfig>;
 
@@ -31,7 +35,29 @@ const SPALTEN = `id, melder_id AS "melderId", gemeldet_id AS "gemeldetId", quell
   erstellt, bearbeitet_von AS "bearbeitetVon", bearbeitet, notiz`;
 
 async function entfernen(ctx: ModulKontext<ModerationConfig>, id: string) {
-  await db(ctx).tx(null, (c) => c.query("DELETE FROM meldungen WHERE melder_id = $1 OR gemeldet_id = $1", [id]));
+  await db(ctx).tx(null, async (c) => {
+    await c.query("DELETE FROM meldungen WHERE melder_id = $1 OR gemeldet_id = $1", [id]);
+    await c.query("DELETE FROM sperren WHERE user_id = $1", [id]);
+  });
+}
+
+export const Gesperrt = z.object({ id: z.uuid(), bis: z.iso.datetime({ offset: true }).nullable(), automatisch: z.boolean() }).strict();
+export const Entsperrt = z.object({ id: z.uuid() }).strict();
+const AKTIV = "aufgehoben IS NULL AND (bis IS NULL OR bis > now())";
+const SPERRE_SPALTEN = `id, user_id AS "userId", von, grund, bis, erstellt`;
+
+/** Pro Person nur eine Sperr-Entscheidung gleichzeitig (zwei Meldungen, zwei Moderatoren). */
+const sperrLock = (c: PoolClient, userId: string) => c.query("SELECT pg_advisory_xact_lock(hashtextextended('moderation.sperre:' || $1, 0))", [userId]);
+
+async function sperren(ctx: ModulKontext<ModerationConfig>, c: PoolClient, userId: string, von: string | null, grund: string, stunden: number | undefined) {
+  const r = await c.query<{ id: string; bis: Date | null }>(
+    `INSERT INTO sperren (user_id, von, grund, bis) VALUES ($1, $2, $3, CASE WHEN $4::int IS NULL THEN NULL ELSE now() + make_interval(hours => $4::int) END)
+     RETURNING ${SPERRE_SPALTEN}`, [userId, von, grund, stunden ?? null]);
+  const s = r.rows[0]!;
+  // Bei der Auto-Sperre ist der Akteur der tx die meldende Person; `automatisch` hält fest, dass niemand entschieden hat.
+  await ctx.audit.log(c, { aktion: "gesperrt", ziel: userId, grund, details: { bis: s.bis?.toISOString() ?? null, automatisch: von === null } });
+  await ctx.events.senden(c, "moderation.gesperrt", { id: userId, bis: s.bis?.toISOString() ?? null, automatisch: von === null });
+  return s;
 }
 
 export default defineModul({
@@ -44,6 +70,7 @@ export default defineModul({
   migrationen: join(__dirname, "..", "sql"),
   ui: {},
   events: {
+    sendet: { "moderation.gesperrt": Gesperrt, "moderation.entsperrt": Entsperrt },
     hoert: {
       // Idempotent: ein zweites Mal löscht nichts mehr.
       "konto.geloescht": async (d, ctx) => { await entfernen(ctx, z.object({ id: z.uuid() }).parse(d).id); },
@@ -59,11 +86,13 @@ export default defineModul({
   },
   daten: [
     { tabelle: "meldungen", personenbezug: ["melder_id", "gemeldet_id", "grund", "text"], zweck: "Schutz der Community", aufbewahrung: { tage: AUFBEWAHRUNG_TAGE } },
+    { tabelle: "sperren", personenbezug: ["user_id", "von", "grund", "Zeitraum"], zweck: "Schutz der Community", aufbewahrung: "bis-loeschung" },
   ],
   // Eigene Meldungen vollständig; Meldungen über die Person ohne Melder (sonst verrät die Auskunft, wer gemeldet hat).
   export: async (id, ctx) => db(ctx).tx(id, async (c) => ({
     gemeldet: (await c.query(`SELECT gemeldet_id AS "gemeldetId", quelle, inhalt_id AS "inhaltId", grund, text, status, erstellt FROM meldungen WHERE melder_id = $1 ORDER BY erstellt`, [id])).rows,
     ueberMich: (await c.query(`SELECT quelle, inhalt_id AS "inhaltId", grund, status, erstellt FROM meldungen WHERE gemeldet_id = $1 ORDER BY erstellt`, [id])).rows,
+    sperren: (await c.query(`SELECT grund, bis, erstellt, aufgehoben, von IS NULL AS automatisch FROM sperren WHERE user_id = $1 ORDER BY erstellt`, [id])).rows,
   })),
   loeschen: async (id, ctx) => { await entfernen(ctx, id); },
   smoke: async (ctx) => { await ctx.db?.tx(null, (c) => c.query("SELECT 1 FROM meldungen LIMIT 1")); },
@@ -95,7 +124,18 @@ export default defineModul({
             `INSERT INTO meldungen (melder_id, gemeldet_id, quelle, inhalt_id, grund, text) VALUES ($1, $2, $3, $4, $5, $6)
              ON CONFLICT DO NOTHING RETURNING id`,
             [nutzer.id, body.gemeldetId, body.quelle ?? null, body.inhaltId ?? null, body.grund, body.text]);
-          // Doppelt gemeldet: gleiche Antwort, keine zweite Zeile.
+          // Auto-Sperre nur auf Zeit: Meldungen lassen sich mit Zweitkonten sammeln, endgültig entscheidet ein Mensch.
+          const auto = ctx.config.autoSperre;
+          if (r.rowCount === 1 && auto) {
+            await sperrLock(c, body.gemeldetId);
+            const s = await c.query<{ melder: number; aktiv: boolean }>(
+              `SELECT (SELECT count(DISTINCT melder_id)::int FROM meldungen WHERE gemeldet_id = $1 AND status = 'offen') AS melder,
+                      EXISTS (SELECT 1 FROM sperren WHERE user_id = $1 AND ${AKTIV}) AS aktiv`, [body.gemeldetId]);
+            if (!s.rows[0]!.aktiv && s.rows[0]!.melder >= auto.schwelle) {
+              await sperren(ctx, c, body.gemeldetId, null, `Automatisch: ${s.rows[0]!.melder} verschiedene Personen haben gemeldet`, auto.stunden);
+            }
+          }
+          // Doppelt gemeldet: gleiche Antwort, keine zweite Zeile. Ob gesperrt wurde, erfährt der Melder nicht.
           return new Antwort(202, { gemeldet: true, neu: r.rowCount === 1 });
         });
       },
@@ -121,17 +161,54 @@ export default defineModul({
     {
       methode: "POST", pfad: "/api/moderation/meldungen/:id/abschliessen", recht: BEARBEITEN,
       body: z.object({ status: z.enum(["erledigt", "verworfen"]), notiz: z.string().trim().max(2000).optional() }).strict(),
-      handler: async ({ params, body, nutzer, log }) => {
+      handler: async ({ params, body, nutzer }) => {
         const id = z.uuid().safeParse(params.id);
         if (!id.success) throw new HttpFehler("nicht_gefunden", "Meldung nicht gefunden");
-        const r = await db(ctx).tx(nutzer!.id, (c) => c.query(
-          `UPDATE meldungen SET status = $2, notiz = $3, bearbeitet_von = $4, bearbeitet = now() WHERE id = $1 AND status = 'offen' RETURNING ${SPALTEN}`,
-          [id.data, body.status, body.notiz ?? null, nutzer!.id]));
-        if (!r.rows[0]) throw new HttpFehler("nicht_gefunden", "Keine offene Meldung mit dieser ID");
-        // Mit k07 ins Audit-Log.
-        log("info", "moderation.bearbeiten: Meldung abgeschlossen", { meldung: id.data, von: nutzer!.id, status: body.status });
-        return r.rows[0];
+        return db(ctx).tx(nutzer!.id, async (c) => {
+          const r = await c.query(
+            `UPDATE meldungen SET status = $2, notiz = $3, bearbeitet_von = $4, bearbeitet = now() WHERE id = $1 AND status = 'offen' RETURNING ${SPALTEN}`,
+            [id.data, body.status, body.notiz ?? null, nutzer!.id]);
+          if (!r.rows[0]) throw new HttpFehler("nicht_gefunden", "Keine offene Meldung mit dieser ID");
+          await ctx.audit.log(c, { aktion: `meldung_${body.status}`, ziel: id.data, details: { gemeldet: r.rows[0].gemeldetId } });
+          return r.rows[0];
+        });
       },
+    },
+    {
+      methode: "POST", pfad: "/api/moderation/sperre", recht: BEARBEITEN,
+      body: z.object({ userId: z.uuid(), grund: z.string().trim().min(1).max(500), stunden: z.number().int().positive().max(24 * 365).optional() }).strict(),
+      handler: async ({ body, nutzer }) => {
+        if (body.userId === nutzer!.id) throw new HttpFehler("ungueltig", "Sich selbst sperren geht nicht");
+        const s = await db(ctx).tx(nutzer!.id, async (c) => {
+          await sperrLock(c, body.userId);
+          // Eine neue Sperre ersetzt die laufende (z. B. aus 72 h wird dauerhaft).
+          await c.query(`UPDATE sperren SET aufgehoben = now(), aufgehoben_von = $2 WHERE user_id = $1 AND ${AKTIV}`, [body.userId, nutzer!.id]);
+          return sperren(ctx, c, body.userId, nutzer!.id, body.grund, body.stunden);
+        });
+        return new Antwort(201, s);
+      },
+    },
+    {
+      methode: "POST", pfad: "/api/moderation/sperre/:userId/aufheben", recht: BEARBEITEN,
+      body: z.object({ grund: z.string().trim().min(1).max(500) }).strict(),
+      handler: async ({ params, body, nutzer }) => {
+        const id = z.uuid().safeParse(params.userId);
+        if (!id.success) throw new HttpFehler("nicht_gefunden", "Keine aktive Sperre");
+        await db(ctx).tx(nutzer!.id, async (c) => {
+          await sperrLock(c, id.data);
+          const r = await c.query(`UPDATE sperren SET aufgehoben = now(), aufgehoben_von = $2 WHERE user_id = $1 AND ${AKTIV}`, [id.data, nutzer!.id]);
+          if (!r.rowCount) throw new HttpFehler("nicht_gefunden", "Keine aktive Sperre");
+          await ctx.events.senden(c, "moderation.entsperrt", { id: id.data });
+          await ctx.audit.log(c, { aktion: "entsperrt", ziel: id.data, grund: body.grund });
+        });
+        return undefined;
+      },
+    },
+    {
+      methode: "GET", pfad: "/api/moderation/sperren", recht: BEARBEITEN,
+      handler: async ({ nutzer }) => ({
+        sperren: (await db(ctx).tx(nutzer!.id, (c) => c.query(`SELECT ${SPERRE_SPALTEN} FROM sperren WHERE ${AKTIV} ORDER BY erstellt DESC LIMIT 500`))).rows,
+      }),
     },
   ],
 });

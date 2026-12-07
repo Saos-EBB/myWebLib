@@ -2,10 +2,14 @@
 
 Meldungen, Strikes, Sperren, Wortfilter. Handoff: `docs/kernel/module/moderation.md`.
 
-Stand: Schritt 1 (Meldungen). Offen: Sperren, Strikes, Auto-Sperre-Job, Event `moderation.gesperrt` (Schritt 2), Wortfilter (Schritt 3; als Port nicht entschieden), Admin-Seiten, Anbindung an k06/k07.
+Stand: Schritt 1 (Meldungen), Schritt 2 (Sperren, Auto-Sperre). Offen: Wortfilter (Schritt 3 ist ein Port, Ports nicht entschieden), Strikes, Admin-Seiten.
 
 - Routen: `GET /api/moderation/gruende` (öffentlich), `POST /api/moderation/meldung` (Sitzung nötig; sich selbst 400, unbekannter Grund 400, doppelt offen = 202 ohne neue Zeile, über `meldungenProTag` 429), `GET /api/moderation/meldungen?status&gemeldet&vor` und `POST /api/moderation/meldungen/:id/abschliessen` (Recht `moderation.bearbeiten`).
 - Config: `gruende` (Standard aus S4 ReportReason), `meldungenProTag` (20).
 - Aufbewahrung 365 Tage, Job `alte-meldungen-loeschen` (03:23). `konto.geloescht` und `loeschen` entfernen Meldungen von und über die Person.
 - Export: eigene Meldungen ganz, Meldungen über die Person ohne Melder und Text.
 - `hoert: chat.gemeldet, board.gemeldet, bewertungen.eingegangen` noch nicht: die Event-Schemas legen die Sender-Module fest.
+- Sperren (`moderation.sperren`) sperren nicht das Konto, sondern gehen als `moderation.gesperrt { id, bis, automatisch }` an andere Module; `bis = null` heißt bis aufgehoben. Läuft `bis` ab, kommt kein Event: Hörer prüfen `bis` selbst. Aufheben sendet `moderation.entsperrt { id }`. Login sperrt weiter nur `konto` (Admin).
+- `POST /api/moderation/sperre { userId, grund, stunden? }` ersetzt eine laufende Sperre, `POST /api/moderation/sperre/:userId/aufheben { grund }`, `GET /api/moderation/sperren` (aktive). Sich selbst sperren 400.
+- Audit (k07, `ctx.audit.log` in derselben tx): `meldung_erledigt`/`meldung_verworfen`, `gesperrt` (Grund, `details.bis`, `details.automatisch`; bei der Auto-Sperre ist der Akteur die meldende Person), `entsperrt` (Grund).
+- Auto-Sperre (`config.autoSperre = { schwelle, stunden=72 }`, ohne Angabe aus): bei einer neuen Meldung, wenn verschiedene Melder mit offener Meldung ≥ schwelle und keine Sperre läuft; in derselben Transaktion, Advisory-Lock je Person. Kein Job nötig. Grenze: Alter/Bestätigung der Melder-Konten und Rolle der gemeldeten Person (Owner) kann das Modul nicht sehen (liegt in `konto`).

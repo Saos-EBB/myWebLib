@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { erstelleHost, fkOhneIndex, ladeKernel, pruefeManifest, type Host, type Kernel } from "@mylib/kernel";
+import { defineModul, erstelleHost, fkOhneIndex, ladeKernel, pruefeManifest, type Host, type Kernel } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
 import moderation from "./index";
 
@@ -24,12 +24,21 @@ describe("moderation gegen Postgres", { skip }, () => {
   let k: Kernel;
   let host: Host;
   let url = "";
+  const events: unknown[] = [];
+  const hoerer = defineModul({
+    name: "hoerer", version: "0.1.0", zweck: "Hört auf Sperren.", braucht: [], rechte: [], routen: () => [],
+    migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
+    events: { hoert: {
+      "moderation.gesperrt": async (d) => { events.push(["gesperrt", d]); },
+      "moderation.entsperrt": async (d) => { events.push(["entsperrt", d]); },
+    } },
+  });
 
   before(async () => {
-    t = await testDb(DB, ["konto", "moderation"]);
+    t = await testDb(DB, ["konto", "moderation", "hoerer"]);
     k = await ladeKernel({
-      manifeste: [moderation], log: () => {}, db: t.db,
-      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, moderation: { meldungenProTag: 3 } } },
+      manifeste: [moderation, hoerer], log: () => {}, db: t.db,
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, moderation: { meldungenProTag: 3, autoSperre: { schwelle: 2 } }, hoerer: {} } },
     });
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
@@ -99,11 +108,58 @@ describe("moderation gegen Postgres", { skip }, () => {
     assert.equal((await holen(`/api/moderation/meldungen?status=verworfen`, mod.cookie).then((x) => x.json())).meldungen.length, 1);
   });
 
+  const warte = async (bis: () => boolean) => {
+    await k.queue!.verteilen();
+    for (let i = 0; i < 150 && !bis(); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(bis(), "Zeitüberschreitung");
+  };
+
+  test("Auto-Sperre: erst ab 2 verschiedenen Meldern, nur auf Zeit, einmal; Event an Hörer", async () => {
+    assert.equal(await zahl("SELECT count(*)::int AS n FROM moderation.sperren"), 0, "zwei Meldungen derselben Person reichen nicht");
+    assert.equal((await senden("/api/moderation/meldung", { gemeldetId: ben.id, grund: "fake" }, mod.cookie)).status, 202);
+    const s = (await admin(`SELECT von, extract(epoch FROM bis - erstellt)::int / 3600 AS stunden FROM moderation.sperren WHERE user_id = '${ben.id}'`, DB)).rows;
+    assert.equal(s.length, 1);
+    assert.equal(s[0].von, null);
+    assert.equal(s[0].stunden, 72);
+    await warte(() => events.length > 0);
+    assert.equal((events[0] as [string, { id: string; automatisch: boolean; bis: string }])[1].automatisch, true);
+    assert.deepEqual((events[0] as [string, { id: string }])[0], "gesperrt");
+    assert.equal((events[0] as [string, { id: string }])[1].id, ben.id);
+    assert.equal((await senden("/api/moderation/meldung", { gemeldetId: ben.id, grund: "spam" }, mod.cookie)).status, 202);
+    assert.equal(await zahl("SELECT count(*)::int AS n FROM moderation.sperren"), 1, "laufende Sperre wird nicht verdoppelt");
+  });
+
+  test("Sperre von Hand: ohne Recht 403, sich selbst 400, ersetzt die laufende, aufheben sendet entsperrt", async () => {
+    assert.equal((await senden("/api/moderation/sperre", { userId: ben.id, grund: "x" }, anna.cookie)).status, 403);
+    assert.equal((await senden("/api/moderation/sperre", { userId: mod.id, grund: "x" }, mod.cookie)).status, 400);
+    const r = await senden("/api/moderation/sperre", { userId: ben.id, grund: "wiederholt Spam" }, mod.cookie);
+    assert.equal(r.status, 201);
+    assert.equal((await r.json()).bis, null, "ohne stunden dauerhaft");
+    const aktiv = (await (await holen("/api/moderation/sperren", mod.cookie)).json()).sperren;
+    assert.equal(aktiv.length, 1);
+    assert.equal(aktiv[0].von, mod.id);
+    await warte(() => events.length >= 2);
+    assert.deepEqual(events[1], ["gesperrt", { id: ben.id, bis: null, automatisch: false }]);
+    assert.equal((await senden(`/api/moderation/sperre/${ben.id}/aufheben`, { grund: "Einspruch" }, anna.cookie)).status, 403);
+    assert.equal((await senden(`/api/moderation/sperre/${ben.id}/aufheben`, { grund: "Einspruch" }, mod.cookie)).status, 204);
+    assert.equal((await senden(`/api/moderation/sperre/${ben.id}/aufheben`, { grund: "Einspruch" }, mod.cookie)).status, 404);
+    await warte(() => events.length >= 3);
+    assert.deepEqual(events[2], ["entsperrt", { id: ben.id }]);
+    assert.equal((await (await holen("/api/moderation/sperren", mod.cookie)).json()).sperren.length, 0);
+    const audit = (await admin("SELECT modul, akteur, aktion, ziel, grund, details FROM kernel.audit WHERE modul = 'moderation' ORDER BY id", DB)).rows;
+    assert.deepEqual(audit.map((z) => [z.aktion, z.ziel]), [["meldung_verworfen", audit[0].ziel], ["gesperrt", ben.id], ["gesperrt", ben.id], ["entsperrt", ben.id]]);
+    assert.equal(audit[1].details.automatisch, true);
+    assert.equal(audit[2].akteur, mod.id);
+    assert.equal(audit[2].grund, "wiederholt Spam");
+    assert.equal(audit[3].grund, "Einspruch");
+  });
+
   test("Export ohne Melder, Löschen, konto.geloescht, Aufräum-Job, Smoke, FK-Index", async () => {
     const m = k.module.find((x) => x.manifest.name === "moderation")!;
     const e = await m.manifest.export!(ben.id, m.kontext) as { gemeldet: unknown[]; ueberMich: Record<string, unknown>[] };
     assert.equal(e.gemeldet.length, 1);
-    assert.equal(e.ueberMich.length, 3);
+    assert.equal(e.ueberMich.length, 4, "zweite offene Meldung von mod ohne Inhalt zählt nicht doppelt");
+    assert.equal((e as unknown as { sperren: unknown[] }).sperren.length, 2);
     assert.ok(e.ueberMich.every((x) => !("melderId" in x) && !("text" in x)), "Auskunft verrät keinen Melder");
 
     await admin(`UPDATE moderation.meldungen SET erstellt = now() - interval '400 days' WHERE melder_id = '${ben.id}'`, DB);
@@ -111,14 +167,13 @@ describe("moderation gegen Postgres", { skip }, () => {
     assert.equal(await zahl(`SELECT count(*)::int AS n FROM moderation.meldungen WHERE melder_id = '${ben.id}'`), 0);
 
     await m.manifest.loeschen!(anna.id, m.kontext);
-    assert.equal(await zahl("SELECT count(*)::int AS n FROM moderation.meldungen"), 0);
-
-    assert.equal((await senden("/api/moderation/meldung", { gemeldetId: ben.id, grund: "fake" }, mod.cookie)).status, 202);
+    assert.equal(await zahl("SELECT count(*)::int AS n FROM moderation.meldungen"), 1, "nur die Meldung von mod über ben bleibt");
     const konto = k.module.find((x) => x.manifest.name === "konto")!;
     await konto.manifest.loeschen!(ben.id, konto.kontext);
     await k.queue!.verteilen();
     for (let i = 0; i < 150 && await zahl("SELECT count(*)::int AS n FROM moderation.meldungen") > 0; i++) await new Promise((r) => setTimeout(r, 100));
     assert.equal(await zahl("SELECT count(*)::int AS n FROM moderation.meldungen"), 0, "konto.geloescht räumt auf");
+    assert.equal(await zahl("SELECT count(*)::int AS n FROM moderation.sperren"), 0);
 
     assert.ok((await k.smoke()).ok);
     const pg = await import("pg");
