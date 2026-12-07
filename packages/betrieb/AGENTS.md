@@ -11,6 +11,6 @@ Werkzeuge außerhalb der App (Plan: `docs/kernel/betrieb/`). Unabhängig vom Ker
 | pg_dump pro Mandant, verschlüsselt | `skeletons/*/deploy/backup.sh` (Sidecar im Stack, jede Nacht 3 Uhr) |
 | Abholen per rrsync | `bin/backup-pull.sh` |
 | Kopie außer Haus | `bin/backup-offsite.sh` (restic) |
-| Probe-Wiederherstellung | `bin/backup-restore-test.sh` |
+| Probe-Wiederherstellung + Smoke | `bin/backup-restore-test.sh` (`SMOKE_CMD` mit `PROBE_DATABASE_URL`) |
 
 Anleitung: `docs/sicherung-wegholen.md`.

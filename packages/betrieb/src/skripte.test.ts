@@ -6,10 +6,14 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 const bin = join(__dirname, "..", "..", "..", "bin");
-const hat = (cmd: string) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
+// "docker" heißt: Daemon erreichbar, nicht nur der Client installiert
+const pruefung: Record<string, string> = { docker: "docker info" };
+const hat = (cmd: string) =>
+  spawnSync("sh", ["-c", `${pruefung[cmd] ?? `command -v ${cmd}`} >/dev/null 2>&1`]).status === 0;
 
 const skripte: { datei: string; shell: string; braucht: string[] }[] = [
   { datei: "backup-offsite.test.sh", shell: "sh", braucht: ["restic"] },
+  { datei: "backup-restore-test.test.sh", shell: "sh", braucht: ["docker", "gpg", "psql"] },
 ];
 
 for (const s of skripte) {

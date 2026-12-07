@@ -128,6 +128,17 @@ BACKUP_PASSPHRASE_FILE=~/.config/sicherung/kiez.pass bin/backup-restore-test.sh 
 - Optional `RESTORE_PUSH_URL`: eigener Kuma-Push-Monitor mit Intervall gut einem Monat.
 - Braucht Docker und gpg auf dem Rechner, der prüft.
 
+### Mit Smoke-Test
+
+Einspielen allein zeigt nicht, dass die App mit den Daten startet. `SMOKE_CMD` läuft nach dem Einspielen und bekommt `PROBE_DATABASE_URL` (Wegwerf-Datenbank, nur auf `127.0.0.1`). Rot (Exit ≠ 0) zählt als Fehler, „down“ geht raus, der Container wird trotzdem entfernt.
+
+```sh
+SMOKE_CMD='psql "$PROBE_DATABASE_URL" -At -c "select count(*) from shop.produkt" | grep -qv "^0$"' \
+  BACKUP_PASSPHRASE_FILE=~/.config/sicherung/halde.pass bin/backup-restore-test.sh ~/sicherungen/halde
+```
+
+Sobald der Kernel seinen Smoke-Runner hat (`docs/kernel/kernel/k14-smoke-tests.md`), kommt hier der Start der App gegen `PROBE_DATABASE_URL` mit ihren `smoke`-Prüfungen hinein.
+
 systemd-Timer wie oben, nur mit `OnCalendar=monthly` und `ExecStart=%h/myweblib/bin/backup-restore-test.sh %h/sicherungen/halde` plus `Environment=BACKUP_PASSPHRASE_FILE=%h/.config/sicherung/halde.pass`.
 
 ## Wiederherstellen aus der Kopie

@@ -10,6 +10,9 @@
 #          [image]:  dasselbe Postgres-Image wie die db des Kunden (Standard postgres:16.16-alpine3.24, S2/S3)
 # Env:     BACKUP_PASSPHRASE oder BACKUP_PASSPHRASE_FILE (Datei mit der Passphrase), nur für .gpg nötig
 #          RESTORE_PUSH_URL  optional: Push-URL eines Uptime-Kuma-Push-Monitors (Intervall gut einen Monat)
+#          SMOKE_CMD         optional: Befehl, der nach dem Einspielen gegen die Wegwerf-Datenbank läuft, z. B. die App
+#                            mit DATABASE_URL=$PROBE_DATABASE_URL starten und ihren Smoke-Test fahren. Exit ≠ 0 = Fehler.
+#                            Bekommt PROBE_DATABASE_URL (postgres://postgres:…@127.0.0.1:<port>/probe) in der Umgebung.
 # Braucht: sh, docker, gpg (für .gpg), curl nur mit RESTORE_PUSH_URL.
 #
 # Die Wegwerf-Datenbank liegt im RAM des Containers (--tmpfs), nichts davon bleibt auf der Platte.
@@ -56,7 +59,11 @@ PASS
   esac
 }
 
-docker run -d --rm --name "$name" -e POSTGRES_PASSWORD=probe -e POSTGRES_DB=probe \
+# Port nur mit SMOKE_CMD nach außen, und dann nur auf 127.0.0.1 (zufälliger freier Port)
+publish=""
+[ -z "${SMOKE_CMD:-}" ] || publish="-p 127.0.0.1::5432"
+# shellcheck disable=SC2086
+docker run -d --rm --name "$name" -e POSTGRES_PASSWORD=probe -e POSTGRES_DB=probe $publish \
   --tmpfs /var/lib/postgresql/data "$image" > /dev/null
 
 # Über TCP warten: beim ersten Start läuft kurz ein Hilfsserver nur auf dem Socket, danach der echte.
@@ -84,5 +91,13 @@ rows=$(printf '%s\n' "$counts" | awk '{ s += $2 } END { print s + 0 }')
 printf '%s\n' "$counts" | sort -k2 -n -r | head -n 5 | sed 's/^/  /'
 [ "$tables" -gt 0 ] && [ "$rows" -gt 0 ] || { echo "FEHLER: eingespielt, aber leer ($tables Tabellen, $rows Zeilen)" >&2; exit 1; }
 
-echo "Probe ok: $(basename "$dump") → $tables Tabellen, $rows Zeilen"
-push up "$(basename "$dump"): $tables Tabellen, $rows Zeilen"
+smoke=""
+if [ -n "${SMOKE_CMD:-}" ]; then
+  port=$(docker port "$name" 5432/tcp | head -n 1 | sed 's/.*://')
+  PROBE_DATABASE_URL="postgres://postgres:probe@127.0.0.1:$port/probe" sh -c "$SMOKE_CMD" ||
+    { echo "FEHLER: Smoke gegen die eingespielte Datenbank rot" >&2; exit 1; }
+  smoke=", Smoke grün"
+fi
+
+echo "Probe ok: $(basename "$dump") → $tables Tabellen, $rows Zeilen$smoke"
+push up "$(basename "$dump"): $tables Tabellen, $rows Zeilen$smoke"
