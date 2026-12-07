@@ -1,0 +1,168 @@
+import { join } from "node:path";
+import type { PoolClient } from "pg";
+import { z } from "zod";
+import { defineModul, type ModulKontext } from "@mylib/kernel";
+
+/**
+ * Modul `rechnungen` (Handoff docs/kernel/module/rechnungen.md), Schritt 1: Manifest, Nummernkreis, unveränderliche Rechnungen.
+ * RECHTLICH OFFEN, VOR VERKAUF PRÜFEN: Pflichtangaben (§ 11 UStG AT / § 14 UStG DE) und E-Rechnung sind nicht geklärt.
+ * Quelle: Reusable `lueckenlose-nummern-zaehlertabelle`, `append-only-tabelle-per-trigger`; S3 `shop-invoice.service.ts`.
+ */
+
+export const RechnungenConfig = z.object({
+  /** Vor die Nummer: `RE-2026-00001`. Storno: `ST-2026-00001`. */
+  nummernPrefix: z.string().regex(/^[A-Z0-9-]{0,10}$/).default("RE-"),
+  stornoPrefix: z.string().regex(/^[A-Z0-9-]{0,10}$/).default("ST-"),
+  zahlungszielTage: z.number().int().min(0).max(365).default(14),
+  waehrung: z.string().regex(/^[A-Z]{3}$/).default("EUR"),
+  /** Rechnungsaussteller. Welche Angaben Pflicht sind, ist offen (siehe oben). */
+  firma: z.object({
+    name: z.string().min(1).max(200),
+    adresse: z.string().min(1).max(500),
+    uid: z.string().max(30).optional(),
+    email: z.email().optional(),
+  }).strict(),
+}).strict();
+export type RechnungenConfig = z.output<typeof RechnungenConfig>;
+type Ctx = ModulKontext<RechnungenConfig>;
+
+const Position = z.object({
+  bezeichnung: z.string().min(1).max(300),
+  menge: z.number().int().positive().max(1_000_000),
+  /** Bruttopreis je Einheit in Cent (Endkundenpreis). */
+  einzelBruttoCent: z.number().int().min(0),
+  /** Prozent, z. B. 20, 13, 10, 0. */
+  steuersatz: z.number().min(0).max(100),
+}).strict();
+
+export const RechnungEingabe = z.object({
+  quelle: z.string().regex(/^[a-z][a-z0-9-]*$/),
+  quelleId: z.string().min(1).max(200),
+  userId: z.uuid().nullable(),
+  empfaenger: z.object({ name: z.string().min(1).max(200), adresse: z.string().max(500).default(""), email: z.email().optional() }).strict(),
+  positionen: z.array(Position).min(1).max(500),
+  /** Standard: heute (Europe/Vienna). */
+  datum: z.iso.date().optional(),
+}).strict();
+export type RechnungEingabe = z.input<typeof RechnungEingabe>;
+
+export interface Rechnung {
+  readonly id: string;
+  readonly nummer: string;
+  readonly nettoCent: number;
+  readonly steuerCent: number;
+  readonly bruttoCent: number;
+  readonly neu: boolean;
+}
+
+/** Steuer aus dem Bruttobetrag je Zeile: brutto · satz / (100 + satz), kaufmännisch gerundet. */
+export function rechnePositionen(ps: readonly z.output<typeof Position>[]) {
+  const zeilen = ps.map((p) => {
+    const bruttoCent = p.einzelBruttoCent * p.menge;
+    const steuerCent = Math.round((bruttoCent * p.steuersatz) / (100 + p.steuersatz));
+    return { ...p, bruttoCent, steuerCent };
+  });
+  const brutto = zeilen.reduce((s, z0) => s + z0.bruttoCent, 0);
+  const steuer = zeilen.reduce((s, z0) => s + z0.steuerCent, 0);
+  return { zeilen, bruttoCent: brutto, steuerCent: steuer, nettoCent: brutto - steuer };
+}
+
+function db(ctx: Ctx) {
+  if (!ctx.db) throw new Error("rechnungen braucht eine Datenbank");
+  return ctx.db;
+}
+
+/** Zieht die nächste Nummer im Kreis. Muss in der tx der Rechnung laufen: Rollback = keine Lücke. */
+async function naechsteNummer(c: PoolClient, kreis: "rechnung" | "storno", jahr: number): Promise<number> {
+  const r = await c.query(
+    `INSERT INTO nummernkreise (kreis, jahr, letzte) VALUES ($1, $2, 1)
+     ON CONFLICT (kreis, jahr) DO UPDATE SET letzte = nummernkreise.letzte + 1 RETURNING letzte`,
+    [kreis, jahr],
+  );
+  return r.rows[0].letzte;
+}
+
+const heute = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vienna" }).format(new Date());
+
+/**
+ * Erstellt eine Rechnung mit der nächsten Nummer. Dieselbe Quelle (`quelle`, `quelleId`) liefert die vorhandene
+ * Rechnung statt einer zweiten (Events kommen mindestens einmal). In `c` (tx des Aufrufers) oder einer eigenen tx.
+ */
+export async function erstelleRechnung(ctx: Ctx, eingabe: RechnungEingabe, c?: PoolClient): Promise<Rechnung> {
+  const e = RechnungEingabe.parse(eingabe);
+  const lauf = async (c: PoolClient): Promise<Rechnung> => {
+    // Gleiche Quelle gleichzeitig: die zweite wartet am Advisory-Lock und findet dann die erste.
+    await c.query("SELECT pg_advisory_xact_lock(hashtext('rechnungen:' || $1 || ':' || $2))", [e.quelle, e.quelleId]);
+    const da = await c.query("SELECT id, nummer, netto_cent, steuer_cent, brutto_cent FROM rechnungen WHERE quelle = $1 AND quelle_id = $2 AND art = 'rechnung'", [e.quelle, e.quelleId]);
+    if (da.rowCount) {
+      const r = da.rows[0];
+      return { id: r.id, nummer: r.nummer, nettoCent: r.netto_cent, steuerCent: r.steuer_cent, bruttoCent: r.brutto_cent, neu: false };
+    }
+    const datum = e.datum ?? heute();
+    const jahr = Number(datum.slice(0, 4));
+    const nr = await naechsteNummer(c, "rechnung", jahr);
+    const nummer = `${ctx.config.nummernPrefix}${jahr}-${String(nr).padStart(5, "0")}`;
+    const s = rechnePositionen(e.positionen);
+    const r = await c.query(
+      `INSERT INTO rechnungen (nummer, art, user_id, empfaenger, positionen, netto_cent, steuer_cent, brutto_cent, waehrung, datum, faellig, quelle, quelle_id)
+       VALUES ($1, 'rechnung', $2, $3, $4, $5, $6, $7, $8, $9, $9::date + $10::integer, $11, $12) RETURNING id`,
+      [nummer, e.userId, JSON.stringify(e.empfaenger), JSON.stringify(s.zeilen), s.nettoCent, s.steuerCent, s.bruttoCent, ctx.config.waehrung, datum, ctx.config.zahlungszielTage, e.quelle, e.quelleId],
+    );
+    const id = r.rows[0].id;
+    await ctx.events.senden(c, "rechnungen.erstellt", { rechnungId: id, nummer, quelle: e.quelle, quelleId: e.quelleId, bruttoCent: s.bruttoCent, waehrung: ctx.config.waehrung });
+    return { id, nummer, nettoCent: s.nettoCent, steuerCent: s.steuerCent, bruttoCent: s.bruttoCent, neu: true };
+  };
+  return c ? lauf(c) : db(ctx).tx(null, lauf);
+}
+
+const Liste = z.object({ vor: z.string().regex(/^[A-Z0-9-]+$/).optional(), limit: z.coerce.number().int().min(1).max(200).default(50) }).strict();
+
+export default defineModul({
+  name: "rechnungen",
+  version: "0.1.0",
+  zweck: "Rechnung und Lieferschein als PDF, lückenlose Nummern, Storno als Gegenrechnung.",
+  braucht: [],
+  config: RechnungenConfig,
+  rechte: ["rechnungen.lesen", "rechnungen.erstellen", "rechnungen.stornieren"],
+  routen: (ctx) => [
+    {
+      methode: "GET", pfad: "/api/rechnungen", recht: "rechnungen.lesen", query: Liste,
+      handler: async (a) => {
+        const q = a.query as z.output<typeof Liste>;
+        const r = await db(ctx).tx(a.nutzer!.id, (c) => c.query(
+          `SELECT r.id, r.nummer, r.art, r.empfaenger->>'name' AS name, r.brutto_cent, r.waehrung, r.datum::text, r.faellig::text, (s.rechnung_id IS NOT NULL) AS gesperrt
+           FROM rechnungen r LEFT JOIN sperren s ON s.rechnung_id = r.id
+           WHERE ($1::text IS NULL OR r.nummer < $1) ORDER BY r.nummer DESC LIMIT $2`,
+          [q.vor ?? null, q.limit],
+        ));
+        // Gesperrte (Art. 17) nur mit Nummer und Betrag, ohne Namen.
+        const zeilen = r.rows.map((x) => ({ id: x.id, nummer: x.nummer, art: x.art, name: x.gesperrt ? null : x.name, bruttoCent: x.brutto_cent, waehrung: x.waehrung, datum: x.datum, faellig: x.faellig, gesperrt: x.gesperrt }));
+        return { rechnungen: zeilen, weiter: zeilen.length === q.limit ? zeilen.at(-1)!.nummer : null };
+      },
+    },
+  ],
+  migrationen: join(__dirname, "..", "sql"),
+  ui: {},
+  events: {
+    sendet: {
+      "rechnungen.erstellt": z.object({ rechnungId: z.uuid(), nummer: z.string(), quelle: z.string(), quelleId: z.string(), bruttoCent: z.number().int(), waehrung: z.string() }).strict(),
+    },
+  },
+  daten: [{ tabelle: "rechnungen", personenbezug: ["name", "adresse", "email"], zweck: "Rechnungsstellung", aufbewahrung: "gesetzlich" }],
+  // Art. 15: alle Rechnungen der Person mit Snapshot.
+  export: async (personId, ctx) => {
+    const r = await db(ctx).tx(null, (c) => c.query(
+      "SELECT nummer, art, empfaenger, positionen, netto_cent, steuer_cent, brutto_cent, waehrung, datum::text FROM rechnungen WHERE user_id = $1 ORDER BY nummer", [personId],
+    ));
+    return { rechnungen: r.rows };
+  },
+  // Art. 17 mit gesetzlicher Aufbewahrung: nichts löschen, nur sperren. Wiederholbar.
+  loeschen: async (personId, ctx) => {
+    await db(ctx).tx(null, (c) => c.query(
+      "INSERT INTO sperren (rechnung_id) SELECT id FROM rechnungen WHERE user_id = $1 ON CONFLICT DO NOTHING", [personId],
+    ));
+  },
+  smoke: async (ctx) => {
+    if (ctx.db) await ctx.db.tx(null, (c) => c.query("SELECT 1 FROM rechnungen LIMIT 1"));
+  },
+});
