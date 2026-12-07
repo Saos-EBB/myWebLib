@@ -18,6 +18,7 @@ import { auditRoute } from "./audit";
 import { EinstellungsSpeicher } from "./einstellungen";
 import { erstelleVerzeichnis, verzeichnisRoute, type Verarbeitungsverzeichnis } from "./dsgvo/verzeichnis";
 import { Altcha } from "./http/formularschutz";
+import { Echtzeit } from "./echtzeit";
 import { mailFarben } from "./mail-layout";
 import { erstelleMail, starteMailVersand, transportAusUmgebung, type MailTransport, type MailVerteiler } from "./mail";
 import { baueTexte, formatiere, SPRACHE, TexteSchema, texteRoute, type TexteErgebnis } from "./texte";
@@ -78,6 +79,8 @@ export interface Kernel {
   /** k12: Wörterbücher je Sprache, auch unter GET /api/kernel/texte/:sprache. */
   readonly texte: TexteErgebnis;
   /** k10: Transport und Versand (Versand nur mit db und Queue). */
+  /** k08: SSE-Kanal GET /api/kernel/echtzeit, Senden auch ohne Modul (z. B. Kernel-Alarme). */
+  readonly echtzeit: Echtzeit;
   readonly mail: { readonly transport: MailTransport; readonly versand: MailVerteiler | undefined };
   /** k14: smoke() aller Module in Startreihenfolge, auch unter POST /api/kernel/smoke (Recht kernel.admin). */
   smoke(timeoutMs?: number): Promise<SmokeBericht>;
@@ -203,6 +206,11 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   let queue: Queue | undefined;
   let mailVersand: MailVerteiler | undefined;
   const mailTransport = opt.mailTransport ?? transportAusUmgebung(env, log);
+  // k08: Sitzung wird beim Verbinden und bei jedem Herzschlag über Konto geprüft (Konto lädt als erstes Modul).
+  const echtzeit = new Echtzeit({
+    authentifiziere: (req) => authentifiziere(geladen.find((g) => g.manifest.name === KONTO)!.kontext as ModulKontext<KontoConfig>, req, rechte),
+    log,
+  });
   const mailAussehen = {
     marke: tenant.marke ?? { name: typeof tenant.slug === "string" ? tenant.slug : "" },
     farben: mailFarben(theme.hell), sprache: texte.sprachen[0]!,
@@ -262,6 +270,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
     router.add(themeRoute(theme));
     router.add(texteRoute(texte));
+    router.add(echtzeit.route());
     // k13: Altcha nur mit Schlüssel; eine Route mit altcha ohne Schlüssel startet nicht.
     const altchaSchluessel = env.KERNEL_ALTCHA_SCHLUESSEL;
     if (altchaSchluessel) {
@@ -300,6 +309,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     theme,
     mail: { transport: mailTransport, versand: mailVersand },
     texte,
+    echtzeit,
     authentifiziere: (req) => authentifiziere(kontoKontext, req, rechte),
     smoke: (timeoutMs) => fuehreSmokeAus(geladen, timeoutMs),
     async stoppen() {

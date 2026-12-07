@@ -13,7 +13,7 @@ export interface Lastschutz {
   readonly messIntervallMs: number;
 }
 
-export const STANDARD_LASTSCHUTZ: Lastschutz = { schotten: { standard: 200 }, maxLagMs: 500, messIntervallMs: 100 };
+export const STANDARD_LASTSCHUTZ: Lastschutz = { schotten: { standard: 200, echtzeit: 2000 }, maxLagMs: 500, messIntervallMs: 100 };
 
 /** Misst, wie spät ein Timer feuert. Ein später Timer = die Loop war blockiert. */
 export function lastmesser(intervallMs: number): { lagMs(): number; stoppen(): void } {

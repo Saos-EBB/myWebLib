@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin), DSGVO fertig (k06: Einwilligungen, Export, Löschen, Verzeichnis), Audit-Log fertig (k07: Tabelle, ctx.audit, Admin-Ansicht), Systemeinstellungen fertig (k09: Whitelist, API, Admin-Seite). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1), Mail-Layout (k10/2).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto fertig (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP, Passkeys, Admin), DSGVO fertig (k06: Einwilligungen, Export, Löschen, Verzeichnis), Audit-Log fertig (k07: Tabelle, ctx.audit, Admin-Ansicht), Systemeinstellungen fertig (k09: Whitelist, API, Admin-Seite). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3), Theme-CSS (k12/1), Texte (k12/2), Kontrast (k12/3), Mail-Outbox (k10/1), Mail-Layout (k10/2), Echtzeit-SSE (k08/1).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -141,6 +141,13 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Transport: `KERNEL_SMTP_HOST` (+ `_PORT` 587, `_USER`, `_PASS`, `KERNEL_MAIL_VON`) → SMTP über nodemailer, TLS Pflicht außer lokal (Mailpit: `localhost:1025`). Ohne Host oder unter `node --test` (`NODE_TEST_CONTEXT`) → `Trockenlauf` (sendet nie). `ladeKernel({ mailTransport })` für Tests.
 - Läuft nur mit `db` und ohne `queue: false` (nicht in der Smoke-CLI).
 - Layout (`src/mail-layout.ts`, k10/2): in `erstelle` `...ctx.mail.layout({ titel, vorschau, grund, oberzeile?, inhalt: [ctx.mail.bausteine.absatz(…), .klein, .knopf(https-URL, label), .fakten([[k, v]])] })` → `{ html, text }`. Bausteine nehmen nur Text und escapen; Knopf nur `https://` (Dev: `http://localhost`). Farben aus den hellen Theme-Tokens (Nicht-Hex → Standard), Kopf/Fuß aus `tenant.json marke` (`name`, `rechtlicherName?`, `adresse?`, `email?`; ohne: slug). Sprache = Grundsprache, Texte über `ctx.text`.
+
+## Echtzeit (`src/echtzeit.ts`, Handoff k08)
+- `GET /api/kernel/echtzeit` (SSE, Klasse `echtzeit`, Schott 2000): nur angemeldet (401 sonst). `kernel.echtzeit.an({ nutzer: id } | { recht: "x.y" }, "<modul>.<event>", daten)` schickt an alle passenden offenen Verbindungen.
+- Reconnect: Browser schickt `Last-Event-ID`, verpasste passende Events aus dem Puffer (letzte 1000, im Speicher) kommen nach. Nach Neustart ist der Puffer leer.
+- Herzschlag alle 25 s (`: ping`), dabei Sitzung neu geprüft: abgemeldet/gesperrt/anderer Nutzer → Verbindung zu, Rechte werden aktualisiert.
+- Host: Handler kann `new Strom((res, signal) => …)` liefern; `signal` feuert bei `host.stoppen()`, SSE-Verbindungen gehen dann sofort zu.
+- Ein Prozess pro Mandant, kein Redis. Caddy puffert `text/event-stream` nicht (zusätzlich `X-Accel-Buffering: no`).
 
 ## Grenzen (bewusst)
 - Migrationen laufen als `mylib_migrator` mit CREATEROLE: eine Migration könnte Rollen anlegen. Sie werden reviewt wie Code.

@@ -32,6 +32,14 @@ export class Antwort {
   ) {}
 }
 
+/**
+ * Lang laufende Antwort (SSE, k08): der Handler schreibt selbst auf `res`. `signal` feuert beim Stoppen des Hosts,
+ * dann muss `lauf` die Antwort beenden. Sicherheits-Header und X-Request-Id sind schon gesetzt.
+ */
+export class Strom {
+  constructor(readonly lauf: (res: ServerResponse, signal: AbortSignal) => Promise<void>) {}
+}
+
 export type Log = (stufe: "info" | "warn" | "error", nachricht: string, daten?: Record<string, unknown>) => void;
 
 export const jsonLog: Log = (stufe, nachricht, daten) => {
@@ -188,6 +196,7 @@ export function erstelleHost(opt: HostOptionen): Host {
   const stoppHooks: (() => void | Promise<void>)[] = [];
   const offen = new Set<ServerResponse>();
   let stoppt = false;
+  const stopp = new AbortController();
   const schutz: Lastschutz = { ...STANDARD_LASTSCHUTZ, ...opt.lastschutz, schotten: { ...STANDARD_LASTSCHUTZ.schotten, ...opt.lastschutz?.schotten } };
   for (const r of opt.router.routen) {
     if (r.klasse !== undefined && schutz.schotten[r.klasse] === undefined) throw new Error(`${r.methode} ${r.pfad}: Klasse '${r.klasse}' hat kein Schott (lastschutz.schotten)`);
@@ -256,7 +265,8 @@ export function erstelleHost(opt: HostOptionen): Host {
     }
 
     const ergebnis = await route.handler({ requestId, nutzer, params, query, body, req, log });
-    if (ergebnis instanceof Antwort) sende(res, ergebnis.status, ergebnis.body, ergebnis.headers);
+    if (ergebnis instanceof Strom) await ergebnis.lauf(res, stopp.signal);
+    else if (ergebnis instanceof Antwort) sende(res, ergebnis.status, ergebnis.body, ergebnis.headers);
     else if (ergebnis === undefined) sende(res, 204, undefined);
     else sende(res, 200, ergebnis);
   }
@@ -303,6 +313,7 @@ export function erstelleHost(opt: HostOptionen): Host {
     async stoppen() {
       if (stoppt) return;
       stoppt = true;
+      stopp.abort();
       for (const res of offen) if (!res.headersSent) res.setHeader("Connection", "close");
       await new Promise<void>((ok) => {
         const notbremse = setTimeout(() => { server.closeAllConnections(); }, limits.stoppMs);

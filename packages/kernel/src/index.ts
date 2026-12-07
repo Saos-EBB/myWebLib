@@ -28,3 +28,5 @@ export { Trockenlauf, SmtpTransport, smtpOptionen, transportAusUmgebung, erstell
 export type { MailVorlage } from "./manifest";
 export { erstelleVerzeichnis, verzeichnisRoute, loeschfrist, type Verarbeitungsverzeichnis, type VerzeichnisEintrag } from "./dsgvo/verzeichnis";
 export { mailLayout, mailFarben, bausteine, alsText, esc, type MailMarke, type MailFarben, type Baustein, type Bausteine, type LayoutAngaben } from "./mail-layout";
+export { Echtzeit, erstelleEchtzeit, type Ziel, type EchtzeitKontext, type EchtzeitOptionen } from "./echtzeit";
+export { Strom } from "./http/host";
