@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { z } from "zod";
-import { defineModul, erstelleHost, ladeKernel, modulImporte, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
+import { defineModul, erstelleHost, ladeKernel, Trockenlauf, modulImporte, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
 import rechnungen, { erstelleRechnung, rechnePositionen, type RechnungenConfig } from "./index";
+import { rechnungPdf } from "./pdf";
 
 const CONFIG = { firma: { name: "Muster GmbH", adresse: "Hauptplatz 1, 1010 Wien" } };
 
@@ -28,6 +29,19 @@ describe("rechnungen ohne DB", () => {
     assert.deepEqual([r.bruttoCent, r.steuerCent, r.nettoCent], [4997, 500, 4497]);
   });
 
+  test("PDF: gültig, enthält Nummer, Firma (mit Umlaut) und Beträge je Steuersatz", async () => {
+    const pdf = await rechnungPdf({
+      art: "rechnung", nummer: "RE-2026-00042", datum: "2026-12-07", faellig: "2026-12-21", firma: { name: "Müller GmbH", adresse: "Wien", uid: "ATU12345678" },
+      empfaenger: { name: "Anna", adresse: "Graz" }, nettoCent: 4497, steuerCent: 500, bruttoCent: 4997, waehrung: "EUR",
+      positionen: rechnePositionen([{ bezeichnung: "Buch", menge: 3, einzelBruttoCent: 1099, steuersatz: 10 }, { bezeichnung: "Tasse", menge: 1, einzelBruttoCent: 1200, steuersatz: 20 }, { bezeichnung: "Gutschein", menge: 1, einzelBruttoCent: 500, steuersatz: 0 }]).zeilen,
+    }, { komprimieren: false });
+    const roh = pdf.toString("latin1");
+    assert.ok(roh.startsWith("%PDF-") && roh.trimEnd().endsWith("%%EOF"));
+    // Helvetica-Text steht als Hex (WinAnsi) im Inhalt, für Kerning in Stücke geteilt: alle Stücke zusammensetzen.
+    const text = (roh.match(/<[0-9a-f]+>/g) ?? []).map((h) => Buffer.from(h.slice(1, -1), "hex").toString("latin1")).join("");
+    for (const t of ["RE-2026-00042", "Müller GmbH", "UID: ATU12345678", "USt 20 %", "49,97"]) assert.ok(text.includes(t), t);
+  });
+
   test("Strukturtest: importiert kein anderes Modul", () => {
     assert.deepEqual(modulImporte(join(__dirname, "..", "..")), []);
   });
@@ -49,6 +63,7 @@ describe("rechnungen gegen Postgres", { skip }, () => {
   });
 
   const erstellt: any[] = [];
+  const trocken = new Trockenlauf();
   // Sendet bestellung.bezahlt wie das spätere Modul bestellung; hört rechnungen.erstellt.
   const bestellung = defineModul({
     name: "bestellung", version: "0.1.0", zweck: "Test-Sender.", braucht: [], rechte: [], routen: () => [],
@@ -58,7 +73,7 @@ describe("rechnungen gegen Postgres", { skip }, () => {
 
   before(async () => {
     t = await testDb(DB, ["rechnungen", "bestellung"]);
-    k = await ladeKernel({ manifeste: [rechnungen, bestellung], log: () => {}, db: t.db, tenant: { module: { rechnungen: CONFIG, bestellung: {} } } });
+    k = await ladeKernel({ manifeste: [rechnungen, bestellung], log: () => {}, db: t.db, mailTransport: trocken, tenant: { module: { rechnungen: CONFIG, bestellung: {} } } });
     ctx = k.module.find((m) => m.manifest.name === "rechnungen")!.kontext as ModulKontext<RechnungenConfig>;
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: async (req) => {
       const r = req.headers["x-test-recht"];
@@ -148,5 +163,46 @@ describe("rechnungen gegen Postgres", { skip }, () => {
     assert.deepEqual(ex.rechnungen.map((r) => r.nummer), ["RE-2026-00002"]);
     const sm = await k.smoke();
     assert.ok(sm.ok, JSON.stringify(sm));
+  });
+
+  test("PDF-Route: angemeldet nötig, eigene Rechnung ohne Recht, fremde nur mit rechnungen.lesen", async () => {
+    const eigene = await erstelleRechnung(ctx, eingabe("PDF-1", NUTZER));
+    const fremde = await erstelleRechnung(ctx, eingabe("PDF-2", null));
+    const get = (id: string, recht?: string) => fetch(url + `/api/rechnungen/${id}/pdf`, { headers: recht === undefined ? {} : { "x-test-recht": recht } });
+    assert.equal((await get(eigene.id)).status, 401);
+    const r = await get(eigene.id, "");
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("content-type"), "application/pdf");
+    assert.match(r.headers.get("content-disposition")!, new RegExp(`${eigene.nummer}\\.pdf`));
+    assert.equal(Buffer.from(await r.arrayBuffer()).subarray(0, 5).toString(), "%PDF-");
+    assert.equal((await get(fremde.id, "")).status, 404);
+    assert.equal((await get(fremde.id, "rechnungen.lesen")).status, 200);
+    assert.equal((await get("kaputt", "rechnungen.lesen")).status, 404);
+    assert.equal((await get("00000000-0000-4000-8000-000000000000", "rechnungen.lesen")).status, 404);
+  });
+
+  test("Mail: mit Adresse genau eine Rechnungsmail mit PDF-Anhang, ohne Adresse keine, Rollback keine", async () => {
+    const a = await erstelleRechnung(ctx, eingabe("M-1", NUTZER));
+    await erstelleRechnung(ctx, eingabe("M-1", NUTZER));
+    const ohne = await erstelleRechnung(ctx, { ...eingabe("M-2"), empfaenger: { name: "Gast", adresse: "" } });
+    const anzahl = async () => (await admin("SELECT count(*)::int AS n FROM kernel.mail_outbox WHERE modul = 'rechnungen'", DB)).rows[0].n;
+    const vorher = await anzahl();
+    await assert.rejects(ctx.db!.tx(null, async (c) => { await erstelleRechnung(ctx, eingabe("M-3"), c); throw new Error("Abbruch"); }), /Abbruch/);
+    assert.equal(await anzahl(), vorher, "Rollback: keine Mail eingereiht");
+    const zeilen = await admin("SELECT schluessel, an FROM kernel.mail_outbox WHERE modul = 'rechnungen' ORDER BY id", DB);
+    assert.deepEqual(zeilen.rows.filter((r) => [`rechnung-${a.id}`, `rechnung-${ohne.id}`].includes(r.schluessel)), [{ schluessel: `rechnung-${a.id}`, an: "anna@example.at" }]);
+    await k.mail.versand!.versenden();
+    for (let i = 0; i < 50 && !trocken.gesendet.some((m) => m.betreff === `Rechnung ${a.nummer}`); i++) await new Promise((r) => setTimeout(r, 100));
+    const m = trocken.gesendet.filter((x) => x.betreff === `Rechnung ${a.nummer}`);
+    assert.equal(m.length, 1);
+    assert.equal(m[0]!.an, "anna@example.at");
+    assert.match(m[0]!.text, /€\s?20,00/);
+    assert.match(m[0]!.text, /21\.12\.2026/);
+    assert.equal(m[0]!.anhaenge!.length, 1);
+    assert.equal(m[0]!.anhaenge![0]!.name, `${a.nummer}.pdf`);
+    assert.equal(m[0]!.anhaenge![0]!.typ, "application/pdf");
+    assert.equal(m[0]!.anhaenge![0]!.inhalt.subarray(0, 5).toString(), "%PDF-");
+    const st = await admin(`SELECT status FROM kernel.mail_outbox WHERE schluessel = 'rechnung-${a.id}'`, DB);
+    assert.equal(st.rows[0].status, "gesendet");
   });
 });

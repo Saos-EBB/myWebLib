@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { defineModul, type ModulKontext } from "@mylib/kernel";
+import { Antwort, defineModul, HttpFehler, type ModulKontext } from "@mylib/kernel";
+import { betrag, datumDe, rechnungPdf, type PdfDaten } from "./pdf";
 
 /**
  * Modul `rechnungen` (Handoff docs/kernel/module/rechnungen.md), Schritt 1: Manifest, Nummernkreis, unveränderliche Rechnungen.
@@ -122,21 +123,49 @@ export async function erstelleRechnung(ctx: Ctx, eingabe: RechnungEingabe, c?: P
     );
     const id = r.rows[0].id;
     await ctx.events.senden(c, "rechnungen.erstellt", { rechnungId: id, nummer, quelle: e.quelle, quelleId: e.quelleId, bruttoCent: s.bruttoCent, waehrung: ctx.config.waehrung });
+    // Mit Adresse: Rechnung als PDF per Mail, in derselben tx (Rollback = keine Mail), einmal je Rechnung.
+    if (e.empfaenger.email) await ctx.mail.senden(c, "rechnung", e.empfaenger.email, { rechnungId: id }, { schluessel: `rechnung-${id}` });
     return { id, nummer, nettoCent: s.nettoCent, steuerCent: s.steuerCent, bruttoCent: s.bruttoCent, neu: true };
   };
   return c ? lauf(c) : db(ctx).tx(null, lauf);
+}
+
+/** Lädt eine Rechnung als PDF-Daten. Ohne Treffer: undefined. */
+export async function pdfDaten(ctx: Ctx, id: string): Promise<(PdfDaten & { userId: string | null }) | undefined> {
+  const r = (await db(ctx).tx(null, (c) => c.query(
+    `SELECT r.*, r.datum::text AS datum_t, r.faellig::text AS faellig_t, b.nummer AS bezug_nummer
+     FROM rechnungen r LEFT JOIN rechnungen b ON b.id = r.bezug_id WHERE r.id = $1`, [id],
+  ))).rows[0];
+  if (!r) return undefined;
+  return {
+    userId: r.user_id, art: r.art, nummer: r.nummer, bezugNummer: r.bezug_nummer ?? undefined, datum: r.datum_t, faellig: r.faellig_t,
+    firma: ctx.config.firma, empfaenger: { name: r.empfaenger.name, adresse: r.empfaenger.adresse ?? "" }, positionen: r.positionen,
+    nettoCent: r.netto_cent, steuerCent: r.steuer_cent, bruttoCent: r.brutto_cent, waehrung: r.waehrung,
+  };
 }
 
 const Liste = z.object({ vor: z.string().regex(/^[A-Z0-9-]+$/).optional(), limit: z.coerce.number().int().min(1).max(200).default(50) }).strict();
 
 export default defineModul({
   name: "rechnungen",
-  version: "0.2.0",
+  version: "0.4.0",
   zweck: "Rechnung und Lieferschein als PDF, lückenlose Nummern, Storno als Gegenrechnung.",
   braucht: [],
   config: RechnungenConfig,
   rechte: ["rechnungen.lesen", "rechnungen.erstellen", "rechnungen.stornieren"],
   routen: (ctx) => [
+    {
+      // Mit Recht rechnungen.lesen jede, sonst nur die eigene (angemeldet). Fremde = 404, damit IDs nichts verraten.
+      methode: "GET", pfad: "/api/rechnungen/:id/pdf", oeffentlich: true,
+      handler: async (a) => {
+        if (!a.nutzer) throw new HttpFehler("nicht_angemeldet", "Anmeldung nötig");
+        const id = z.uuid().safeParse(a.params.id);
+        const d = id.success ? await pdfDaten(ctx, id.data) : undefined;
+        if (!d || (!a.nutzer.rechte.has("rechnungen.lesen") && d.userId !== a.nutzer.id)) throw new HttpFehler("nicht_gefunden");
+        const pdf = await rechnungPdf(d);
+        return new Antwort(200, pdf, { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${d.nummer}.pdf"`, "Cache-Control": "private, no-store" });
+      },
+    },
     {
       methode: "GET", pfad: "/api/rechnungen", recht: "rechnungen.lesen", query: Liste,
       handler: async (a) => {
@@ -165,6 +194,32 @@ export default defineModul({
     },
     sendet: {
       "rechnungen.erstellt": z.object({ rechnungId: z.uuid(), nummer: z.string(), quelle: z.string(), quelleId: z.string(), bruttoCent: z.number().int(), waehrung: z.string() }).strict(),
+    },
+  },
+  mails: {
+    // PDF wird erst beim Versand aus der unveränderlichen Zeile gebaut (Anhänge stehen nicht in der Outbox).
+    rechnung: {
+      daten: z.object({ rechnungId: z.uuid() }).strict(),
+      erstelle: async (d: { rechnungId: string }, ctx) => {
+        const r = await pdfDaten(ctx as Ctx, d.rechnungId);
+        if (!r) throw new Error(`Rechnung ${d.rechnungId} fehlt`);
+        const b = ctx.mail.bausteine;
+        return {
+          betreff: `Rechnung ${r.nummer}`,
+          ...ctx.mail.layout({
+            titel: `Rechnung ${r.nummer}`,
+            vorschau: `${betrag(r.bruttoCent, r.waehrung)}, fällig am ${datumDe(r.faellig)}`,
+            grund: "Du bekommst diese Mail, weil du bei uns bestellt hast.",
+            inhalt: [
+              b.absatz(`Hallo ${r.empfaenger.name},`),
+              b.absatz("anbei deine Rechnung als PDF."),
+              b.fakten([["Rechnung", r.nummer], ["Betrag", betrag(r.bruttoCent, r.waehrung)], ["Fällig am", datumDe(r.faellig)]]),
+              b.klein(r.firma.name),
+            ],
+          }),
+          anhaenge: [{ name: `${r.nummer}.pdf`, typ: "application/pdf", inhalt: await rechnungPdf(r) }],
+        };
+      },
     },
   },
   daten: [{ tabelle: "rechnungen", personenbezug: ["name", "adresse", "email"], zweck: "Rechnungsstellung", aufbewahrung: "gesetzlich" }],
