@@ -50,6 +50,14 @@ cosign generate-key-pair        # cosign.key (privat, Passwort) bleibt bei dir b
 ```
 Signiert wird ohne öffentliches Rekor-Log (`--tlog-upload=false`), damit die Digests deiner Images nicht öffentlich werden. Geprüft wird entsprechend mit `--insecure-ignore-tlog=true`: die Echtheit hängt am Schlüssel, nicht am Log. Wer doch ins Log schreibt, setzt beim Prüfen `COSIGN_REKOR=1`.
 
+**Signieren** (nach dem Build, lokal oder in der CI):
+```sh
+docker build -t registry.example.com/mylib:2026-12-07 .
+COSIGN_KEY=~/.config/cosign/cosign.key COSIGN_PUB=/etc/mylib/cosign.pub bin/image-signieren.sh registry.example.com/mylib:2026-12-07
+# letzte Zeile: registry.example.com/mylib@sha256:…  → an update-welle.sh
+```
+In der CI: `COSIGN_KEY=env://COSIGN_PRIVATE_KEY` und `COSIGN_PASSWORD` als Secrets. Ein CI-Job dafür kommt, sobald es ein Kernel-Image gibt (Dockerfile fehlt noch, Actions läuft zurzeit nicht).
+
 **Pro Mandant** in `clients/<slug>/.env`:
 
 | Key | Bedeutung |
