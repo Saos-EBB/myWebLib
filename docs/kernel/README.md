@@ -1,105 +1,125 @@
 # myWebLib auf einen Kernel umbauen
 
-Stand 07.12.2026. Entschieden von Saos: myWebLib wird umgebaut, Sprache **TypeScript**. YourBrand.Java (`yb-java`) ist nur **Vorbild zum Lesen**, dort wird nichts geändert und kein Code kopiert.
+Stand 07.12.2026. Ersetzt den Nest-Plan aus #44/#46 (H01–H18).
 
-## Ziel
+**Quelle der Entscheidungen:** Chat „Tschobbot-Automatisierung für Mail-Abfragen“, Nachr. 6–45, und `umbau-konzept.md` (Stand 07.12.). Wo das Konzept und der spätere Chat sich widersprechen, gilt der Chat (z. B. Nest → plain `node:http`, ajv → zod). Nachrichten-Nummern stehen in jedem Handoff unter „Beleg“.
 
-Heute hat jedes Skelett ein eigenes Backend (S2 `skeletons/s2-product/api`, S3 `skeletons/s3-shop/backend`, S4 `skeletons/s4-community/backend`). Danach gibt es **einen Kernel** (`packages/kernel`) und **Module** (`modules/<name>`). Ein Kunde wählt seine Module in `clients/<slug>/client.json → modules`. Der Kernel lädt nur diese, in fester Reihenfolge, jedes mit eigenem Postgres-Schema und eigener DB-Rolle.
+YourBrand.Java (`yb-java`) ist nur Vorbild zum Lesen.
 
-Frontends bleiben: S1 und S2 Vite, S3 und S4 Next.js. Die API-Pfade bleiben gleich (`/api` bei S2, `/api/v1` bei S3/S4), damit kein Frontend umgebaut werden muss. S1 hat kein Backend und braucht keinen Kernel.
+## Entscheidungen
 
-## Grundsätze (aus yb-java übernommen, dort belegt)
-
-| Regel | Vorbild in yb-java |
-|---|---|
-| Modul = `name`, `requires`, `uses`, `dbPorts`, `dbUses`, `describe`, `start(ctx)` | `kernel/.../module/Module.java:9-41` |
-| Startreihenfolge per Kahn, Gleichstand alphabetisch, unbekannte Namen und Zyklen = Startfehler | `kernel/.../module/ModuleLoader.java` |
-| Schema und Login-Rolle pro Modul, Migrationen `NNN.sql` ohne Lücken, Checksumme, Advisory-Lock | `kernel/.../db/Migrator.java`, `AGENTS.md:600-606` |
-| Module reden nur über Ports (DB-Funktionen `SECURITY DEFINER` mit Grants, oder Code-Ports) und Events | `AGENTS.md` Abschnitt Regeln |
-| Ein Modul importiert kein anderes Modul (Test prüft `package.json`) | `arch/ModuleDependencyRulesTest.java` |
-| Kernel gibt Config, DB, Routen, Jobs, Events, Mail, Storage, Crypto, Settings, DSGVO-Hooks | `kernel/.../module/ModuleContext.java:98-265` |
-
-Abweichung zu yb-java: HTTP-Host ist **NestJS 11** (wie heute in S2 bis S4), jedes Modul liefert ein Nest-`DynamicModule`. So wandert der bestehende Code fast 1:1, statt neu geschrieben zu werden. Der Kernel baut das `AppModule` aus der geladenen Modulliste (heute schon so in `skeletons/s2-product/api/src/app.module.ts:18-31`).
-
-## Handoffs und Abhängigkeiten
-
-| Nr | Handoff | wartet auf | Umfang heute (Zeilen TS ohne Tests) |
-|---|---|---|---|
-| H01 | [Kernel-Basis](h01-kernel-basis.md) | – | neu |
-| H02 | [Ablaufplan beim Laden](h02-ablaufplan.md) | H01 | neu |
-| H03 | [legal](h03-legal.md) | H01 | neu (Rechtstexte liegen heute in S3/S4) |
-| H04 | [auth](h04-auth.md) | H03 | S2 Admin+Passkeys ~220, S3 auth ~80 + common/auth, S4 auth 891 |
-| H05 | [payment](h05-payment.md) | H01 | S2 ~64, S3 303, S4 589, `packages/payment` |
-| H06 | [contact, newsletter](h06-contact-newsletter.md) | H01 | S2 83 |
-| H07 | [checkout (S2)](h07-checkout.md) | H04, H05 | S2 shop.service 145 + admin 99 |
-| H08 | [S2 auf den Kernel](h08-s2-umstellung.md) | H06, H07 | – |
-| H09 | [shop (S3)](h09-shop.md) | H04, H05 | S3 shop 3928 |
-| H10 | [S3 auf den Kernel](h10-s3-umstellung.md) | H09 | – |
-| H11 | [Community-Basis](h11-community-basis.md) | H04 | S4 media 461, profile 1901, moderation 747, notifications 339, setup 160, cities 68, support 78 |
-| H12 | [Community-Sozial](h12-community-sozial.md) | H11 | S4 matching 719, chat 1227 |
-| H13 | [Community-Extras](h13-community-extras.md) | H11, H05 | S4 board 366, care 606, hidden 3037 |
-| H14 | [S4 auf den Kernel](h14-s4-umstellung.md) | H12, H13 | S4 admin 1646, gdpr 546 |
-| H15 | [Kernel-Storage S3](h15-storage-s3.md) | H01 | S4 MinIO-Helfer |
-| H16 | [Kernel-Echtzeit](h16-echtzeit.md) | H01 | 3 Gateways in S3/S4 |
-| H17 | [devseed](h17-demo-daten.md) | H04 + Stufe | S4 seeds, dev-logins |
-| H18 | [safeguard (optional)](h18-safeguard.md) | H11, H12 | YourBrand 3452, nicht in myWebLib |
-
-Abhängigkeiten zusätzlich: H11 wartet auf H15 (media braucht S3), H09 PR 6 und H12 PR 4 warten auf H16.
-
-## Alle Module und wo sie landen
-
-Ein Handoff kann mehrere Module enthalten. Jeder Ordner unter `skeletons/*/api/src`, `skeletons/s3-shop/backend/src/modules` und `skeletons/s4-community/backend/src/modules` ist zugeordnet.
-
-| Heute (myWebLib) | Wird | Handoff |
+| Thema | Entscheidung | Beleg |
 |---|---|---|
-| Loader, DB, Migrator, Events, Jobs, Settings (`s3 core/system-settings`, `s4 core/system-settings`), Crypto, Mail (`packages/mail`), DSGVO-Gerüst | Kernel | H01 |
-| – (neu) | Ablaufplan | H02 |
-| Rechtstexte (S3 site.json, S4 agb.seed) | legal | H03 |
-| S2 admin/passkeys, S3 auth + dev-auth, S4 core/auth, S4 core/setup | auth | H04 (+ H17 für dev-auth) |
-| S2 payment, S3 core/payment, S4 core/payment (ohne Coins), `packages/payment` | payment | H05 |
-| S2 modules/contact, modules/newsletter | contact, newsletter | H06 |
-| S2 shop.service + public/admin | checkout | H07 |
-| S3 core/shop, shop-alerts | shop | H09 |
-| S4 core/media | media | H11 |
-| S4 core/profile, core/cities | profile | H11 |
-| S4 core/moderation | security | H11 |
-| S4 core/notifications | notifications | H11 |
-| S4 core/support | support | H11 |
-| S4 core/matching | connections, discover | H12 |
-| S4 core/chat | chat | H12 |
-| S4 core/board | board | H13 |
-| S4 core/care (caretaker, orgs) | care | H13 |
-| S4 hidden/coin + Coins aus core/payment | coins | H13 |
-| S4 hidden/beef, teeth, badge | hidden | H13 |
-| S4 core/shop | shop (H09) oder eigenes Modul, Entscheidung in H13 PR 5 | H13 |
-| S4 core/admin | in die Fachmodule + Rest-Modul admin | H14 |
-| S4 core/gdpr | Kernel-Hooks je Modul | H14 |
-| S4 common/storage (MinIO) | Kernel-Storage | H15 |
-| S3/S4 Gateways, redis-io.adapter | Kernel-Echtzeit | H16 |
-| S4 database/seeds, dev-logins | devseed | H17 |
-| S4 modules/shared (broker, events) | entfällt, ersetzt durch Kernel-Events und Ports | H01 |
-| YourBrand core/safeguard (nicht in myWebLib) | safeguard, optional | H18 |
+| Prinzip | Kernel + Module, „alles ist ein Plugin“, Kernel klein | Nachr. 18, 19 |
+| Sprache | TypeScript | Nachr. 20 |
+| HTTP | plain `node:http` hinter Caddy (TLS, HTTP/2), Node nur HTTP/1.1 intern | Nachr. 22, 23 |
+| Runtime | Node 26 LTS, Security-Releases sofort | Nachr. 23 |
+| Schema | zod als einzige Quelle für Typen und Validierung | Nachr. 21, 22 |
+| Plugins | intern TS im Kernel-Prozess, extern beliebige Sprache über API/Queue | Nachr. 19, 25 |
+| DB | Postgres, `pg` + SQL-Migrationen pro Modul, eigenes Schema und Rolle | umbau-konzept, #47 |
+| Queue/Cron | pg-boss in Postgres, kein Redis | umbau-konzept, Nachr. 45 |
+| Echtzeit | SSE im Kernel, socket.io nur im Modul `chat` | umbau-konzept, Nachr. 39 |
+| Frontend | Next raus, Vite + eigener kleiner Router, React, später Preact. SEO-Seiten rendert das Backend | umbau-konzept |
+| Baukasten | Tokens → Atome → Blöcke → Layouts → Seiten, Komponenten lesen nur Tokens | Nachr. 19 |
+| LLM | lokal, pro Mandant. Einstufen: Nimble 9B / Tev1, Erzeugen: Gemma 4 / Qwen3. Nicht: OpenJev, Llama, Gemma 3 | Nachr. 7, 9, 20 |
+| DSGVO | Pflichtangaben im Manifest, Modul ohne `daten` lädt nicht. Auskunft, Löschung, Verarbeitungsverzeichnis automatisch | Nachr. 19, 27 |
+| Missbrauch | Meldung an dich ohne Inhalt (Mandant, Art, Zeit), Erkennung zuerst per Regeln | Nachr. 19 |
+| Arbeitsverteilung | Einstufen per KI, Zuweisen per Regeln, keine Leistungsdaten | Nachr. 13, 15 |
+| Admin | kein Modul, jedes Modul bringt Admin-Seiten, Export, Löschung mit | Nachr. 39, 41 |
+| Owner | `studio`: nur Daten, nie Code, Entwurf → Vorschau → Freigabe | Nachr. 43 |
+| Lizenzen | MIT/Apache/BSD/ISC | umbau-konzept |
 
-Nicht als Kernel-Modul: `webLab/*` (Frontend-Bausteine: web-kit, design, face-dots, legal-Vorlagen, smoke, vite-plugins, api-proxy, tools) und S1 (statisch, kein Backend). Noch nirgends gebaut und darum ohne Handoff: Content-Modul (Texte, FAQ) und Bewertungen (`HANDOFF.md:104`).
+## Teile
 
-Zeilen gezählt mit `find … -name '*.ts' ! -name '*.spec.ts' | xargs cat | wc -l`.
+- **[Manifest](manifest.md):** Vertrag jedes Moduls, `tenant.json`, was der Kernel beim Start macht, `ctx`.
+- **[Verbindungen](verbindungen.md):** alle Module mit `braucht`/`nutzt`, Event-Fluss, Graph.
+- **[Beispiel-Kernels](beispiele.md):** halde, maschenwerk, kiez und ein Handwerksbetrieb, jeweils mit erzeugtem Ablaufplan.
 
-## Threads
+### Kernel (immer da, Nachr. 41)
 
-1. **Thread Kernel** (zuerst, allein): H01, dann H02.
-2. Nach Merge von H01 parallel:
-   - **Thread legal+auth**: H03, dann H04
-   - **Thread payment**: H05
-   - **Thread contact/newsletter**: H06
-3. Nach H04 und H05: **Thread S2**: H07, dann H08 (wartet auch auf H06).
-4. Nach H04 und H05 parallel zu S2: **Thread S3**: H09, dann H10.
-5. Nach H01: H15 und H16 im **Thread Kernel** (nach H02).
-6. Nach H04 und H15: **Thread S4-Basis**: H11. Danach parallel **Thread S4-Sozial** (H12) und **Thread S4-Extras** (H13). Zum Schluss **Thread S4-Umstellung** (H14). H17 (devseed) baut jeweils der Umstellungs-Thread der Stufe mit, H18 nur auf Wunsch.
+| Nr | Handoff | wartet auf |
+|---|---|---|
+| ✓ | Loader (#45), Migrator + DB-Zugang pro Modul (#47) | gemergt |
+| k00 | [npm-Sicherheit und Node 26](kernel/k00-npm-node.md) | – |
+| k01 | [HTTP-Host auf node:http](kernel/k01-http-host.md) | k00 |
+| k02 | [Manifest, Loader, tenant.json](kernel/k02-manifest-loader.md) | k01 |
+| k03 | [Ablaufplan beim Laden](kernel/k03-ablaufplan.md) | k02 |
+| k04 | [Events, Ports, Queue, Cron](kernel/k04-events-queue.md) | k02 |
+| k05 | [Konto](kernel/k05-konto.md) | k01, k02 |
+| k06 | [DSGVO-Grundgerüst](kernel/k06-dsgvo.md) | k02, k04, k05 |
+| k07 | [Audit-Log](kernel/k07-audit.md) | k02 |
+| k08 | [Echtzeit SSE](kernel/k08-echtzeit.md) | k01, k05 |
+| k09 | [Systemeinstellungen](kernel/k09-einstellungen.md) | k02, k05 |
+| k10 | [Mail-Versand](kernel/k10-mail.md) | k04 |
+| k11 | [Rechtsseiten, AGB](kernel/k11-rechtsseiten.md) | k02, k05 |
+| k12 | [Theme, Marke, i18n](kernel/k12-theme-i18n.md) | k02 |
+| k13 | [Lastschutz, Altcha, Webhooks](kernel/k13-lastschutz.md) | k01 |
+| k14 | [Smoke-Runner, Strukturtests](kernel/k14-smoke-tests.md) | k02 |
+
+### Frontend
+
+| Nr | Handoff | wartet auf |
+|---|---|---|
+| f01 | [Vite und eigener Router](frontend/f01-vite-router.md) | k01, k02 |
+| f02 | [Lego-Baukasten](frontend/f02-baukasten.md) | k12, f01 |
+
+### Module (28 + studio, Nachr. 41 und 43)
+
+Bauwelle = wie tief die `braucht`-Kette ist. Welle 1 braucht nur den Kernel.
+
+| Gruppe | Welle 1 | Welle 2 | Welle 3 | Welle 4 |
+|---|---|---|---|---|
+| Seite und Inhalt | [inhalte](module/inhalte.md), [web-kit](module/web-kit.md), [kontakt](module/kontakt.md), [newsletter](module/newsletter.md) | | | |
+| Verkaufen | [zahlung](module/zahlung.md), [rechnungen](module/rechnungen.md), [guthaben](module/guthaben.md) | [katalog](module/katalog.md) | [bestellung](module/bestellung.md), [bewertungen](module/bewertungen.md) | [reklamation](module/reklamation.md) |
+| Community | [profil](module/profil.md), [benachrichtigungen](module/benachrichtigungen.md), [moderation](module/moderation.md), [support](module/support.md), [orte](module/orte.md) | [chat](module/chat.md), [matching](module/matching.md), [board](module/board.md), [orgs](module/orgs.md), [spiele](module/spiele.md) | | |
+| Arbeit und Automatisierung | [medien](module/medien.md), [llm](module/llm.md), [kalender](module/kalender.md), [suche](module/suche.md) | [automation](module/automation.md) | [mail-eingang](module/mail-eingang.md), [auftraege](module/auftraege.md) | |
+| Owner | | [studio](module/studio.md) | | |
+
+### Betrieb (außerhalb der App)
+
+[backup](betrieb/backup.md), [monitoring](betrieb/monitoring.md), [updates](betrieb/updates.md)
+
+### Umstellung der Mandanten
+
+| Nr | Handoff | wartet auf |
+|---|---|---|
+| u01 | [S2: halde, kern, zirbn](umstellung/u01-s2.md) | Kernel, Frontend, Module Seite + Verkaufen (ohne rechnungen) |
+| u02 | [S3: maschenwerk](umstellung/u02-s3.md) | wie u01 + rechnungen, reklamation, bewertungen |
+| u03 | [S4: kiez, campus-match](umstellung/u03-s4.md) | Kernel, Frontend, Community-Module |
+| u04 | [S1 + alte Skelette löschen](umstellung/u04-s1-aufraeumen.md) | u01–u03 grün |
+
+## Reihenfolge und Threads
+
+1. **Kernel-Basis, ein Thread, nacheinander:** k00 → k01 → k02 → k04 → k03. Ohne Manifest und Host kann kein Modul gebaut werden.
+2. **Danach parallel:**
+   - Thread **Konto + DSGVO:** k05 → k06, k07, k09, k11
+   - Thread **Plattform:** k08, k10, k12, k13, k14
+   - Thread **Frontend:** f01 → f02
+   - Thread **Betrieb:** backup, monitoring, updates (unabhängig vom Kernel)
+3. **Module, sobald k05 und f01 stehen**, je Gruppe ein Thread, Wellen der Reihe nach:
+   - Thread **Seite:** inhalte, web-kit, kontakt, newsletter, später studio
+   - Thread **Verkaufen:** zahlung, rechnungen, guthaben → katalog (nach medien) → bestellung, bewertungen → reklamation
+   - Thread **Community:** profil, benachrichtigungen, moderation, support, orte → chat, matching, board, orgs, spiele (nach guthaben)
+   - Thread **Arbeit:** medien zuerst (katalog, inhalte, profil nutzen es), llm, kalender, suche → automation → mail-eingang, auftraege
+4. **Umstellung:** u01 → u02 → u03, dann u04.
 
 ## Arbeitsweise je Handoff
 
-- Ein logischer Schritt = ein PR, Richtwert ~400 geänderte Zeilen, PRs eines Handoffs als Stack.
-- Pro PR: `npm run typecheck && npm test` grün, CI grün, Review durch frischen Subagent gegen den Handoff, Findings als neue Commits.
-- Gemergt wird nach Prüfung durch Claude (Auftrag von Saos am 07.12.), Squash, Branch löschen.
+- Ein logischer Schritt = ein PR, PRs eines Handoffs als Stack.
+- Pro PR: `npm run typecheck && npm test` grün. CI in myWebLib startet zurzeit nicht (GitHub-Billing), daher lokal belegen und Ausgabe in den PR-Text.
+- Review gegen den Handoff, Findings als neue Commits. Gemergt wird nach Prüfung durch Claude, Squash.
 - `docs/build-log.md` und die `AGENTS.md` des Moduls im selben PR.
 - Scheitert ein Schritt: stoppen und melden.
+
+## Offene Punkte
+
+1. **Ports** zwischen Modulen sind ein Vorschlag (manifest.md), im Chat nicht entschieden.
+2. **Wo läuft das LLM?** Pro Mandant (Nachr. 20), aber nicht im Mandanten-Stack, weil der RAM nicht reicht (umbau-konzept). Eigener Host pro Mandant?
+3. **Was soll der Owner im studio können?** Vorschlag aus Nachr. 43 bestätigen.
+4. **Rechtliches vor Verkauf:** Rechnungs-Pflichtangaben und E-Rechnung, Aufbewahrungsfristen, AI Act Anhang III Nr. 4 und ArbVG § 96/96a für `auftraege`, AI Act Art. 50 für Chatbots.
+5. **PostGIS** (`orte`) braucht `CREATE EXTENSION`, das darf die Modul-Rolle nicht.
+6. Namensregel für Module ändert sich gegenüber #45 (Bindestrich statt Unterstrich), umgesetzt in k02.
+
+## Erzeugt
+
+`module/`, `verbindungen.md` und `beispiele.md` sind aus einem Datensatz erzeugt. Dabei wurde geprüft: jeder genannte Pfad existiert in myWebLib, jedes Snippet existiert in Reusable (Stand `main` nach #42), jedes gehörte Event hat einen Sender, Rechte und Events tragen das Modul-Präfix, `braucht` hat keinen Zyklus.

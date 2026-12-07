@@ -1,0 +1,128 @@
+# Manifest: der Vertrag eines Moduls
+
+Beleg: Chat „Tschobbot-Automatisierung“ Nachr. 27 (Beispiel `rechnungen`), 29 (drei Fragen), 31 (gleicher Aufbau für alle), 33 (Manifest + tenant.json = einzige Wahrheit), 39 (Pflicht/optional aus der Bestandsaufnahme).
+
+Das Manifest beantwortet drei Fragen (Nachr. 29):
+
+1. **Was braucht das Modul?** `braucht`, `nutzt`, `config`, `secrets`
+2. **Was bringt es mit?** `routen`, `migrationen`, `ui`, `events`, `rechte`, `jobs`
+3. **Welche Regeln hält es ein?** `daten`, `export`, `loeschen`, `smoke`
+
+Der Kernel lädt ein Modul nur, wenn alle drei beantwortet sind.
+
+## Felder
+
+| Feld | Pflicht | Inhalt | Beleg |
+|---|---|---|---|
+| `name` | ja | `^[a-z][a-z0-9-]{1,30}$`. Schema und DB-Rolle = Name mit `-` → `_` | Nachr. 27, k02 |
+| `version` | ja | semver | Nachr. 27 |
+| `zweck` | ja | ein Satz, erscheint im Ablaufplan (k03) | Loader #45 (`describe`) |
+| `braucht` | ja, darf leer | Module, die aktiv sein müssen und vorher starten | Nachr. 27 |
+| `nutzt` | nein | Module, die vorher starten, wenn sie aktiv sind | Loader #45 (`uses`) |
+| `config` | nein | zod-Schema der Mandanten-Config | Nachr. 27, 39 (13 von 30) |
+| `rechte` | ja | Liste `<modul>.<aktion>` | Nachr. 39 |
+| `routen` | ja, darf `[]` | Datei mit Routen, jede mit Recht oder `oeffentlich` und zod-Schemas | Nachr. 39 (24 von 30) |
+| `migrationen` | ja, darf `[]` | Ordner mit `NNN.sql` (Migrator #47) | Nachr. 39 (26 von 30) |
+| `ui` | ja | `seiten`, `navigation`, `bloecke`, `layouts`, `admin` | Nachr. 39 (28 von 30), Nachr. 43 (Layouts) |
+| `events` | nein | `sendet`, `hoert`, je mit zod-Payload. Name `<modul>.<ereignis>` | Nachr. 39 (14 von 30) |
+| `daten` | ja | Liste `{tabelle, personenbezug, zweck, aufbewahrung}` oder `'keine'`. Ohne `daten` lädt das Modul nicht | Nachr. 27, 39 (21 von 30) |
+| `export` | wenn `daten` ≠ `'keine'` | `(personId) => Promise<Daten>` (Art. 15) | Nachr. 19, 27 |
+| `loeschen` | wenn `daten` ≠ `'keine'` | `(personId) => Promise<void>` (Art. 17), bei `aufbewahrung: 'gesetzlich'` nur pseudonymisieren/sperren | Nachr. 19, 27 |
+| `smoke` | ja | Selbsttest nach dem Deploy, rot = Deploy fehlgeschlagen | Nachr. 27 |
+| `secrets` | nein | Namen von Umgebungsvariablen, der Kernel prüft beim Start | Nachr. 39 (neues Feld) |
+| `jobs` | nein | Queue-Jobs und Cron, laufen über pg-boss im Kernel | Nachr. 39 (neues Feld), Nachr. 45 |
+| `ports` | nein | **Vorschlag, nicht im Chat entschieden:** synchrone Funktionen für andere Module | siehe unten |
+
+Was nur ein Modul braucht, gehört ins Modul, nicht ins Manifest (Nachr. 37).
+
+## Schema (Entwurf für k02)
+
+```ts
+const Name = z.string().regex(/^[a-z][a-z0-9-]{1,30}$/);
+const Recht = z.string().regex(/^[a-z][a-z0-9-]*\.[a-z_]+$/);
+const Daten = z.union([
+  z.literal('keine'),
+  z.array(z.object({
+    tabelle: z.string(),
+    personenbezug: z.array(z.string()).min(1),
+    zweck: z.string().min(1),
+    aufbewahrung: z.union([z.literal('gesetzlich'), z.literal('bis-loeschung'), z.object({ tage: z.number().int().positive() })]),
+  })).min(1),
+]);
+
+export const Manifest = z.object({
+  name: Name,
+  version: z.string(),
+  zweck: z.string().min(1),
+  braucht: z.array(Name),
+  nutzt: z.array(Name).default([]),
+  config: z.instanceof(z.ZodType).optional(),
+  rechte: z.array(Recht),
+  routen: z.union([z.string(), z.tuple([])]),
+  migrationen: z.union([z.string(), z.tuple([])]),
+  ui: z.object({ seiten: z.string().optional(), navigation: z.array(z.object({ label: z.string(), pfad: z.string(), recht: Recht.optional() })).default([]),
+                 bloecke: z.string().optional(), layouts: z.string().optional(), admin: z.string().optional() }),
+  events: z.object({ sendet: z.record(z.instanceof(z.ZodType)), hoert: z.array(z.string()) }).optional(),
+  daten: Daten,
+  export: z.function().optional(),
+  loeschen: z.function().optional(),
+  smoke: z.string(),
+  secrets: z.array(z.string().regex(/^[A-Z][A-Z0-9_]*$/)).default([]),
+  jobs: z.string().optional(),
+}).superRefine((m, ctx) => {
+  // export/loeschen Pflicht bei Personendaten; Rechte und Events mit eigenem Präfix
+});
+
+export const defineModul = (m: z.input<typeof Manifest>) => m;
+```
+
+## tenant.json
+
+Pro Mandant eine Datei: welche Module an sind und wie sie eingestellt sind (Nachr. 31, 33).
+
+```json
+{ "module": { "rechnungen": { "zahlungszielTage": 30 }, "mail-eingang": {}, "kalender": {} } }
+```
+
+Ein Modul ist aktiv, wenn es als Schlüssel in `module` steht. Der Wert wird gegen `config` geprüft.
+
+## Was der Kernel beim Start macht (Nachr. 27)
+
+1. Manifeste aller vorhandenen Module gegen `Manifest` prüfen.
+2. `tenant.json` lesen, Config je Modul gegen dessen zod-Schema prüfen, `secrets` prüfen.
+3. Reihenfolge aus `braucht`/`nutzt` berechnen (Loader #45, Kahn, Gleichstand alphabetisch).
+4. Migrationen je Modul (Migrator #47, eigenes Schema und eigene Rolle).
+5. Routen einhängen, jede an ihr Recht gebunden.
+6. Events verbinden, Jobs und Cron anmelden.
+7. UI: Navigation, Seiten, Blöcke, Layouts aller aktiven Module zusammenführen.
+8. DSGVO: `daten` sammeln → Verarbeitungsverzeichnis, Export, Löschung.
+9. Ablaufplan schreiben (k03).
+10. Nach dem Deploy: alle `smoke` ausführen.
+
+## Was ein Modul vom Kernel bekommt (`ctx`)
+
+| | Zweck | Handoff |
+|---|---|---|
+| `ctx.db` | Pool als Modul-Rolle, `search_path` = eigenes Schema, `tx(userId, fn)` | #47 (fertig) |
+| `ctx.config` | geprüfte Config aus tenant.json | k02 |
+| `ctx.events` | `senden(name, payload)`, Hörer aus Manifest | k04 |
+| `ctx.jobs` | pg-boss, Jobnamen `<modul>.<job>` | k04 |
+| `ctx.ports` | synchrone Aufrufe anderer Module (Vorschlag) | k04 |
+| `ctx.mail` | `senden(vorlage, an, daten)` | k10 |
+| `ctx.echtzeit` | `an(userId \| rolle, event, daten)` per SSE | k08 |
+| `ctx.audit` | `log(aktion, ziel, details)` | k07 |
+| `ctx.einstellungen` | Laufzeit-Einstellungen per Whitelist | k09 |
+| `ctx.log` | strukturiertes Log mit Modulname | k01 |
+
+## Ports (Vorschlag)
+
+Events reichen nicht, wenn ein Modul sofort eine Antwort braucht: `bestellung` muss beim Checkout den Preis aus `katalog` lesen und eine Zahlung bei `zahlung` starten. Ohne Port müsste `bestellung` die Tabellen von `katalog` lesen, und das verbietet die Schema-Trennung (#47).
+
+Vorschlag: Ein Modul meldet Funktionen in `ports` an (zod für Ein- und Ausgabe). Der Kernel reicht sie als `ctx.ports.katalog.preis(...)` durch, nur an Module, die `katalog` in `braucht` oder `nutzt` haben. Vorbild: yb-java Code-Ports (`ModuleContext.java`). Liste der bisher geplanten Ports: [verbindungen.md](verbindungen.md#ports-synchron-vorschlag).
+
+## Regeln
+
+- Kein Modul importiert ein anderes (Strukturtest).
+- Tabellen nur im eigenen Schema. Andere Module über Port, Event oder Snapshot (`snapshot-statt-fremdschluessel`, Nachr. 39 Punkt 4).
+- Der Kernel besitzt `users`. Module speichern die ID.
+- Jedes Modul bringt seine Admin-Seiten, seinen Export und seine Löschung selbst mit (Nachr. 39 Punkt 3, Nachr. 41).

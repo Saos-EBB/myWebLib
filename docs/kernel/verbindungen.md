@@ -1,0 +1,174 @@
+# Module und ihre Verbindungen
+
+Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. `nutzt` = optional. Events laufen nur über den Kernel, kein Modul importiert ein anderes.
+
+## Übersicht
+
+| Modul | Gruppe | Welle | braucht | nutzt | sendet | hört |
+|---|---|---|---|---|---|---|
+| [`inhalte`](module/inhalte.md) | Seite und Inhalt | 1 | – | `medien` | `inhalte.seite_geaendert` | `studio.freigegeben` |
+| [`web-kit`](module/web-kit.md) | Seite und Inhalt | 1 | – | – | – | – |
+| [`kontakt`](module/kontakt.md) | Seite und Inhalt | 1 | – | – | `kontakt.anfrage_eingegangen`, `kontakt.angebot_angenommen` | – |
+| [`newsletter`](module/newsletter.md) | Seite und Inhalt | 1 | – | – | `newsletter.angemeldet` | – |
+| [`katalog`](module/katalog.md) | Verkaufen | 2 | `medien` | – | `katalog.produkt_geaendert`, `katalog.bestand_niedrig` | `bestellung.aufgegeben` |
+| [`bestellung`](module/bestellung.md) | Verkaufen | 3 | `katalog`, `zahlung` | – | `bestellung.aufgegeben`, `bestellung.bezahlt`, `bestellung.versendet`, `bestellung.storniert` | `zahlung.eingegangen`, `zahlung.erstattet` |
+| [`zahlung`](module/zahlung.md) | Verkaufen | 1 | – | – | `zahlung.eingegangen`, `zahlung.fehlgeschlagen`, `zahlung.erstattet`, `zahlung.abo_geaendert` | `reklamation.erstattung_angefordert` |
+| [`rechnungen`](module/rechnungen.md) | Verkaufen | 1 | – | – | `rechnungen.erstellt` | `bestellung.bezahlt`, `auftraege.abgeschlossen` |
+| [`reklamation`](module/reklamation.md) | Verkaufen | 4 | `bestellung` | `medien` | `reklamation.eroeffnet`, `reklamation.erstattung_angefordert` | `zahlung.erstattet` |
+| [`bewertungen`](module/bewertungen.md) | Verkaufen | 3 | `katalog` | `moderation` | `bewertungen.eingegangen` | – |
+| [`guthaben`](module/guthaben.md) | Verkaufen | 1 | – | `zahlung` | `guthaben.gebucht` | `zahlung.eingegangen` |
+| [`profil`](module/profil.md) | Community | 1 | – | `medien`, `orte` | `profil.geaendert` | `konto.geloescht` |
+| [`chat`](module/chat.md) | Community | 2 | `profil` | `moderation`, `medien` | `chat.nachricht_gesendet`, `chat.gemeldet` | `konto.geloescht`, `moderation.gesperrt` |
+| [`benachrichtigungen`](module/benachrichtigungen.md) | Community | 1 | – | – | – | `chat.nachricht_gesendet`, `matching.treffer`, `support.antwort`, `board.antwort` |
+| [`matching`](module/matching.md) | Community | 2 | `profil` | `orte` | `matching.treffer` | `konto.geloescht`, `moderation.gesperrt` |
+| [`board`](module/board.md) | Community | 2 | `profil` | `moderation`, `orte` | `board.antwort`, `board.gemeldet` | `konto.geloescht` |
+| [`orgs`](module/orgs.md) | Community | 2 | `profil` | – | `orgs.mitglied_hinzugefuegt` | `konto.geloescht` |
+| [`moderation`](module/moderation.md) | Community | 1 | – | – | `moderation.gesperrt` | `chat.gemeldet`, `board.gemeldet`, `bewertungen.eingegangen` |
+| [`support`](module/support.md) | Community | 1 | – | – | `support.antwort` | `konto.geloescht` |
+| [`orte`](module/orte.md) | Community | 1 | – | – | – | – |
+| [`spiele`](module/spiele.md) | Community | 2 | `profil`, `guthaben` | – | `spiele.badge_verliehen` | `konto.geloescht` |
+| [`medien`](module/medien.md) | Arbeit und Automatisierung | 1 | – | – | `medien.hochgeladen` | `konto.geloescht` |
+| [`llm`](module/llm.md) | Arbeit und Automatisierung | 1 | – | – | `llm.missbrauch_verdacht` | – |
+| [`automation`](module/automation.md) | Arbeit und Automatisierung | 2 | `llm` | – | `automation.eingestuft`, `automation.aktion` | `mail-eingang.eingegangen`, `kontakt.anfrage_eingegangen` |
+| [`mail-eingang`](module/mail-eingang.md) | Arbeit und Automatisierung | 3 | `automation` | – | `mail-eingang.eingegangen`, `mail-eingang.entwurf_erstellt` | `automation.aktion` |
+| [`kalender`](module/kalender.md) | Arbeit und Automatisierung | 1 | – | – | `kalender.termin_angelegt`, `kalender.erinnerung` | `automation.aktion` |
+| [`auftraege`](module/auftraege.md) | Arbeit und Automatisierung | 3 | `automation` | `kalender` | `auftraege.zugewiesen`, `auftraege.abgeschlossen`, `auftraege.engpass` | `automation.eingestuft` |
+| [`suche`](module/suche.md) | Arbeit und Automatisierung | 1 | – | – | – | `katalog.produkt_geaendert`, `inhalte.seite_geaendert`, `board.antwort` |
+| [`studio`](module/studio.md) | Owner | 2 | `inhalte` | `medien` | `studio.freigegeben` | – |
+
+Welle = Bauwelle: Welle 1 braucht nur den Kernel, Welle 2 braucht ein Modul aus Welle 1 usw.
+
+## Abhängigkeiten (braucht durchgezogen, nutzt gepunktet)
+
+```mermaid
+graph LR
+  kernel((Kernel))
+  subgraph Seite_und_Inhalt["Seite und Inhalt"]
+    inhalte[inhalte]
+    web_kit[web-kit]
+    kontakt[kontakt]
+    newsletter[newsletter]
+  end
+  subgraph Verkaufen["Verkaufen"]
+    katalog[katalog]
+    bestellung[bestellung]
+    zahlung[zahlung]
+    rechnungen[rechnungen]
+    reklamation[reklamation]
+    bewertungen[bewertungen]
+    guthaben[guthaben]
+  end
+  subgraph Community["Community"]
+    profil[profil]
+    chat[chat]
+    benachrichtigungen[benachrichtigungen]
+    matching[matching]
+    board[board]
+    orgs[orgs]
+    moderation[moderation]
+    support[support]
+    orte[orte]
+    spiele[spiele]
+  end
+  subgraph Arbeit_und_Automatisierung["Arbeit und Automatisierung"]
+    medien[medien]
+    llm[llm]
+    automation[automation]
+    mail_eingang[mail-eingang]
+    kalender[kalender]
+    auftraege[auftraege]
+    suche[suche]
+  end
+  subgraph Owner["Owner"]
+    studio[studio]
+  end
+  medien -.-> inhalte
+  medien --> katalog
+  katalog --> bestellung
+  zahlung --> bestellung
+  bestellung --> reklamation
+  medien -.-> reklamation
+  katalog --> bewertungen
+  moderation -.-> bewertungen
+  zahlung -.-> guthaben
+  medien -.-> profil
+  orte -.-> profil
+  profil --> chat
+  moderation -.-> chat
+  medien -.-> chat
+  profil --> matching
+  orte -.-> matching
+  profil --> board
+  moderation -.-> board
+  orte -.-> board
+  profil --> orgs
+  profil --> spiele
+  guthaben --> spiele
+  llm --> automation
+  automation --> mail_eingang
+  automation --> auftraege
+  kalender -.-> auftraege
+  inhalte --> studio
+  medien -.-> studio
+```
+
+## Event-Fluss
+
+| Event | sendet | hören |
+|---|---|---|
+| `konto.angelegt` | Kernel (k05) | – |
+| `konto.geloescht` | Kernel (k05) | `profil`, `chat`, `matching`, `board`, `orgs`, `support`, `spiele`, `medien` |
+| `inhalte.seite_geaendert` | `inhalte` | `suche` |
+| `kontakt.anfrage_eingegangen` | `kontakt` | `automation` |
+| `kontakt.angebot_angenommen` | `kontakt` | – |
+| `newsletter.angemeldet` | `newsletter` | – |
+| `katalog.produkt_geaendert` | `katalog` | `suche` |
+| `katalog.bestand_niedrig` | `katalog` | – |
+| `bestellung.aufgegeben` | `bestellung` | `katalog` |
+| `bestellung.bezahlt` | `bestellung` | `rechnungen` |
+| `bestellung.versendet` | `bestellung` | – |
+| `bestellung.storniert` | `bestellung` | – |
+| `zahlung.eingegangen` | `zahlung` | `bestellung`, `guthaben` |
+| `zahlung.fehlgeschlagen` | `zahlung` | – |
+| `zahlung.erstattet` | `zahlung` | `bestellung`, `reklamation` |
+| `zahlung.abo_geaendert` | `zahlung` | – |
+| `rechnungen.erstellt` | `rechnungen` | – |
+| `reklamation.eroeffnet` | `reklamation` | – |
+| `reklamation.erstattung_angefordert` | `reklamation` | `zahlung` |
+| `bewertungen.eingegangen` | `bewertungen` | `moderation` |
+| `guthaben.gebucht` | `guthaben` | – |
+| `profil.geaendert` | `profil` | – |
+| `chat.nachricht_gesendet` | `chat` | `benachrichtigungen` |
+| `chat.gemeldet` | `chat` | `moderation` |
+| `matching.treffer` | `matching` | `benachrichtigungen` |
+| `board.antwort` | `board` | `benachrichtigungen`, `suche` |
+| `board.gemeldet` | `board` | `moderation` |
+| `orgs.mitglied_hinzugefuegt` | `orgs` | – |
+| `moderation.gesperrt` | `moderation` | `chat`, `matching` |
+| `support.antwort` | `support` | `benachrichtigungen` |
+| `spiele.badge_verliehen` | `spiele` | – |
+| `medien.hochgeladen` | `medien` | – |
+| `llm.missbrauch_verdacht` | `llm` | – |
+| `automation.eingestuft` | `automation` | `auftraege` |
+| `automation.aktion` | `automation` | `mail-eingang`, `kalender` |
+| `mail-eingang.eingegangen` | `mail-eingang` | `automation` |
+| `mail-eingang.entwurf_erstellt` | `mail-eingang` | – |
+| `kalender.termin_angelegt` | `kalender` | – |
+| `kalender.erinnerung` | `kalender` | – |
+| `auftraege.zugewiesen` | `auftraege` | – |
+| `auftraege.abgeschlossen` | `auftraege` | `rechnungen` |
+| `auftraege.engpass` | `auftraege` | – |
+| `studio.freigegeben` | `studio` | `inhalte` |
+
+## Ports (synchron, Vorschlag)
+
+Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Bisher in den Handoffs genannt:
+
+- `guthaben.abbuchen`
+- `kalender.verfuegbar`
+- `katalog.preis`
+- `llm.einstufen`
+- `moderation.text_pruefen`
+- `orte.im_umkreis`
+- `profil.snapshot`
+- `zahlung.starten`

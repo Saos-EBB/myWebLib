@@ -1,0 +1,116 @@
+# Modul `bestellung`
+
+Gruppe: Verkaufen · Bauwelle 3 · Beleg: Nachr. 41 (#4, #6): „Rabatt geht in bestellung auf“
+
+Warenkorb, Checkout (Gast und Konto), Rabattcodes, Bestellstatus, Versand.
+
+## Abhängigkeiten
+
+- braucht: `katalog`, `zahlung`
+- nutzt, wenn aktiv: –
+- wird gebraucht von: `reklamation`
+- Kernel-Dienste: `ctx.db`, `ctx.events`, `ctx.audit`, `ctx.jobs`, `ctx.mail`
+
+## Manifest (Entwurf)
+
+```ts
+export default defineModul({
+  name: 'bestellung',
+  version: '0.1.0',
+  zweck: 'Warenkorb, Checkout (Gast und Konto), Rabattcodes, Bestellstatus, Versand.',
+  braucht: ['katalog', 'zahlung'],
+  nutzt: [],
+  config: z.object({ /* Gast-Checkout an/aus, Versandarten, Verfallszeit */ }),
+  rechte: ['bestellung.verwalten', 'bestellung.rabatte'],
+  routen: './routen.ts',
+  migrationen: './sql/',
+  ui: { seiten: './ui/seiten', navigation: [/* … */] },
+  events: { sendet: ['bestellung.aufgegeben', 'bestellung.bezahlt', 'bestellung.versendet', 'bestellung.storniert'], hoert: ['zahlung.eingegangen', 'zahlung.erstattet'] },
+  daten: [
+    { tabelle: 'bestellungen', personenbezug: 'name, email, telefon, liefer-/rechnungsadresse', zweck: 'Vertragserfüllung', aufbewahrung: 'gesetzlich (Frist im PR mit Quelle belegen)' },
+  ],
+  export: (personId) => …,
+  loeschen: (personId) => …,
+  jobs: './jobs.ts', // unbezahlte Bestellungen verfallen lassen; Nachfass-Mail (einmalig)
+  smoke: './smoke.ts',
+});
+```
+
+## Bringt mit
+
+**Routen**
+- POST /api/bestellung/checkout (öffentlich)
+- GET /api/bestellung/:token (Gast-Link)
+- GET /api/bestellung (bestellung.verwalten)
+- POST /api/bestellung/:id/versendet
+
+**Tabellen** (Schema `bestellung`)
+- bestellungen
+- positionen (Snapshot: Name, Preis, Steuer)
+- rabattcodes
+
+**UI:** Warenkorb, Checkout, Bestellstatus, Admin: Bestellungen, Rabatte
+
+**Config (zod):** Gast-Checkout an/aus, Versandarten, Verfallszeit
+
+## Personendaten
+
+| Tabelle | Personenbezug | Zweck | Aufbewahrung |
+|---|---|---|---|
+| bestellungen | name, email, telefon, liefer-/rechnungsadresse | Vertragserfüllung | gesetzlich (Frist im PR mit Quelle belegen) |
+
+## Events
+
+Sendet:
+- `bestellung.aufgegeben` → `katalog`
+- `bestellung.bezahlt` → `rechnungen`
+- `bestellung.versendet` → noch kein Hörer
+- `bestellung.storniert` → noch kein Hörer
+
+Hört:
+- `zahlung.eingegangen` ← `zahlung`
+- `zahlung.erstattet` ← `zahlung`
+
+## Jobs und Secrets
+
+- Jobs: unbezahlte Bestellungen verfallen lassen; Nachfass-Mail (einmalig)
+- Secrets: –
+
+## Quelle heute
+
+- `skeletons/s3-shop/backend/src/modules/core/shop/shop-checkout.service.ts`
+- `skeletons/s3-shop/backend/src/modules/core/shop/shop-orders.service.ts`
+- `skeletons/s3-shop/backend/src/modules/core/shop/shop-orders-admin.service.ts`
+- `skeletons/s3-shop/backend/src/modules/core/shop/shop-discount.ts`
+- `skeletons/s3-shop/backend/src/modules/core/shop/shop-fulfillment.ts`
+- `skeletons/s3-shop/backend/src/modules/core/shop/shop-order-token.ts`
+- `skeletons/s3-shop/backend/src/modules/core/shop/shop-risk.ts`
+- `skeletons/s3-shop/backend/src/modules/core/shop/shop-follow-up.service.ts`
+- `skeletons/s2-product/api/src/shop.service.ts (Gast-Kasse)`
+
+Snippets aus Reusable:
+- [`idempotency-keys-fuer-zahlungsaufrufe`](https://github.com/Saos-EBB/Reusable/tree/main/backend/zahlung/idempotency-keys-fuer-zahlungsaufrufe)
+- [`sql-guarded-statusuebergang`](https://github.com/Saos-EBB/Reusable/tree/main/db/sperren-nebenlaeufigkeit/sql-guarded-statusuebergang)
+- [`cent-verteilung-groesster-rest`](https://github.com/Saos-EBB/Reusable/tree/main/algorithmen/zahlen-statistik/cent-verteilung-groesster-rest)
+- [`snapshot-statt-fremdschluessel`](https://github.com/Saos-EBB/Reusable/tree/main/architektur/entscheidungen/snapshot-statt-fremdschluessel)
+- [`nachfass-cron-ohne-doppelte-aktionen`](https://github.com/Saos-EBB/Reusable/tree/main/backend/queues-jobs/nachfass-cron-ohne-doppelte-aktionen)
+
+## PR-Schritte
+
+1. Manifest + Tabellen + Statusautomat
+2. Checkout mit Preis über Port aus katalog, Zahlung über Port aus zahlung
+3. Rabattcodes
+4. Admin + Versand + Nachfass-Job
+5. S2-Gastkasse und S3-Checkout ersetzen
+
+## Abnahme
+
+- Manifest wird vom Kernel geladen, `smoke` grün, `npm run typecheck && npm test` grün
+- Tabellen nur im eigenen Schema, kein Import aus anderen Modulen (Strukturtest k02)
+- Doppelter Checkout mit gleichem Idempotency-Key = eine Bestellung
+- Statuswechsel nur entlang der Übergangstabelle
+- Rabatt-Rundung verteilt Cent ohne Verlust
+
+## Offen
+
+- Aufbewahrungsfrist mit Rechtsquelle belegen

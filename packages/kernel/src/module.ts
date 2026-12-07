@@ -1,11 +1,11 @@
 /**
  * Vertrag eines Kernel-Moduls. Vorbild: yb-java kernel/.../module/Module.java.
- * Der Teil für Nest (nest(ctx)) kommt mit H01 PR 3, hier nur die Metadaten, die der Loader braucht.
+ * Wird mit k02 durch das Manifest (defineModul) ersetzt, hier nur die Metadaten, die der Loader braucht.
  */
 export interface ModuleMeta {
   /** ^[a-z][a-z0-9_]{1,30}$: wird Schema, Rolle und Ordnername. */
   readonly name: string;
-  /** Ein Satz, was das Modul tut (für den Ablaufplan, H02). */
+  /** Ein Satz, was das Modul tut (für den Ablaufplan, k03). */
   readonly describe: string;
   /** Pflicht: müssen aktiv sein und starten vorher. */
   readonly requires?: readonly string[];

@@ -1,8 +1,8 @@
 # @mylib/kernel
 
-Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, Handoff `docs/kernel/h01-kernel-basis.md`.
+Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand H01 PR 2: Loader, Migrator, DB-Zugang pro Modul. Kontext und Nest-Host folgen (PR 3).
+Stand: Loader, Migrator, DB-Zugang pro Modul. Host auf node:http (k01) und Manifest (k02) folgen.
 
 ## Loader (`src/loader.ts`)
 - `ModuleMeta`: `name` (`^[a-z][a-z0-9_]{1,30}$`, nicht reserviert: `kernel`, `public`, `information_schema`, `postgres`, `mylib_*`-Rollen, alles mit `pg_`), `describe` (Pflicht), `requires`, `uses`.
