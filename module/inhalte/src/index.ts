@@ -103,7 +103,7 @@ export default defineModul({
   rechte: ["inhalte.bearbeiten"],
   routen,
   migrationen: join(__dirname, "..", "sql"),
-  ui: {},
+  ui: { bloecke: "./ui/bloecke" },
   events: { sendet: { "inhalte.seite_geaendert": SeiteGeaendert } },
   // Seiten enthalten keine Personendaten (Handoff): kein export/loeschen nötig.
   daten: "keine",

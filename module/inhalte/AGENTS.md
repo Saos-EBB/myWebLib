@@ -1,17 +1,21 @@
 # @mylib/modul-inhalte
 
-Seiten aus Blöcken. Handoff: `docs/kernel/module/inhalte.md`. Stand: Schritt 1 (Manifest, Tabelle, Block-Schemas, Speichern).
+Seiten aus Blöcken. Handoff: `docs/kernel/module/inhalte.md`. Stand: Schritt 1 (Manifest, Tabelle, Block-Schemas, Speichern), Schritt 3 (Block-Renderer).
 
 - Manifest: `src/index.ts` (`export default defineModul`). Schema/Rolle `inhalte`, Migrationen in `sql/`, Recht `inhalte.bearbeiten`, Event `inhalte.seite_geaendert { pfad, version, veroeffentlicht }`.
 - Block = `{ typ: "inhalte.<name>", daten }`, das Format der Block-Registry (`packages/web/src/bloecke.tsx`, f02). Typen (`src/bloecke.ts`, ein zod-Schema je Typ für `daten`, alle `strict`): `inhalte.text`, `inhalte.bild`, `inhalte.galerie`, `inhalte.speisekarte`, `inhalte.buehne3d`. Neuer Typ = neues Schema in `BLOCK_SCHEMAS` + Beispiel im Test. `bloeckeSchema(erlaubt)` lehnt unbekannte und vom Mandanten nicht erlaubte Typen mit Fehler am Feld `typ` ab, Datenfehler unter `daten.…`.
 - Bilder: `src` nur Pfad unter `/` oder `https://…/`, ohne Anführungszeichen und `<>` (landet später im SSR-HTML).
 - Config (`tenant.module.inhalte`): `startseite` (Standard `start`), `bloecke` (volle Typnamen, Standard alle).
 - Routen: `PUT /api/inhalte/seiten/:pfad` (anlegen/ersetzen, Version +1, Event in derselben tx), `GET /api/inhalte/admin/seiten` und `…/:pfad` (auch Unveröffentlichtes). Alle mit `inhalte.bearbeiten`.
+- Renderer (`ui/bloecke.tsx`, `ui.bloecke` im Manifest): ein `BlockDef` je Typ für die Block-Registry aus f02. Test prüft: für jeden Backend-Typ genau ein Renderer. CSS in `css/inhalte.css`, nur Tokens (Token-Lint läuft in `npm test`); die App bindet sie ein.
+- UI wird mit `tsconfig.ui.json` (jsx, DOM) geprüft und nach `dist/ui` gebaut, Tests mit `react-dom/server`.
+- 3D-Bühne: das Modul rendert nur Canvas (`data-szene`, `aria-label`) und Schritte (`data-schritt`). Die Szene ist Mandanten-Code und wird von der App angehängt; sie setzt `data-bereit` am Block, sonst ist der Canvas versteckt und nur der Text sichtbar.
 - `pfad` ist ein Segment `^[a-z0-9][a-z0-9-]{0,79}$` (Router kennt keine mehrteiligen Parameter).
 - Keine Personendaten (`daten: "keine"`), darum kein `export`/`loeschen`.
 - Tests: `npm test -w module/inhalte`, gegen Postgres mit `KERNEL_TEST_PG` (nutzt `@mylib/kernel/dist/testdb`).
 
 Noch nicht:
+- Speisekarte ohne Filter (Kategorie/Allergen wie S1-Pizzeria), Hero mit Fotos als eigener Block: wenn ein Mandant es braucht.
 - `nutzt: ["medien"]`: der Kernel lehnt unbekannte Namen in `nutzt` ab, kommt sobald `medien` gemergt ist.
 - `hoert: studio.freigegeben`: studio ist Welle 2 und nicht bestätigt.
 - `ctx.audit` (k07) für Änderungen: eigener PR nach k07.
