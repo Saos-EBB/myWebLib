@@ -109,7 +109,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   // 1. Manifeste
   // Gehören zum Kernel: immer aktiv, starten zuerst, ihr Name ist für Module gesperrt. Config optional in tenant.json.
   let rechte: ReadonlySet<string> = new Set();
-  const KERNEL_MODULE: readonly ModulManifest<any>[] = [kontoModul({ env, alleRechte: () => rechte }), dsgvoModul()];
+  const KERNEL_MODULE: readonly ModulManifest<any>[] = [kontoModul({ env, alleRechte: () => rechte }), dsgvoModul({ module: () => geladen })];
   const kernelNamen = new Set(KERNEL_MODULE.map((m) => m.name));
   for (const m of opt.manifeste) {
     const name = (m as { name?: unknown }).name;

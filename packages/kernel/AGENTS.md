@@ -31,7 +31,9 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 
 ## DSGVO (`src/dsgvo/`, `db/dsgvo/`, Handoff k06)
 - Kernel-Modul `dsgvo` (eigenes Schema/Rolle), immer geladen nach `konto`. Testrollen `konto`, `dsgvo` legt `testDb` selbst an.
+- `dsgvoModul({ module })` bekommt die geladenen Module (Getter), um deren `export`/`loeschen` zu rufen.
 - Einwilligungen: `konto`-unabhängige Tabelle `dsgvo.einwilligungen` (nutzer_id, zweck, version, erteilt, zeit), nur anhängen (Rolle hat kein UPDATE). `GET /api/dsgvo/einwilligungen` = neueste Zeile je Zweck, `POST { zweck, version, erteilt }` (angemeldet).
+- Export (Art. 15): `POST /api/dsgvo/export` (angemeldet, 5/h) legt einen Auftrag an und schickt Job `export`; ein wartender je Nutzer. Der Job ruft `export(personId, ctx)` jedes Moduls mit Personendaten (Startreihenfolge) und packt `LIESMICH.txt` + `<modul>.json` in ein ZIP (`src/dsgvo/zip.ts`, Deflate, ohne Paket). `GET /api/dsgvo/export` (Liste), `GET /api/dsgvo/export/:id` (ZIP, nur eigener, 7 Tage). Job `exporte-aufraeumen` 03:37. Mail mit Link fehlt bis k10.
 
 ## Ablaufplan (`src/ablaufplan.ts`, Handoff k03)
 - `ladeKernel` erzeugt `kernel.ablaufplan` ({ markdown, mermaid }) aus den geladenen Modulen: Startreihenfolge mit Grund, Rechte, Routen, Jobs, Secrets, Event-Fluss (ohne Hörer / ohne Sender markiert), Personendaten, Graph.

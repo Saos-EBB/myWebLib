@@ -4,6 +4,8 @@ import { Antwort, type Nutzer } from "../http/host";
 import { HttpFehler } from "../http/fehler";
 import { defineModul, type ModulKontext } from "../manifest";
 import { join } from "node:path";
+import type { ModulManifest } from "../manifest";
+import { zip } from "./zip";
 
 /**
  * DSGVO-Grundgerüst (Handoff k06), Kernel-Modul `dsgvo`: Einwilligungen; später Export (Art. 15), Löschung (Art. 17)
@@ -27,7 +29,41 @@ export const Einwilligung = z.object({
   erteilt: z.boolean(),
 }).strict();
 
-export function dsgvoModul() {
+/** Was der Export über die geladenen Module wissen muss (kommt aus ladeKernel). */
+export interface DsgvoModulInfo {
+  readonly manifest: ModulManifest<any>;
+  readonly kontext: ModulKontext<any>;
+}
+export interface DsgvoOptionen {
+  /** Alle geladenen Module in Startreihenfolge (steht erst nach dem Laden fest). */
+  readonly module: () => readonly DsgvoModulInfo[];
+}
+
+export const EXPORT_TAGE = 7;
+
+/** Ruft export(personId) jedes Moduls mit Personendaten und packt je Modul eine JSON-Datei ins ZIP. */
+export async function sammleExport(module: readonly DsgvoModulInfo[], nutzerId: string, jetzt = new Date()): Promise<Buffer> {
+  const dateien = [];
+  const inhalt: string[] = [];
+  for (const { manifest: m, kontext } of module) {
+    if (m.daten === "keine" || !m.export) continue;
+    const daten = await m.export(nutzerId, kontext);
+    dateien.push({ name: `${m.name}.json`, inhalt: Buffer.from(JSON.stringify(daten, null, 2) + "\n") });
+    inhalt.push(`- ${m.name}.json: ${m.zweck} Tabellen: ${m.daten.map((d) => d.tabelle).join(", ")}`);
+  }
+  const liesmich = [
+    "Auskunft nach Art. 15 DSGVO",
+    `Erstellt: ${jetzt.toISOString()}`,
+    `Person: ${nutzerId}`,
+    "",
+    "Je Modul eine Datei mit allen dort gespeicherten Daten zu dieser Person:",
+    ...inhalt,
+    "",
+  ].join("\n");
+  return zip([{ name: "LIESMICH.txt", inhalt: Buffer.from(liesmich) }, ...dateien], jetzt);
+}
+
+export function dsgvoModul(opt: DsgvoOptionen) {
   return defineModul({
     name: DSGVO,
     version: "0.1.0",
@@ -36,14 +72,47 @@ export function dsgvoModul() {
     rechte: [],
     migrationen: join(__dirname, "../../db/dsgvo"),
     ui: {},
+    jobs: {
+      export: {
+        versuche: 3,
+        handler: async (d, ctx) => {
+          const { id } = z.object({ id: z.uuid() }).parse(d);
+          const auftrag = (await db(ctx).tx(null, (c) => c.query<{ nutzer_id: string; status: string }>(
+            "SELECT nutzer_id, status FROM exporte WHERE id = $1", [id]))).rows[0];
+          // Mindestens einmal zugestellt: was schon fertig ist, nicht nochmal.
+          if (!auftrag || auftrag.status !== "wartet") return;
+          try {
+            const datei = await sammleExport(opt.module(), auftrag.nutzer_id);
+            await db(ctx).tx(auftrag.nutzer_id, (c) => c.query(
+              `UPDATE exporte SET status = 'fertig', datei = $2, fertig = now(), ablauf = now() + make_interval(days => $3)
+                WHERE id = $1 AND status = 'wartet'`, [id, datei, EXPORT_TAGE]));
+            ctx.log("info", "DSGVO-Export fertig", { auftrag: id, bytes: datei.length });
+          } catch (e) {
+            ctx.log("error", "DSGVO-Export fehlgeschlagen", { auftrag: id, fehler: (e as Error).message });
+            await db(ctx).tx(auftrag.nutzer_id, (c) => c.query(
+              "UPDATE exporte SET status = 'fehler', fehler = $2 WHERE id = $1 AND status = 'wartet'", [id, (e as Error).message.slice(0, 500)]));
+          }
+        },
+      },
+      "exporte-aufraeumen": {
+        cron: "37 3 * * *",
+        handler: async (_d, ctx) => { await db(ctx).tx(null, (c) => c.query("DELETE FROM exporte WHERE ablauf <= now() OR erstellt < now() - interval '30 days'")); },
+      },
+    },
     daten: [
+      { tabelle: "exporte", personenbezug: ["nutzer_id", "Export aller Personendaten (ZIP)"], zweck: "Auskunft nach Art. 15", aufbewahrung: { tage: 30 } },
       { tabelle: "einwilligungen", personenbezug: ["nutzer_id", "Zweck", "Version", "Zeitpunkt"], zweck: "Nachweis von Einwilligungen (Art. 7 Abs. 1)", aufbewahrung: "bis-loeschung" },
     ],
     export: async (id, ctx) => ({
       einwilligungen: (await db(ctx).tx(id, (c) => c.query(
         "SELECT zweck, version, erteilt, zeit FROM einwilligungen WHERE nutzer_id = $1 ORDER BY id", [id]))).rows,
     }),
-    loeschen: async (id, ctx) => { await db(ctx).tx(id, (c) => c.query("DELETE FROM einwilligungen WHERE nutzer_id = $1", [id])); },
+    loeschen: async (id, ctx) => {
+      await db(ctx).tx(id, async (c) => {
+        await c.query("DELETE FROM einwilligungen WHERE nutzer_id = $1", [id]);
+        await c.query("DELETE FROM exporte WHERE nutzer_id = $1", [id]);
+      });
+    },
     smoke: async (ctx) => { await ctx.db?.tx(null, (c) => c.query("SELECT 1 FROM einwilligungen LIMIT 1")); },
     routen: (ctx) => [
       {
@@ -64,6 +133,42 @@ export function dsgvoModul() {
             "INSERT INTO einwilligungen (nutzer_id, zweck, version, erteilt) VALUES ($1, $2, $3, $4) RETURNING zeit",
             [id, body.zweck, body.version, body.erteilt]));
           return new Antwort(201, { ...body, zeit: r.rows[0]!.zeit });
+        },
+      },
+      {
+        // Startet den Export als Job; ein wartender Auftrag je Nutzer.
+        methode: "POST", pfad: "/api/dsgvo/export", oeffentlich: true, rate: { max: 5, fensterSek: 3600 },
+        handler: async ({ nutzer }) => {
+          const { id: nutzerId } = angemeldet(nutzer);
+          const r = await db(ctx).tx(nutzerId, (c) => c.query<{ id: string }>(
+            "INSERT INTO exporte (nutzer_id) VALUES ($1) ON CONFLICT (nutzer_id) WHERE status = 'wartet' DO NOTHING RETURNING id", [nutzerId]));
+          const id = r.rows[0]?.id;
+          if (!id) throw new HttpFehler("ungueltig", "Ein Export läuft schon");
+          await ctx.jobs.senden("export", { id });
+          return new Antwort(202, { id, status: "wartet" });
+        },
+      },
+      {
+        methode: "GET", pfad: "/api/dsgvo/export", oeffentlich: true,
+        handler: async ({ nutzer }) => {
+          const { id } = angemeldet(nutzer);
+          return (await db(ctx).tx(id, (c) => c.query(
+            "SELECT id, status, erstellt, fertig, ablauf FROM exporte WHERE nutzer_id = $1 ORDER BY erstellt DESC", [id]))).rows;
+        },
+      },
+      {
+        methode: "GET", pfad: "/api/dsgvo/export/:id", oeffentlich: true,
+        handler: async ({ nutzer, params }) => {
+          const { id: nutzerId } = angemeldet(nutzer);
+          const id = z.uuid().safeParse(params.id);
+          if (!id.success) throw new HttpFehler("nicht_gefunden", "Export gibt es nicht");
+          const datei = (await db(ctx).tx(nutzerId, (c) => c.query<{ datei: Buffer }>(
+            "SELECT datei FROM exporte WHERE id = $1 AND nutzer_id = $2 AND status = 'fertig' AND ablauf > now()", [id.data, nutzerId]))).rows[0]?.datei;
+          if (!datei) throw new HttpFehler("nicht_gefunden", "Export gibt es nicht oder er ist abgelaufen");
+          return new Antwort(200, datei, {
+            "Content-Type": "application/zip",
+            "Content-Disposition": `attachment; filename="auskunft-${id.data.slice(0, 8)}.zip"`,
+          });
         },
       },
     ],
