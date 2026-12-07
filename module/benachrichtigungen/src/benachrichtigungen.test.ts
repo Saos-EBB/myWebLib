@@ -17,6 +17,29 @@ describe("benachrichtigungen ohne DB", () => {
   });
 });
 
+/** Liest SSE-Blöcke aus einer fetch-Antwort (wie packages/kernel/src/echtzeit.test.ts). */
+function leser(r: Response) {
+  const rd = r.body!.getReader();
+  let rest = "";
+  const dec = new TextDecoder();
+  return {
+    async naechster(ms = 3000): Promise<string> {
+      const ende = Date.now() + ms;
+      for (;;) {
+        const i = rest.indexOf("\n\n");
+        if (i >= 0) { const b = rest.slice(0, i); rest = rest.slice(i + 2); return b; }
+        if (Date.now() > ende) throw new Error("kein Block");
+        const { value, done } = await Promise.race([rd.read(), new Promise<never>((_, n) => setTimeout(() => n(new Error("Timeout")), ende - Date.now()))]);
+        if (done) return "<ende>";
+        rest += dec.decode(value, { stream: true });
+      }
+    },
+    zu: () => rd.cancel(),
+  };
+}
+// Kernel-Format (k08/3): `data: {"event":"<modul>.<name>","daten":…}` ohne `event:`-Zeile.
+const block = (b: string): { event?: string; daten?: any } => JSON.parse(/^data: (.*)$/m.exec(b)?.[1] ?? "{}");
+
 const skip = TEST_PG ? false : "KERNEL_TEST_PG nicht gesetzt";
 const DB = "modul_benachrichtigungen_test";
 
@@ -97,6 +120,32 @@ describe("benachrichtigungen gegen Postgres", { skip }, () => {
     await antwort(T1, anna.id);
     await warte(async () => await zahl("SELECT count(*)::int AS n FROM benachrichtigungen.benachrichtigungen") === 3);
     assert.deepEqual(await (await senden("/api/benachrichtigungen/gelesen", {}, anna.cookie)).json(), { gelesen: 2 });
+  });
+
+  test("live per SSE: nur an die betroffene Person, nach dem Commit; gelesen geht an die eigenen Tabs", async () => {
+    const carl = await konto("carl@example.at");
+    const c = leser(await holen("/api/kernel/echtzeit", carl.cookie));
+    const b = leser(await holen("/api/kernel/echtzeit", ben.cookie));
+    try {
+      // Vorspann des Kanals (z. B. retry/Kommentar) überspringen, bis ein Event kommt.
+      const naechstesEvent = async (l: ReturnType<typeof leser>) => { for (;;) { const x = block(await l.naechster()); if (x.event) return x; } };
+      const T3 = "00000000-0000-4000-8000-000000000003";
+      await antwort(T3, carl.id);
+      const e = await naechstesEvent(c);
+      assert.equal(e.event, "benachrichtigungen.neu");
+      assert.equal(e.daten.benachrichtigung.bezug, T3);
+      assert.equal(e.daten.ungelesen, 1);
+      // Die Zeile ist schon committed, wenn das Event ankommt.
+      assert.equal((await (await holen("/api/benachrichtigungen", carl.cookie)).json()).ungelesen, 1);
+      await assert.rejects(naechstesEvent(b), /Timeout|kein Block/, "ben bekommt nichts");
+      assert.deepEqual(await (await senden("/api/benachrichtigungen/gelesen", {}, carl.cookie)).json(), { gelesen: 1 });
+      assert.deepEqual(await naechstesEvent(c), { event: "benachrichtigungen.gelesen", daten: { ungelesen: 0 } });
+    } finally {
+      await c.zu().catch(() => {});
+      await b.zu().catch(() => {});
+    }
+    const m = k.module.find((x) => x.manifest.name === "benachrichtigungen")!;
+    await m.manifest.loeschen!(carl.id, m.kontext);
   });
 
   test("Config ohne support.antwort: Event wird ignoriert", async () => {

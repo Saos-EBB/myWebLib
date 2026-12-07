@@ -1,12 +1,13 @@
 import { join } from "node:path";
 import { z } from "zod";
 import { defineModul, HttpFehler, type ModulKontext } from "@mylib/kernel";
+import type { PoolClient } from "pg";
 
 /**
- * Modul `benachrichtigungen` (Handoff docs/kernel/module/benachrichtigungen.md), Schritt 1: Glocke ohne Live-Auslieferung.
+ * Modul `benachrichtigungen` (Handoff docs/kernel/module/benachrichtigungen.md): Glocke (Schritt 1), live per Kernel-SSE (Schritt 2).
  * Hört auf Events anderer Module und legt je Person eine Benachrichtigung an. Ungelesene zum selben Bezug werden
  * zusammengeführt (eine Zeile, neuer Zeitstempel): so bleibt der Hörer idempotent, obwohl Events mindestens einmal kommen.
- * Auslieferung per SSE kommt mit Schritt 2, sobald Module ctx.echtzeit haben.
+ * Live: nach dem Commit `ctx.echtzeit.an({ nutzer }, "benachrichtigungen.neu", …)`. Wer nicht verbunden ist, sieht sie beim nächsten Abruf.
  */
 
 /** Events, auf die das Modul hört, mit ihrem Schema: nur solche, deren Sender es schon gibt. */
@@ -37,12 +38,21 @@ function hoerer(name: Quelle) {
     if (!ctx.config.events.includes(name)) return;
     const q = QUELLEN[name];
     const { userId, bezug, daten } = q.an(q.schema.parse(d));
-    await db(ctx).tx(null, (c) => c.query(
-      `INSERT INTO benachrichtigungen (user_id, typ, bezug, daten) VALUES ($1, $2, $3, $4::jsonb)
-       ON CONFLICT (user_id, typ, bezug) WHERE gelesen IS NULL DO UPDATE SET daten = EXCLUDED.daten, aktualisiert = now()`,
-      [userId, name, bezug, JSON.stringify(daten)]));
+    const neu = await db(ctx).tx(null, async (c) => {
+      const r = await c.query(
+        `INSERT INTO benachrichtigungen (user_id, typ, bezug, daten) VALUES ($1, $2, $3, $4::jsonb)
+         ON CONFLICT (user_id, typ, bezug) WHERE gelesen IS NULL DO UPDATE SET daten = EXCLUDED.daten, aktualisiert = now()
+         RETURNING ${SPALTEN}`,
+        [userId, name, bezug, JSON.stringify(daten)]);
+      return { benachrichtigung: r.rows[0], ungelesen: await ungelesen(c, userId) };
+    });
+    // Erst nach dem Commit: sonst holt der Browser beim Klick eine Zeile, die es noch nicht gibt.
+    ctx.echtzeit.an({ nutzer: userId }, "benachrichtigungen.neu", neu);
   };
 }
+
+const ungelesen = async (c: PoolClient, userId: string) =>
+  (await c.query<{ n: number }>("SELECT count(*)::int AS n FROM benachrichtigungen WHERE user_id = $1 AND gelesen IS NULL", [userId])).rows[0]!.n;
 
 async function entfernen(ctx: ModulKontext<BenachrichtigungenConfig>, id: string) {
   await db(ctx).tx(null, (c) => c.query("DELETE FROM benachrichtigungen WHERE user_id = $1", [id]));
@@ -90,7 +100,7 @@ export default defineModul({
           benachrichtigungen: (await c.query(
             `SELECT ${SPALTEN} FROM benachrichtigungen WHERE user_id = $1 AND ($2 = false OR gelesen IS NULL) ORDER BY aktualisiert DESC LIMIT 100`,
             [nutzer.id, query.ungelesen === "1"])).rows,
-          ungelesen: (await c.query<{ n: number }>("SELECT count(*)::int AS n FROM benachrichtigungen WHERE user_id = $1 AND gelesen IS NULL", [nutzer.id])).rows[0]!.n,
+          ungelesen: await ungelesen(c, nutzer.id),
         }));
       },
     },
@@ -100,10 +110,15 @@ export default defineModul({
       body: z.object({ ids: z.array(z.uuid()).max(500).optional() }).strict(),
       handler: async ({ body, nutzer }) => {
         if (!nutzer) throw new HttpFehler("nicht_angemeldet", "Anmeldung nötig");
-        const r = await db(ctx).tx(nutzer.id, (c) => c.query(
-          "UPDATE benachrichtigungen SET gelesen = now() WHERE user_id = $1 AND gelesen IS NULL AND ($2::uuid[] IS NULL OR id = ANY ($2))",
-          [nutzer.id, body.ids ?? null]));
-        return { gelesen: r.rowCount };
+        const r = await db(ctx).tx(nutzer.id, async (c) => {
+          const u = await c.query(
+            "UPDATE benachrichtigungen SET gelesen = now() WHERE user_id = $1 AND gelesen IS NULL AND ($2::uuid[] IS NULL OR id = ANY ($2))",
+            [nutzer.id, body.ids ?? null]);
+          return { gelesen: u.rowCount ?? 0, ungelesen: await ungelesen(c, nutzer.id) };
+        });
+        // Andere offene Tabs der Person zählen die Glocke mit.
+        if (r.gelesen) ctx.echtzeit.an({ nutzer: nutzer.id }, "benachrichtigungen.gelesen", { ungelesen: r.ungelesen });
+        return { gelesen: r.gelesen };
       },
     },
   ],
