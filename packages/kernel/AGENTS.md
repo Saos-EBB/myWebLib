@@ -2,7 +2,7 @@
 
 Lädt Module, prüft ihre Abhängigkeiten, migriert ihre Schemas und startet sie in fester Reihenfolge. Plan: `docs/kernel/README.md`, nächster Handoff `docs/kernel/kernel/k02-manifest-loader.md`.
 
-Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritte 1–3 (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2).
+Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Start (k02), Events/Queue/Cron (k04), Ablaufplan (k03). Konto + DSGVO: Konto Schritte 1–3 (k05: Nutzer, Sitzungen, Login, Setup, Rollen, TOTP). Plattform: Smoke-Runner (k14/1), Strukturtests (k14/2), Lastabwurf/Schotten/Fehlerbremse (k13/1), Altcha + Rate-Limit (k13/2), Webhooks (k13/3).
 
 ## Manifest und Start (`src/manifest.ts`, `src/kernel.ts`, Handoff k02)
 - Ein Modul exportiert `defineModul({...})`, Felder und Regeln: `docs/kernel/manifest.md`. `pruefeManifest(m)` liefert alle Fehler als Zeilen.
@@ -81,6 +81,11 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Route `altcha: true`: verlangt Header `X-Altcha` (Base64-JSON der Lösung), jede Lösung gilt einmal, sonst 400 `altcha`. Aufgabe: `GET /api/kernel/altcha` (öffentlich, 30/min).
 - Schlüssel `KERNEL_ALTCHA_SCHLUESSEL` (min. 32 Zeichen). Fehlt er und eine Route will Altcha → Kernel startet nicht. Die App gibt `kernel.altcha` an `erstelleHost({ altcha })`.
 - Format nach Altcha v1 (SHA-256, HMAC, `?expires=` im salt). Mit dem echten Widget noch nicht geprüft.
+
+## Webhooks (`src/http/webhook.ts`, Handoff k13)
+- Format nach „Standard Webhooks“: `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64 HMAC-SHA-256(id.zeit.body)>`.
+- Eingehend: Route `webhook: standardWebhookPruefer([neu, alt?])`, nur POST. Der Host prüft über die rohen Bytes vor dem JSON-Parsen; falsch, fehlt, älter als 300 s oder dieselbe id nochmal → 400 `signatur`. Fremde Formate (Stripe) bringt das Modul als eigene `webhook`-Funktion mit. Geheimnis min. 32 Zeichen.
+- Ausgehend: `sendeWebhook(url, geheimnis, daten, { id })` wirft bei Status ≠ 2xx, Timeout (10 s) oder Redirect: aus einem Job aufrufen, damit pg-boss wiederholt; bei Wiederholung dieselbe `id`.
 
 ## Grenzen (bewusst)
 - Migrationen laufen als `mylib_migrator` mit CREATEROLE: eine Migration könnte Rollen anlegen. Sie werden reviewt wie Code.

@@ -132,7 +132,7 @@ function pruefeUrsprung(req: IncomingMessage, erlaubt: readonly string[]): void 
   if (typeof origin === "string" && !erlaubt.includes(origin)) throw new HttpFehler("fremder_ursprung", "Anfrage von fremder Seite");
 }
 
-async function leseBody(req: IncomingMessage, max: number): Promise<unknown> {
+async function leseBody(req: IncomingMessage, max: number, pruefe?: (roh: Buffer, req: IncomingMessage) => void | Promise<void>): Promise<unknown> {
   const typ = req.headers["content-type"] ?? "";
   const laenge = Number(req.headers["content-length"] ?? "NaN");
   if (Number.isFinite(laenge) && laenge > max) throw new HttpFehler("zu_gross", `Body größer als ${max} Bytes`);
@@ -142,6 +142,14 @@ async function leseBody(req: IncomingMessage, max: number): Promise<unknown> {
     groesse += (stueck as Buffer).length;
     if (groesse > max) throw new HttpFehler("zu_gross", `Body größer als ${max} Bytes`);
     teile.push(stueck as Buffer);
+  }
+  if (pruefe) {
+    // Webhook (k13): Signatur über die rohen Bytes, bevor irgendetwas geparst wird.
+    try {
+      await pruefe(Buffer.concat(teile), req);
+    } catch (e) {
+      throw e instanceof HttpFehler ? e : new HttpFehler("signatur", "Signatur ungültig");
+    }
   }
   if (groesse === 0) return undefined;
   if (!/^application\/json(\s*;|$)/i.test(typ)) throw new HttpFehler("medientyp", "Nur application/json");
@@ -221,7 +229,7 @@ export function erstelleHost(opt: HostOptionen): Host {
     }
 
     const query = route.query ? route.query.parse(queryObjekt(url.searchParams)) : undefined;
-    const roh = await leseBody(req, limits.bodyBytes);
+    const roh = await leseBody(req, limits.bodyBytes, route.webhook);
     if (roh !== undefined && !route.body) throw new HttpFehler("ungueltig", "Diese Route nimmt keinen Body");
     const body = route.body ? route.body.parse(roh) : undefined;
 

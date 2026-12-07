@@ -5,6 +5,7 @@
 export const FEHLER = {
   ungueltig: 400,
   altcha: 400,
+  signatur: 400,
   json_kaputt: 400,
   nicht_angemeldet: 401,
   verboten: 403,

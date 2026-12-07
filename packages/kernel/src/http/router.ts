@@ -1,4 +1,5 @@
 import type { ZodType } from "zod";
+import type { IncomingMessage } from "node:http";
 import type { Anfrage } from "./host";
 
 export const METHODEN = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -24,6 +25,8 @@ export interface Route<Q = unknown, B = unknown> {
   readonly rate?: { readonly max: number; readonly fensterSek: number };
   /** k13: öffentliches Formular, verlangt eine gültige Altcha-Lösung im Header `X-Altcha` (einmalig). */
   readonly altcha?: true;
+  /** k13: eingehender Webhook. Prüft die Signatur über den rohen Body, wirft bei Fehler (→ 400 `signatur`). Nur POST. */
+  readonly webhook?: (roh: Buffer, req: IncomingMessage) => void | Promise<void>;
   readonly handler: (a: Anfrage<Q, B>) => unknown | Promise<unknown>;
 }
 
@@ -61,6 +64,7 @@ export class Router {
     }
     if (route.klasse !== undefined && !/^[a-z][a-z0-9-]*$/.test(route.klasse)) throw new RoutenFehler(`${route.pfad}: Klasse nur a-z 0-9 -`);
     if (route.rate && !(Number.isInteger(route.rate.max) && route.rate.max > 0 && route.rate.fensterSek > 0)) throw new RoutenFehler(`${route.pfad}: rate braucht max > 0 und fensterSek > 0`);
+    if (route.webhook && route.methode !== "POST") throw new RoutenFehler(`${route.methode} ${route.pfad}: Webhooks nur mit POST`);
     if (route.methode === "GET" && route.body) throw new RoutenFehler(`GET ${route.pfad}: GET hat keinen Body`);
     const teile = zerlege(route.pfad);
     const namen = new Set<string>();
