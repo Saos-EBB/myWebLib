@@ -14,6 +14,7 @@ import type { Nutzer } from "./http/host";
 import { authentifiziere, KONTO, kontoModul, type KontoConfig } from "./konto";
 import { dsgvoModul } from "./dsgvo";
 import { Altcha } from "./http/formularschutz";
+import { baueTexte, formatiere, SPRACHE, TexteSchema, texteRoute, type TexteErgebnis } from "./texte";
 import { baueTheme, themeRoute, ThemeSchema, type ThemeErgebnis } from "./theme";
 import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
 
@@ -25,6 +26,10 @@ import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
 /** Nur `module` ist Pflicht; andere Felder (slug, theme …) gehören anderen Teilen des Kernels. */
 export const TenantSchema = z.looseObject({
   module: z.record(z.string(), z.unknown()),
+  /** k12: erste = Grundsprache. Standard ["de"]. */
+  sprachen: z.array(z.string().regex(SPRACHE, "Sprache als zwei Kleinbuchstaben")).min(1).refine((a) => new Set(a).size === a.length, "Sprache doppelt").optional(),
+  /** k12: Sprache → "<modul>.<schluessel>" → Text. */
+  texte: TexteSchema.optional(),
 });
 export type Tenant = z.infer<typeof TenantSchema>;
 
@@ -60,6 +65,8 @@ export interface Kernel {
   readonly altcha: Altcha | undefined;
   /** k12: Tokens aus tenant.json als CSS, auch unter GET /api/kernel/theme.css. */
   readonly theme: ThemeErgebnis;
+  /** k12: Wörterbücher je Sprache, auch unter GET /api/kernel/texte/:sprache. */
+  readonly texte: TexteErgebnis;
   /** k14: smoke() aller Module in Startreihenfolge, auch unter POST /api/kernel/smoke (Recht kernel.admin). */
   smoke(timeoutMs?: number): Promise<SmokeBericht>;
   stoppen(): Promise<void>;
@@ -152,6 +159,11 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
   }
   if (fehler.length) throw new KernelStartFehler(fehler);
 
+  // 4b. Texte (k12): fehlender Schlüssel oder falscher Platzhalter → Start bricht ab.
+  const texte = baueTexte(reihenfolge.map(({ module: m }) => m), tenant.texte ?? {}, tenant.sprachen ?? ["de"]);
+  fehler.push(...texte.fehler);
+  if (fehler.length) throw new KernelStartFehler(fehler);
+
   // 5. Migrationen in Startreihenfolge
   if (opt.db) {
     await migrate({
@@ -177,6 +189,11 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
       const kontext: ModulKontext = {
         name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
         events: erstelleEvents(m), jobs: erstelleJobs(m, () => queue?.boss),
+        text: (k, werte, sprache = texte.sprachen[0]!) => {
+          const v = texte.woerterbuecher[sprache]?.[`${m.name}.${k}`];
+          if (v === undefined) throw new Error(`Modul '${m.name}': Text '${k}' in Sprache '${sprache}' gibt es nicht`);
+          return formatiere(v, werte);
+        },
       };
       const routen = m.routen(kontext);
       for (const route of routen) {
@@ -206,6 +223,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     router.add(uiRoute(geladen.map((g) => g.manifest)));
     router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
     router.add(themeRoute(theme));
+    router.add(texteRoute(texte));
     // k13: Altcha nur mit Schlüssel; eine Route mit altcha ohne Schlüssel startet nicht.
     const altchaSchluessel = env.KERNEL_ALTCHA_SCHLUESSEL;
     if (altchaSchluessel) {
@@ -237,6 +255,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     ablaufplan: ablaufplan!,
     altcha,
     theme,
+    texte,
     authentifiziere: (req) => authentifiziere(kontoKontext, req, rechte),
     smoke: (timeoutMs) => fuehreSmokeAus(geladen, timeoutMs),
     async stoppen() {

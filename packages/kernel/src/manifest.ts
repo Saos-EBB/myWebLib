@@ -4,6 +4,7 @@ import type { Route } from "./http/router";
 import type { PoolClient } from "pg";
 import type { ModuleDb } from "./db/module-db";
 import { MODULE_NAME } from "./module";
+import { TexteSchema } from "./texte";
 
 /**
  * Manifest eines Moduls: der Vertrag mit dem Kernel (Chat „Tschobbot“ Nachr. 27–39, docs/kernel/manifest.md).
@@ -20,6 +21,8 @@ export interface ModulKontext<C = unknown> {
   readonly log: Log;
   readonly events: Events;
   readonly jobs: Jobs;
+  /** k12: eigener Text in der Sprache (Standard: Grundsprache des Mandanten), mit Überschreibung aus tenant.json. Unbekannter Schlüssel wirft. */
+  text(schluessel: string, werte?: Readonly<Record<string, string | number>>, sprache?: string): string;
 }
 
 export interface Events {
@@ -97,6 +100,8 @@ export interface ModulManifest<S extends ZodType = ZodType> {
   readonly smoke: (ctx: ModulKontext<z.output<S>>) => Promise<void>;
   /** Namen von Umgebungsvariablen, z. B. STRIPE_SECRET_KEY. Fehlt eine, startet der Kernel nicht. */
   readonly secrets?: readonly string[];
+  /** k12: Sprache → Schlüssel → Text, z. B. { de: { danke: "Danke, {name}!" } }. Global `<name>.<schluessel>`. */
+  readonly texte?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
 /** Nur für die Typen: `export default defineModul({...})`. Geprüft wird beim Laden (pruefeManifest). */
@@ -149,6 +154,7 @@ export const ManifestSchema = z.object({
   loeschen: fn.optional(),
   smoke: fn,
   secrets: z.array(z.string().regex(SECRET, "Secret in GROSSBUCHSTABEN_MIT_UNTERSTRICH")).optional(),
+  texte: TexteSchema.optional(),
 }).strict().superRefine((m, ctx) => {
   const eigen = (x: string) => x.startsWith(m.name + ".");
   m.rechte.forEach((r, i) => { if (!eigen(r)) ctx.addIssue({ code: "custom", path: ["rechte", i], message: `Recht '${r}' muss mit '${m.name}.' beginnen` }); });
