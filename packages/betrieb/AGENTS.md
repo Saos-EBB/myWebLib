@@ -14,3 +14,11 @@ Werkzeuge außerhalb der App (Plan: `docs/kernel/betrieb/`). Unabhängig vom Ker
 | Probe-Wiederherstellung + Smoke | `bin/backup-restore-test.sh` (`SMOKE_CMD` mit `PROBE_DATABASE_URL`) |
 
 Anleitung: `docs/sicherung-wegholen.md`.
+
+## Monitoring
+| Schritt | Werkzeug |
+|---|---|
+| Gatus-Config aus allen Mandanten | `src/gatus.ts` → `dist/gatus.js <clients-ordner>` |
+| Wächter-Stack | `compose/waechter.yml` |
+
+Anleitung: `docs/betrieb.md`.

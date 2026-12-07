@@ -1,0 +1,26 @@
+# Wächter-Server: Statusseite und Alarme für alle Kundenseiten (docs/kernel/betrieb/monitoring.md).
+# Läuft auf einem ANDEREN Server als die Kundenseiten, sonst fällt er mit aus.
+#
+# Einrichten:  1. Auf dem App-Server: node packages/betrieb/dist/gatus.js /srv/myweblib/clients > config.yaml
+#                 und nach ./gatus/config.yaml neben diese Datei kopieren (Gatus lädt Änderungen selbst neu).
+#              2. .env neben dieser Datei: NTFY_TOKEN=tk_… (Token des Absenders, siehe docs/betrieb.md).
+#              3. docker compose -f waechter.yml up -d
+# Caddy davor (Statusseite nur für dich: basic_auth oder nur im VPN):
+#   status.example.com { reverse_proxy 127.0.0.1:8080 }
+# Herkunft:    Reusable devops/betrieb-monitoring/statusseite-gatus-aus-mandantenliste (eigener Code).
+#              Gatus (TwiN/gatus, Apache-2.0), Image auf Docker Hub twinproduction/gatus (ghcr.io/twin/gatus ist
+#              dasselbe Projekt). Version fest, Digest geprüft am 2026-12-07.
+
+services:
+  gatus:
+    image: twinproduction/gatus:v5.38.0
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8080:8080" # nur lokal, Caddy davor
+    volumes:
+      - ./gatus:/config:ro
+      - gatus-data:/data
+
+volumes:
+  gatus-data:
