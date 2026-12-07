@@ -72,12 +72,30 @@ export const SpeisekarteBlock = z.object({
   }));
 });
 
+const Fakt = z.object({ label: kurz, wert: kurz }).strict();
+
+/** Liste von Angaben wie „Gewicht: 410 g“ (S2 page.specs, Block facts). */
+export const FaktenBlock = z.object({
+  titel: kurz.optional(),
+  eintraege: z.array(Fakt).min(1).max(40),
+}).strict();
+
+/** Ein Schritt der Scroll-Story. hinweis/liste/fakten entsprechen den S2-Blöcken note/list/facts im Schritt. */
+const Schritt = z.object({
+  ueberzeile: kurz.optional(),
+  titel: kurz,
+  text: lang.optional(),
+  hinweis: kurz.optional(),
+  liste: z.array(kurz).min(1).max(20).optional(),
+  fakten: z.array(Fakt).min(1).max(20).optional(),
+}).strict();
+
 /** Scroll-Story vor einer 3D-Szene (S2 story.ts). Die Szene selbst ist Code des Mandanten, hier nur ihr Name. */
 export const Buehne3dBlock = z.object({
   szene: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/, "Szenenname a-z 0-9 -"),
   /** Beschreibung der Szene für Screenreader (aria-label). */
   label: kurz,
-  schritte: z.array(z.object({ ueberzeile: kurz.optional(), titel: kurz, text: lang.optional() }).strict()).min(1).max(20),
+  schritte: z.array(Schritt).min(1).max(20),
 }).strict();
 
 export const BLOCK_SCHEMAS = {
@@ -86,6 +104,7 @@ export const BLOCK_SCHEMAS = {
   "inhalte.galerie": GalerieBlock,
   "inhalte.speisekarte": SpeisekarteBlock,
   "inhalte.buehne3d": Buehne3dBlock,
+  "inhalte.fakten": FaktenBlock,
 } as const;
 
 export type BlockTyp = keyof typeof BLOCK_SCHEMAS;

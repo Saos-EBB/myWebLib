@@ -14,12 +14,13 @@ const DATEN = {
     titel: "Karte", allergene: [{ code: "A", label: "Gluten" }, { code: "G", label: "Milch" }],
     kategorien: [{ titel: "Pizza", spalten: ["klein", "groß"], gerichte: [{ name: "Margherita", preisCent: [900, 1200], allergene: ["A", "G"] }, { name: "Brot", preisCent: 400 }] }],
   },
-  "inhalte.buehne3d": { szene: "hocker", label: "Hocker aus Eiche, 3D", schritte: [{ ueberzeile: "Werkraum", titel: "Ein Hocker." }] },
+  "inhalte.buehne3d": { szene: "hocker", label: "Hocker aus Eiche, 3D", schritte: [{ ueberzeile: "Werkraum", titel: "Ein Hocker.", hinweis: "Versand in 2 Tagen", liste: ["Eiche"], fakten: [{ label: "Höhe", wert: "45 cm" }] }] },
+  "inhalte.fakten": { titel: "Details", eintraege: [{ label: "Gewicht", wert: "410 g" }] },
 } as const;
 const b = <T extends keyof typeof DATEN>(typ: T, daten: unknown = DATEN[typ]) => ({ typ, daten });
 const BEISPIEL = {
   text: b("inhalte.text"), bild: b("inhalte.bild"), galerie: b("inhalte.galerie"),
-  speisekarte: b("inhalte.speisekarte"), buehne3d: b("inhalte.buehne3d"),
+  speisekarte: b("inhalte.speisekarte"), buehne3d: b("inhalte.buehne3d"), fakten: b("inhalte.fakten"),
 };
 
 const fehler = (bloecke: unknown[], erlaubt?: Parameters<typeof bloeckeSchema>[0]) => {

@@ -46,6 +46,15 @@ describe("inhalte: Block-Renderer", () => {
     assert.match(h, /Preise inkl\. MwSt\./);
   });
 
+  test("Fakten und Zusätze im Schritt (Hinweis, Liste, Fakten)", () => {
+    assert.equal(
+      zeige("inhalte.fakten", { titel: "Details", eintraege: [{ label: "Gewicht", wert: "410 g" }] }),
+      '<section class="inhalte-fakten"><h2>Details</h2><dl class="inhalte-fakten-liste"><div><dt>Gewicht</dt><dd>410 g</dd></div></dl></section>',
+    );
+    const h = zeige("inhalte.buehne3d", { szene: "x", label: "X", schritte: [{ titel: "T", text: "A\n\nB", hinweis: "H", liste: ["L1"], fakten: [{ label: "K", wert: "W" }] }] });
+    assert.match(h, /<h2>T<\/h2><p>A<\/p><p>B<\/p><ul><li>L1<\/li><\/ul><dl class="inhalte-fakten-liste"><div><dt>K<\/dt><dd>W<\/dd><\/div><\/dl><p class="inhalte-hinweis">H<\/p>/);
+  });
+
   test("3D-Bühne: Canvas mit Label und Szenenname, Schritte lesbar ohne Szene", () => {
     const h = zeige("inhalte.buehne3d", { szene: "hocker", label: "Hocker, 3D", schritte: [{ ueberzeile: "Werkraum", titel: "Ein Hocker." }, { titel: "Eiche." }] });
     assert.match(h, /^<section class="inhalte-buehne" data-szene="hocker"><canvas class="inhalte-buehne-canvas" role="img" aria-label="Hocker, 3D"><\/canvas>/);

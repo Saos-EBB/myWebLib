@@ -1,6 +1,6 @@
 /* inhalte: Blöcke. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
-.inhalte-text, .inhalte-bild, .inhalte-galerie, .inhalte-karte, .inhalte-buehne { max-width: var(--max); margin: var(--s5) auto; padding: 0 var(--gutter); color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
-.inhalte-text h2, .inhalte-galerie h2, .inhalte-karte h2, .inhalte-buehne h2 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0 0 var(--s3); }
+.inhalte-text, .inhalte-bild, .inhalte-galerie, .inhalte-karte, .inhalte-buehne, .inhalte-fakten { max-width: var(--max); margin: var(--s5) auto; padding: 0 var(--gutter); color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.inhalte-text h2, .inhalte-galerie h2, .inhalte-karte h2, .inhalte-buehne h2, .inhalte-fakten h2 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0 0 var(--s3); }
 .inhalte-bild img, .inhalte-galerie img { display: block; width: 100%; height: auto; border-radius: var(--s1); }
 .inhalte-bild figcaption, .inhalte-galerie figcaption { margin-top: var(--s1); font-size: var(--fs-small); color: var(--text-soft); }
 .inhalte-bild, .inhalte-galerie figure { margin-left: auto; margin-right: auto; }
@@ -30,3 +30,9 @@
 .inhalte-buehne:not([data-bereit]) .inhalte-buehne-schritte li { min-height: 0; }
 
 .inhalte-unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.inhalte-fakten-liste { display: grid; grid-template-columns: max-content 1fr; gap: var(--s1) var(--s3); margin: var(--s2) 0; }
+.inhalte-fakten-liste div { display: contents; }
+.inhalte-fakten-liste dt { color: var(--text-soft); }
+.inhalte-fakten-liste dd { margin: 0; }
+.inhalte-hinweis { font-size: var(--fs-small); color: var(--text-soft); }

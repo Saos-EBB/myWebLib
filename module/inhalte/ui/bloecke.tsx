@@ -111,10 +111,30 @@ function Buehne3d({ daten }: { daten: Daten<"inhalte.buehne3d"> }) {
           <li key={i} data-schritt={i}>
             {s.ueberzeile && <p className="inhalte-ueberzeile">{s.ueberzeile}</p>}
             <h2>{s.titel}</h2>
-            {s.text && <p>{s.text}</p>}
+            {s.text && s.text.split(/\n{2,}/).map((a, n) => <p key={n}>{a}</p>)}
+            {s.liste && <ul>{s.liste.map((x, n) => <li key={n}>{x}</li>)}</ul>}
+            {s.fakten && <FaktenListe eintraege={s.fakten} />}
+            {s.hinweis && <p className="inhalte-hinweis">{s.hinweis}</p>}
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+function FaktenListe({ eintraege }: { eintraege: readonly { label: string; wert: string }[] }) {
+  return (
+    <dl className="inhalte-fakten-liste">
+      {eintraege.map((f, i) => <div key={i}><dt>{f.label}</dt><dd>{f.wert}</dd></div>)}
+    </dl>
+  );
+}
+
+function Fakten({ daten }: { daten: Daten<"inhalte.fakten"> }) {
+  return (
+    <section className="inhalte-fakten">
+      {daten.titel && <h2>{daten.titel}</h2>}
+      <FaktenListe eintraege={daten.eintraege} />
     </section>
   );
 }
@@ -125,4 +145,5 @@ export const bloecke: BlockDef[] = [
   { typ: "inhalte.galerie", titel: "Galerie", ansicht: Galerie },
   { typ: "inhalte.speisekarte", titel: "Speisekarte", ansicht: Speisekarte },
   { typ: "inhalte.buehne3d", titel: "3D-Bühne", ansicht: Buehne3d },
+  { typ: "inhalte.fakten", titel: "Fakten", ansicht: Fakten },
 ];
