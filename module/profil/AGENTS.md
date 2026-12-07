@@ -9,7 +9,7 @@ Stand: Schritt 1 (Manifest, Tabelle `profil.profile`, Routen, Event-Snapshot) un
 - Kein Port `profil.snapshot`: Ports sind nicht entschieden. Andere Module bekommen den Snapshot `{ id, anzeigename, bildMedienId, sichtbarkeit }` per Event `profil.geaendert`.
 - `konto.geloescht` löscht das Profil (idempotent). `user_id` ohne Fremdschlüssel, weil `konto` ein anderes Schema ist.
 - Bild: profil fragt `medien` nie ab. Der Hörer `medien.hochgeladen` merkt sich `{ id, besitzer, varianten }` in `profil.bilder`. `PUT /api/profil/bild` setzt ein bekanntes eigenes Medium sofort (fremdes: 400); ein noch unbekanntes (Varianten-Job läuft) landet in `bild_wartet` und der Hörer setzt es, wenn das Event mit passendem Besitzer kommt. Antwort `{ wartet, profil }`. `GET` liefert `bild: { id, varianten: { name: "/medien/<id>/<name>" } }`.
-- Löscht jemand das Medium bei `medien` (`DELETE /api/medien/:id`), erfährt profil das nicht (kein Event `medien.geloescht`): die URL gibt dann 404.
+- `medien.geloescht { id, besitzer }` leert `bild_medien_id`/`bild_wartet` und löscht den Snapshot in `bilder` (idempotent, sendet `profil.geaendert`).
 - Seiten (`ui/seiten.tsx`): `/profil/:id` öffentlich (Daten schützt die API), `/profil/bearbeiten` angemeldet (Name, „Über mich“ = Feld `ueber_mich`, Sichtbarkeit, Bild hochladen per `POST /api/medien` und entfernen). CSS `css/profil.css`, nur Tokens; `npm test` prüft per Token-Lint.
 - `nutzt: ["medien"]`; `orte` kommt dazu, wenn es das Modul gibt.
 - Tests: `npm test -w module/profil`, gegen Postgres mit `KERNEL_TEST_PG`. Der Test prüft auch `modulImporte` über ganz `module/` und `fkOhneIndex` fürs Schema.

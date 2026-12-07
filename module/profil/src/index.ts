@@ -154,6 +154,17 @@ export default defineModul({
           await c.query("DELETE FROM bilder WHERE besitzer = $1", [id]);
         });
       },
+      // Medium weg: Verweis leeren, Snapshot weg. Doppelt zugestellt ändert nichts mehr.
+      "medien.geloescht": async (d, ctx) => {
+        const m = z.object({ id: z.uuid(), besitzer: z.uuid() }).parse(d);
+        await db(ctx).tx(null, async (c) => {
+          await c.query("DELETE FROM bilder WHERE medien_id = $1", [m.id]);
+          await c.query("UPDATE profile SET bild_wartet = NULL WHERE bild_wartet = $1", [m.id]);
+          const { rows } = await c.query<Zeile>(
+            `UPDATE profile SET bild_medien_id = NULL, geaendert = now() WHERE bild_medien_id = $1 RETURNING ${SPALTEN}`, [m.id]);
+          for (const p of rows) await snapshot(ctx, c, p);
+        });
+      },
       // Snapshot merken; ein vorgemerktes Bild des Besitzers jetzt setzen. Doppelt zugestellt ändert nichts mehr.
       "medien.hochgeladen": async (d, ctx) => {
         const m = z.object({ id: z.uuid(), besitzer: z.uuid(), varianten: z.array(z.string()) }).parse(d);

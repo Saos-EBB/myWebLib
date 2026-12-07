@@ -177,6 +177,15 @@ describe("profil gegen Postgres", { skip }, () => {
     await hochgeladen(zwei, anna.id);
     assert.equal((await (await holen(`/api/profil/${anna.id}`, anna.cookie)).json()).bild.id, zwei);
 
+    // medien.geloescht: Verweis und Snapshot weg, doppelt zugestellt egal.
+    const geloescht = (id: string, besitzer: string) => m.manifest.events!.hoert!["medien.geloescht"]!({ id, besitzer }, m.kontext);
+    await geloescht(zwei, anna.id);
+    await geloescht(zwei, anna.id);
+    assert.equal((await (await holen(`/api/profil/${anna.id}`, anna.cookie)).json()).bild, null);
+    assert.equal((await admin(`SELECT count(*)::int AS n FROM profil.bilder WHERE medien_id = '${zwei}'`, DB)).rows[0].n, 0);
+    await warte(() => geaendert.some((g) => (g as { id: string; bildMedienId: string | null }).id === anna.id && (g as { bildMedienId: string | null }).bildMedienId === null));
+    await hochgeladen(zwei, anna.id);
+
     // Entfernen
     j = await (await bild({ medienId: null }, anna.cookie)).json();
     assert.equal(j.profil.bild, null);
