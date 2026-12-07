@@ -9,6 +9,7 @@ import { defineModul } from "../manifest";
 import { admin, testDb, TEST_PG, type TestDb } from "../testdb";
 import { COOKIE, leseCookie } from "./cookie";
 import { hashePasswort, passwortGeleakt, pruefePasswort } from "./passwort";
+import { base32, base32Lesen, passenderSchritt, schrittJetzt, totpCode } from "./totp";
 
 describe("Passwort und Cookie", () => {
   test("scrypt: richtig, falsch, kaputte Werte aus der DB ohne Ausnahme", async () => {
@@ -48,6 +49,25 @@ describe("Passwort und Cookie", () => {
       s.close();
     }
     assert.equal(await passwortGeleakt("x", "http://127.0.0.1:1"), null);
+  });
+});
+
+describe("TOTP (RFC 6238)", () => {
+  const secret = base32(Buffer.from("12345678901234567890"));
+  test("Testvektoren aus RFC 6238 Anhang B (SHA1, 8 Stellen)", () => {
+    assert.equal(secret, "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+    assert.deepEqual(base32Lesen(secret).toString(), "12345678901234567890");
+    for (const [t, code] of [[59, "94287082"], [1111111109, "07081804"], [1234567890, "89005924"], [2000000000, "69279037"]] as const) {
+      assert.equal(totpCode(secret, Math.floor(t / 30), 8), code, String(t));
+    }
+  });
+  test("passt ±1 Schritt, nicht ±2, nur 6 Ziffern", () => {
+    const ms = 1_700_000_000_000;
+    const s = schrittJetzt(ms);
+    assert.equal(passenderSchritt(secret, totpCode(secret, s + 1), ms), s + 1);
+    assert.equal(passenderSchritt(secret, totpCode(secret, s - 1), ms), s - 1);
+    assert.equal(passenderSchritt(secret, totpCode(secret, s + 2), ms), null);
+    assert.equal(passenderSchritt(secret, "12345", ms), null);
   });
 });
 
@@ -265,5 +285,93 @@ describe("Setup und Rechte gegen Postgres", { skip }, () => {
         await h2.stoppen();
       }
     }
+  });
+});
+
+describe("Zwei-Faktor gegen Postgres", { skip }, () => {
+  const DB3 = "kernel_konto3_test";
+  let t: TestDb;
+  let k: Kernel;
+  let host: Host;
+  let url = "";
+  const pw = "zweifaktor-passwort-1";
+  const email = "zf@example.at";
+
+  before(async () => {
+    t = await testDb(DB3, ["konto"]);
+    k = await ladeKernel({ manifeste: [], log: () => {}, db: t.db,
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, aussteller: "Halde" } } } });
+    host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
+    url = `http://127.0.0.1:${(await host.starten(0)).port}`;
+  });
+  after(async () => {
+    await host?.stoppen();
+    await k?.stoppen();
+    await t?.abraeumen();
+  });
+
+  const post = (pfad: string, body?: unknown, cookie?: string) => fetch(url + pfad, {
+    method: "POST",
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(cookie ? { cookie } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const keks = (r: Response) => r.headers.get("set-cookie")!.split(";")[0]!;
+  let secret = "";
+  let backup: string[] = [];
+
+  test("einrichten → bestätigen liefert 10 Backup-Codes; ohne Login 401; zweimal einrichten geht nicht", async () => {
+    await post("/api/konto/registrieren", { email, passwort: pw });
+    const cookie = keks(await post("/api/konto/anmelden", { email, passwort: pw }));
+    assert.equal((await post("/api/konto/totp/einrichten")).status, 401);
+    const e = await (await post("/api/konto/totp/einrichten", undefined, cookie)).json();
+    secret = e.secret;
+    assert.match(e.uri, /^otpauth:\/\/totp\/Halde%3Azf%40example\.at\?secret=[A-Z2-7]{32}&issuer=Halde&/);
+    assert.equal((await post("/api/konto/totp/bestaetigen", { code: "000000" }, cookie)).status, 400);
+    const b = await post("/api/konto/totp/bestaetigen", { code: totpCode(secret, schrittJetzt()) }, cookie);
+    assert.equal(b.status, 200);
+    backup = (await b.json()).backupCodes;
+    assert.equal(backup.length, 10);
+    assert.ok(backup.every((x) => /^[a-km-np-z2-9]{10}$/.test(x)));
+    assert.equal((await post("/api/konto/totp/einrichten", undefined, cookie)).status, 400);
+    assert.equal((await (await fetch(`${url}/api/konto/ich`, { headers: { cookie } })).json()).zweiFaktor, true);
+    const db = await admin("SELECT backup_codes FROM konto.totp", DB3);
+    assert.ok(!db.rows[0].backup_codes.includes(backup[0]), "nur Hashes in der DB");
+  });
+
+  test("Login: Passwort gibt nur ein Ticket; Code gilt einmal; Backup-Code einmal", async () => {
+    const r = await post("/api/konto/anmelden", { email, passwort: pw });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("set-cookie"), null);
+    const { zweiterFaktor, ticket } = await r.json();
+    assert.equal(zweiterFaktor, true);
+    // Der Code aus dem Bestätigen ist verbraucht (Replay).
+    assert.equal((await post("/api/konto/anmelden/zweiter-faktor", { ticket, code: totpCode(secret, schrittJetzt()) })).status, 401);
+    const neu = totpCode(secret, schrittJetzt() + 1);
+    const ok = await post("/api/konto/anmelden/zweiter-faktor", { ticket, code: neu });
+    assert.equal(ok.status, 200);
+    assert.match(ok.headers.get("set-cookie")!, /^mylib_sitzung=/);
+    // Ticket ist weg, und derselbe Code mit neuem Ticket auch.
+    assert.equal((await post("/api/konto/anmelden/zweiter-faktor", { ticket, code: neu })).status, 401);
+    const t2 = (await (await post("/api/konto/anmelden", { email, passwort: pw })).json()).ticket;
+    assert.equal((await post("/api/konto/anmelden/zweiter-faktor", { ticket: t2, code: neu })).status, 401);
+    assert.equal((await post("/api/konto/anmelden/zweiter-faktor", { ticket: t2, code: backup[0] })).status, 200);
+    const t3 = (await (await post("/api/konto/anmelden", { email, passwort: pw })).json()).ticket;
+    assert.equal((await post("/api/konto/anmelden/zweiter-faktor", { ticket: t3, code: backup[0] })).status, 401);
+  });
+
+  test("nach 5 Fehlversuchen ist das Ticket verbraucht, auch mit richtigem Code", async () => {
+    const ticket = (await (await post("/api/konto/anmelden", { email, passwort: pw })).json()).ticket;
+    for (let i = 0; i < 5; i++) assert.equal((await post("/api/konto/anmelden/zweiter-faktor", { ticket, code: "falsch" })).status, 401);
+    assert.equal((await post("/api/konto/anmelden/zweiter-faktor", { ticket, code: backup[1] })).status, 401);
+  });
+
+  test("abschalten nur mit Passwort und Code, danach Login ohne Ticket", async () => {
+    const ticket = (await (await post("/api/konto/anmelden", { email, passwort: pw })).json()).ticket;
+    const cookie = keks(await post("/api/konto/anmelden/zweiter-faktor", { ticket, code: backup[2] }));
+    assert.equal((await post("/api/konto/totp/abschalten", { passwort: "falsch-falsch", code: backup[3] }, cookie)).status, 403);
+    assert.equal((await post("/api/konto/totp/abschalten", { passwort: pw, code: "123456" }, cookie)).status, 403);
+    assert.equal((await post("/api/konto/totp/abschalten", { passwort: pw, code: backup[4] }, cookie)).status, 204);
+    const r = await post("/api/konto/anmelden", { email, passwort: pw });
+    assert.match(r.headers.get("set-cookie")!, /^mylib_sitzung=/);
   });
 });
