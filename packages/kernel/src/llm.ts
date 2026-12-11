@@ -14,6 +14,14 @@ export class LlmAntwortUngueltig extends Error {
   }
 }
 
+/** Das Modell antwortete nicht innerhalb von `timeoutMs`. Wird nicht wiederholt. Enthält weder Prompt noch Rohantwort. */
+export class LlmZeitueberschreitung extends Error {
+  constructor(readonly timeoutMs: number) {
+    super(`Das Sprachmodell antwortete nicht innerhalb von ${timeoutMs} ms`);
+    this.name = "LlmZeitueberschreitung";
+  }
+}
+
 export interface LlmStructuredOptionen<S extends ZodType> {
   readonly model: string;
   readonly schema: S;
@@ -22,6 +30,8 @@ export interface LlmStructuredOptionen<S extends ZodType> {
   readonly images?: readonly string[];
   /** Standard: `process.env.OLLAMA_URL` oder http://localhost:11434 */
   readonly url?: string;
+  /** Höchstdauer je Anfrage (Verbindung bis Antwort-Ende) in ms. Bei Überschreitung `LlmZeitueberschreitung`, keine Wiederholung. Ohne: unbegrenzt. */
+  readonly timeoutMs?: number;
 }
 
 const VERSUCHE = 2; // erster Aufruf + höchstens 1 Wiederholung
@@ -37,9 +47,16 @@ export async function llmStructured<S extends ZodType>(opt: LlmStructuredOptione
   });
   let grund: "kein-json" | "schema" | "leer" = "leer";
   for (let i = 0; i < VERSUCHE; i++) {
-    const res = await fetch(`${url}/api/chat`, { method: "POST", headers: { "content-type": "application/json" }, body });
-    if (!res.ok) throw new Error(`Ollama antwortete mit HTTP ${res.status}`);
-    const huelle = (await res.json()) as { message?: { content?: unknown } };
+    const signal = opt.timeoutMs === undefined ? undefined : AbortSignal.timeout(opt.timeoutMs);
+    let huelle: { message?: { content?: unknown } };
+    try {
+      const res = await fetch(`${url}/api/chat`, { method: "POST", headers: { "content-type": "application/json" }, body, ...(signal ? { signal } : {}) });
+      if (!res.ok) throw new Error(`Ollama antwortete mit HTTP ${res.status}`);
+      huelle = (await res.json()) as { message?: { content?: unknown } };
+    } catch (e) {
+      if (signal?.aborted) throw new LlmZeitueberschreitung(opt.timeoutMs!);
+      throw e;
+    }
     const inhalt = huelle.message?.content;
     if (typeof inhalt !== "string" || inhalt === "") { grund = "leer"; continue; }
     let roh: unknown;

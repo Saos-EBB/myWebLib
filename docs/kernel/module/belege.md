@@ -9,7 +9,7 @@ Rechnungsdaten aus hochgeladenen Belegen lesen: E-Rechnung (ZUGFeRD/Factur-X/XRe
 - braucht: `upload` (Event `upload.hochgeladen`, Port `lesen`)
 - Kernel-Dienste: `ctx.db`, `ctx.jobs`, `ctx.audit`, `llmStructured` (Ollama)
 - Pakete: `pdfjs-dist` 6.5.438 (Apache-2.0), `fast-xml-parser` 5.12.1 (MIT)
-- wird gebraucht von: A5v (Bildmodell für `braucht_bild`)
+- Bildmodell (A5v) über `llmStructured` mit `timeoutMs`; Ollama mit `qwen2.5vl:7b` (Apache-2.0)
 
 ## Bringt mit
 
@@ -21,9 +21,9 @@ Rechnungsdaten aus hochgeladenen Belegen lesen: E-Rechnung (ZUGFeRD/Factur-X/XRe
 
 **Rechte:** `belege.pruefen`, `belege.exportieren`
 
-**Config (zod):** `formular`, `modell`, `ollamaUrl`, `csv.spalten`, `csv.trennzeichen`
+**Config (zod):** `formular`, `modell`, `bildModell`, `bildTimeoutMs`, `ollamaUrl`, `csv.spalten`, `csv.trennzeichen`
 
-**Status:** `neu` → `erkannt` | `pruefen` | `braucht_bild` → (Mensch) `bestaetigt`
+**Status:** `neu` → `erkannt` | `pruefen` | `braucht_bild` (Foto, wartet auf den Job `bild`, nacheinander) → `erkannt` | `pruefen` → (Mensch) `bestaetigt`. Quelle `xml`, `text`, `bild`. Gescannte PDFs: `pruefen`, Grund `scan_pdf`. Bild- und Text-Belege kommen erst nach Bestätigung in den CSV-Export.
 
 ## Personendaten
 
@@ -40,4 +40,4 @@ Hört: `upload.hochgeladen` · Sendet: –
 - **CSV-Format:** Spalten und Schreibweise (Komma, Datum, Reihenfolge) sind ein PLATZHALTER, bis Saos das Format mit dem Steuerberater klärt.
 - UID-Prüfung nur als Format (AT streng, andere Länder grob), keine Prüfziffer und keine VIES-Abfrage.
 - Betragsgrenze `integer` (rund 21,4 Mio. EUR je Betrag), größere Beträge landen auf `pruefen`.
-- UI (Prüfliste im Admin), A5v (Fotos und gescannte PDFs), `bedarf` messen.
+- UI (Prüfliste im Admin), `bedarf` messen. Gescannte PDFs ohne Textebene haben kein Bildmodell (v1), tesseract.js entfällt laut Spec.

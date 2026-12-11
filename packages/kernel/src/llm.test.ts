@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { z } from "zod";
-import { llmStructured, LlmAntwortUngueltig } from "./index";
+import { llmStructured, LlmAntwortUngueltig, LlmZeitueberschreitung } from "./index";
 
 const schema = z.object({ titel: z.string(), anzahl: z.number().int() }).strict();
 
@@ -12,6 +12,7 @@ let aufrufe: Aufruf[] = [];
 let antworten: string[] = [];
 let server: Server;
 let url: string;
+let verzoegerungMs = 0;
 
 before(async () => {
   server = createServer((req, res) => {
@@ -21,14 +22,15 @@ before(async () => {
       aufrufe.push({ url: req.url ?? "", methode: req.method ?? "", body: JSON.parse(Buffer.concat(teile).toString("utf8")) });
       const content = antworten.shift() ?? "";
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ message: { role: "assistant", content }, done: true }));
+      const senden = () => { if (!res.destroyed) res.end(JSON.stringify({ message: { role: "assistant", content }, done: true })); };
+      if (verzoegerungMs > 0) setTimeout(senden, verzoegerungMs); else senden();
     });
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 after(() => new Promise<void>((r) => server.close(() => r())));
-beforeEach(() => { aufrufe = []; antworten = []; });
+beforeEach(() => { aufrufe = []; antworten = []; verzoegerungMs = 0; });
 
 describe("A1 llmStructured", () => {
   test("gültige Antwort liefert das geparste Objekt", async () => {
@@ -86,5 +88,31 @@ describe("A1 llmStructured", () => {
     antworten = [JSON.stringify({ titel: 1 }), JSON.stringify({ anzahl: "x" }), JSON.stringify({ titel: "a", anzahl: 1 })];
     await assert.rejects(llmStructured({ model: "m1", schema, prompt: "p", url }), LlmAntwortUngueltig);
     assert.equal(aufrufe.length, 2);
+  });
+});
+
+describe("A5v llmStructured timeoutMs", () => {
+  test("Antwort langsamer als timeoutMs: LlmZeitueberschreitung, genau 1 Anfrage (keine Wiederholung)", async () => {
+    verzoegerungMs = 1000;
+    antworten = [JSON.stringify({ titel: "a", anzahl: 1 }), JSON.stringify({ titel: "b", anzahl: 2 })];
+    await assert.rejects(llmStructured({ model: "m1", schema, prompt: "p", url, timeoutMs: 150 }), (e: unknown) => {
+      assert.ok(e instanceof LlmZeitueberschreitung);
+      assert.ok(e instanceof Error);
+      assert.ok(!(e instanceof LlmAntwortUngueltig));
+      return true;
+    });
+    assert.equal(aufrufe.length, 1);
+  });
+
+  test("schnelle Antwort mit timeoutMs: normales Ergebnis", async () => {
+    antworten = [JSON.stringify({ titel: "ok", anzahl: 1 })];
+    assert.deepEqual(await llmStructured({ model: "m1", schema, prompt: "p", url, timeoutMs: 5000 }), { titel: "ok", anzahl: 1 });
+  });
+
+  test("ohne timeoutMs: langsame Antwort wird abgewartet", async () => {
+    verzoegerungMs = 400;
+    antworten = [JSON.stringify({ titel: "spät", anzahl: 1 })];
+    assert.deepEqual(await llmStructured({ model: "m1", schema, prompt: "p", url }), { titel: "spät", anzahl: 1 });
+    assert.equal(aufrufe.length, 1);
   });
 });

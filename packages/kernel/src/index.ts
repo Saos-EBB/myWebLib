@@ -32,4 +32,4 @@ export { mailLayout, mailFarben, bausteine, alsText, esc, type MailMarke, type M
 export { Echtzeit, erstelleEchtzeit, type Ziel, type EchtzeitKontext, type EchtzeitOptionen } from "./echtzeit";
 export { Strom } from "./http/host";
 export { baueKatalog, type KatalogEintrag } from "./katalog";
-export { llmStructured, LlmAntwortUngueltig, type LlmStructuredOptionen } from "./llm";
+export { llmStructured, LlmAntwortUngueltig, LlmZeitueberschreitung, type LlmStructuredOptionen } from "./llm";

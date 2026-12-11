@@ -259,17 +259,7 @@ describe("belege gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, 
     assert.ok(aufrufe.length >= 2);
   });
 
-  test("Scan-PDF (ohne Text) → braucht_bild, kein LLM-Aufruf", async () => {
-    const b = await verarbeite(await scanPdf(), "scan.pdf", "application/pdf");
-    assert.equal(b.status, "braucht_bild");
-    assert.equal(aufrufe.length, 0);
-  });
-
-  test("PNG-Beleg → braucht_bild, kein LLM-Aufruf", async () => {
-    const b = await verarbeite(await pngBild(), "foto.png", "image/png");
-    assert.equal(b.status, "braucht_bild");
-    assert.equal(aufrufe.length, 0);
-  });
+  // Scan-PDF und PNG/JPG: seit A5v in bild.test.ts (Scan-PDF → pruefen/scan_pdf, Bilder → Bild-Job).
 
   test("Upload in ein anderes Formular → kein Beleg", async () => {
     const vorher = (await liste()).length;

@@ -33,7 +33,7 @@ Der Kernel lädt ein Modul nur, wenn alle drei beantwortet sind.
 | `loeschen` | wenn `daten` ≠ `'keine'` | `(personId) => Promise<void>` (Art. 17), bei `aufbewahrung: 'gesetzlich'` nur pseudonymisieren/sperren | Nachr. 19, 27 |
 | `smoke` | ja | Selbsttest nach dem Deploy, rot = Deploy fehlgeschlagen | Nachr. 27 |
 | `secrets` | nein | Namen von Umgebungsvariablen, der Kernel prüft beim Start | Nachr. 39 (neues Feld) |
-| `jobs` | nein | Name → `{ handler, cron?, policy?, versuche? }`, läuft über pg-boss im Kernel, Cron in Europe/Vienna | Nachr. 39 (neues Feld), Nachr. 45, k04 |
+| `jobs` | nein | Name → `{ handler, cron?, policy?, versuche? }`, läuft über pg-boss im Kernel, Cron in Europe/Vienna. Je Job und Prozess läuft immer nur ein Handler gleichzeitig (pg-boss `localConcurrency` und `batchSize` = 1, bewusst nicht änderbar; gilt je Kernel-Prozess, mehrere Prozesse arbeiten gleichzeitig) | Nachr. 39 (neues Feld), Nachr. 45, k04 |
 | `ports` | nein | `Record<name, { ein, aus, fn(ein, ctx) }>`, Name `a-z0-9_`: synchrone Funktionen für andere Module | siehe unten |
 
 Was nur ein Modul braucht, gehört ins Modul, nicht ins Manifest (Nachr. 37).
