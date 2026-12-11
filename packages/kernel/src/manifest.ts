@@ -33,6 +33,15 @@ export interface ModulKontext<C = unknown> {
   readonly audit: Audit;
   /** k12: eigener Text in der Sprache (Standard: Grundsprache des Mandanten), mit Überschreibung aus tenant.json. Unbekannter Schlüssel wirft. */
   text(schluessel: string, werte?: Readonly<Record<string, string | number>>, sprache?: string): string;
+  /** AP: Ports der aktiven Anbieter aus `braucht`/`nutzt`, `ctx.ports.<anbieter>.<name>(ein)`. Nicht aktiver Anbieter: Schlüssel fehlt. */
+  readonly ports: Readonly<Record<string, Readonly<Record<string, (ein: unknown) => Promise<unknown>>>>>;
+}
+
+/** AP: Funktion, die ein Modul anderen Modulen anbietet. `fn` läuft mit dem Kontext des Anbieters; Rechte prüft der Aufrufer. */
+export interface PortDefinition<C = unknown> {
+  readonly ein: ZodType;
+  readonly aus: ZodType;
+  readonly fn: (ein: any, ctx: ModulKontext<C>) => unknown;
 }
 
 export interface Events {
@@ -179,6 +188,8 @@ export interface ModulManifest<S extends ZodType = ZodType> {
   readonly mails?: Readonly<Record<string, MailVorlage<z.output<S>>>>;
   /** k12: Sprache → Schlüssel → Text, z. B. { de: { danke: "Danke, {name}!" } }. Global `<name>.<schluessel>`. */
   readonly texte?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** AP: Name (a-z, 0-9, _) → Port. Sichtbar für Module, die dieses Modul in `braucht` oder `nutzt` haben. */
+  readonly ports?: Readonly<Record<string, PortDefinition<z.output<S>>>>;
 }
 
 /** Nur für die Typen: `export default defineModul({...})`. Geprüft wird beim Laden (pruefeManifest). */
@@ -247,6 +258,7 @@ export const ManifestSchema = z.object({
   smoke: fn,
   secrets: z.array(z.string().regex(SECRET, "Secret in GROSSBUCHSTABEN_MIT_UNTERSTRICH")).optional(),
   texte: TexteSchema.optional(),
+  ports: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/, "Port a-z 0-9 _"), z.object({ ein: schema, aus: schema, fn }).strict()).optional(),
   mails: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/, "Vorlage a-z 0-9 -"), z.object({ daten: schema, erstelle: fn, sensibel: z.boolean().optional() }).strict()).optional(),
 }).strict().superRefine((m, ctx) => {
   const eigen = (x: string) => x.startsWith(m.name + ".");

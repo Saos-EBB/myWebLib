@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { defineModul, erstelleHost, ladeKernel, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
+import { PortFehler, defineModul, erstelleHost, ladeKernel, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
 import { testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
 import { Client } from "pg";
 import sharp from "sharp";
@@ -19,6 +20,11 @@ const hoerer = defineModul({
       gehoert.push(z.object({ id: z.string(), formular: z.string(), typ: z.string(), groesse: z.number(), sha256: z.string(), besitzer: z.string() }).parse(d));
     },
   } },
+});
+
+const portNutzer = defineModul({
+  name: "portnutzer", version: "0.1.0", zweck: "Test-Nutzer des Ports upload.lesen.", braucht: [], nutzt: ["upload"], rechte: [], routen: () => [], migrationen: [], ui: {},
+  daten: "keine", smoke: async () => {},
 });
 
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 10 10]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
@@ -42,13 +48,13 @@ describe("upload gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, 
   };
 
   before(async () => {
-    t = await testDb("upload_test", ["upload", "hoerer"]);
+    t = await testDb("upload_test", ["upload", "hoerer", "portnutzer"]);
     k = await ladeKernel({
-      manifeste: [upload, hoerer],
+      manifeste: [upload, hoerer, portNutzer],
       tenant: { module: { upload: {
         verzeichnis: verz, maxDateiBytes: 500_000, maxDateien: 2, maxFelder: 3, maxPixel: 1_000_000,
         formulare: { bewerbung: { endungen: ["pdf", "jpg", "jpeg", "png"] } },
-      }, hoerer: {} } },
+      }, hoerer: {}, portnutzer: {} } },
       env: {}, db: t.db, log: () => {},
     });
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: async (req) => nutzer[String(req.headers["x-test"])] ?? null });
@@ -208,5 +214,38 @@ describe("upload gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, 
 
   test("Upload ohne Recht upload.hochladen → 403", async () => {
     assert.equal((await hoch("prueferin", "bewerbung", [{ name: "cv.pdf", inhalt: PDF }])).status, 403);
+  });
+
+  describe("Port upload.lesen", () => {
+    const ports = () => (k.module.find((m) => m.manifest.name === "portnutzer")!.kontext as any).ports.upload.lesen as (e: unknown) => Promise<any>;
+
+    test("liefert genau die gespeicherten Bytes und Metadaten", async () => {
+      const d = await pdfHoch("anna");
+      const r = await ports()({ id: d.id });
+      assert.ok(Buffer.isBuffer(r.bytes));
+      assert.ok(r.bytes.equals(PDF));
+      const c = new Client({ connectionString: t.db.modulUrl.replace("://", "://mylib_migrator:mig@") });
+      await c.connect();
+      let z: any;
+      try { z = (await c.query("SELECT * FROM upload.dateien WHERE id = $1", [d.id])).rows[0]; } finally { await c.end(); }
+      assert.equal(createHash("sha256").update(r.bytes).digest("hex"), z.sha256);
+      assert.equal(r.sha256, z.sha256);
+      assert.equal(r.id, d.id);
+      assert.equal(r.formular, "bewerbung");
+      assert.equal(r.originalname, "cv.pdf");
+      assert.equal(r.typ, "application/pdf");
+      assert.equal(r.groesse, PDF.length);
+      assert.equal(r.besitzer, ANNA);
+    });
+
+    test("unbekannte UUID → null", async () => {
+      assert.equal(await ports()({ id: "00000000-0000-4000-8000-000000000000" }), null);
+    });
+
+    test("keine UUID → PortFehler", async () => {
+      for (const ein of [{ id: "../../etc/passwd" }, { id: 5 }, {}, null]) {
+        await assert.rejects(() => ports()(ein), (e: unknown) => e instanceof PortFehler, JSON.stringify(ein));
+      }
+    });
   });
 });

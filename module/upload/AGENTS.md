@@ -11,6 +11,7 @@ Formular-Uploads (Bewerbung, Anhänge) mit Limits, Magic-Byte-Prüfung und gesch
 - Download `GET /api/upload/dateien/:id`: angemeldet (401), Besitzer oder Recht `upload.lesen`, sonst 404. Header `Content-Type` (gespeichert), `Content-Disposition: attachment; filename="<bereinigt>"` (nur `A-Za-z0-9._-`), `X-Content-Type-Options: nosniff`. Die Route ist `oeffentlich` markiert und prüft den Login selbst, weil sie zwei Rechte zulässt.
 - Event `upload.hochgeladen { id, formular, typ, groesse, sha256, besitzer }` je Datei in derselben tx wie der INSERT (Anschluss für A2v, A5). Hört `konto.geloescht`.
 - Audit `upload_abgelehnt` (ziel = Formular, details.grund = `zu_gross` | `endung` | `inhalt` | `bild`), nie Inhalt oder Originalname. Ein 413 schon im Kernel (Body über der Gesamtgrenze) schreibt keinen Audit-Eintrag.
+- Port `upload.lesen` (AP): Eingabe `{ id: uuid }`, Ausgabe `{ id, formular, originalname, typ, groesse, sha256, besitzer, bytes: Buffer } | null` (unbekannte ID oder fehlende Datei → null). Liest über `DateiSpeicher` (Pfadschutz). **Keine Nutzerprüfung:** der aufrufende Code (anderes Modul) prüft Rechte selbst.
 - DSGVO: `export` (Metadaten je Besitzer), `loeschen` (Dateien, dann Zeilen).
 - Config (`tenant.json` → `module.upload`): `verzeichnis` (`daten/upload`), `maxDateiBytes` (10 MB), `maxDateien` (5), `maxFelder` (20), `maxPixel` (50 000 000), `formulare` (Name → `{ endungen }`).
 - Tests: `npm test -w module/upload`, DB-Teil mit `KERNEL_TEST_PG`.

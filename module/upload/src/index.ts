@@ -132,6 +132,24 @@ export default defineModul({
       },
     },
   },
+  ports: {
+    // Für andere Module (Virenscan, Dokumenten-Auswertung). Prüft keine Nutzerrechte: der aufrufende Code ist dafür verantwortlich.
+    lesen: {
+      ein: z.object({ id: z.uuid() }),
+      aus: z.object({
+        id: z.uuid(), formular: z.string(), originalname: z.string(), typ: z.string(), groesse: z.number().int(),
+        sha256: z.string(), besitzer: z.uuid(), bytes: z.instanceof(Buffer),
+      }).nullable(),
+      fn: async ({ id }: { id: string }, ctx) => {
+        const { rows } = await db(ctx).tx(null, (c) => c.query<Zeile>("SELECT * FROM dateien WHERE id = $1", [id]));
+        const z = rows[0];
+        if (!z) return null;
+        const bytes = await speicher(ctx).lesen(id);
+        if (!bytes) return null;
+        return { id: z.id, formular: z.formular, originalname: z.originalname, typ: z.typ, groesse: z.groesse, sha256: z.sha256, besitzer: z.besitzer, bytes };
+      },
+    },
+  },
   daten: [
     { tabelle: "dateien", personenbezug: ["besitzer", "originalname", "Dateiinhalt"], zweck: "Entgegennahme von Unterlagen", aufbewahrung: "bis-loeschung" },
   ],

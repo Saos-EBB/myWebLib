@@ -34,7 +34,7 @@ Der Kernel lädt ein Modul nur, wenn alle drei beantwortet sind.
 | `smoke` | ja | Selbsttest nach dem Deploy, rot = Deploy fehlgeschlagen | Nachr. 27 |
 | `secrets` | nein | Namen von Umgebungsvariablen, der Kernel prüft beim Start | Nachr. 39 (neues Feld) |
 | `jobs` | nein | Name → `{ handler, cron?, policy?, versuche? }`, läuft über pg-boss im Kernel, Cron in Europe/Vienna | Nachr. 39 (neues Feld), Nachr. 45, k04 |
-| `ports` | nein | **Vorschlag, nicht im Chat entschieden:** synchrone Funktionen für andere Module | siehe unten |
+| `ports` | nein | `Record<name, { ein, aus, fn(ein, ctx) }>`, Name `a-z0-9_`: synchrone Funktionen für andere Module | siehe unten |
 
 Was nur ein Modul braucht, gehört ins Modul, nicht ins Manifest (Nachr. 37).
 
@@ -110,18 +110,20 @@ Ein Modul ist aktiv, wenn es als Schlüssel in `module` steht. Der Wert wird geg
 | `ctx.config` | geprüfte Config aus tenant.json | k02 (fertig) |
 | `ctx.events` | `senden(client, name, daten)` in der eigenen tx, verteilt nach dem Commit | k04 (fertig) |
 | `ctx.jobs` | `senden(name, daten, { schluessel?, startNachSekunden? })`, Queue `job.<modul>.<name>` | k04 (fertig) |
-| `ctx.ports` | synchrone Aufrufe anderer Module (Vorschlag) | k04 |
+| `ctx.ports` | `ctx.ports.<anbieter>.<name>(ein)`, nur aktive Anbieter aus `braucht`/`nutzt` | AP (fertig) |
 | `ctx.mail` | `senden(c, vorlage, an, daten, { schluessel })` in der eigenen tx, `layout()`, `bausteine` | k10 (fertig) |
 | `ctx.echtzeit` | `an({ nutzer } \| { recht }, event, daten)` per SSE, Event mit eigenem Präfix | k08 (fertig) |
 | `ctx.audit` | `log(client, { aktion, ziel?, grund?, details? })` in der eigenen tx | k07 (fertig) |
 | `ctx.einstellungen` | `lesen()`: Config aus tenant.json + Laufzeit-Änderungen (nur `laufzeit`-Felder) | k09 (fertig) |
 | `ctx.log` | strukturiertes Log mit Modulname | k01 |
 
-## Ports (Vorschlag)
+## Ports (gebaut, AP)
 
-Events reichen nicht, wenn ein Modul sofort eine Antwort braucht: `bestellung` muss beim Checkout den Preis aus `katalog` lesen und eine Zahlung bei `zahlung` starten. Ohne Port müsste `bestellung` die Tabellen von `katalog` lesen, und das verbietet die Schema-Trennung (#47).
+Events reichen nicht, wenn ein Modul sofort eine Antwort braucht. Ein Modul meldet Funktionen in `ports` an: `{ ein: zod, aus: zod, fn(ein, ctx) }`, Name `^[a-z][a-z0-9_]*$`. Der Kernel reicht sie als `ctx.ports.<anbieter>.<name>(ein)` durch, nur an Module, die den Anbieter in `braucht` oder `nutzt` haben und wenn der Anbieter aktiv ist (sonst fehlt der Schlüssel). `ctx.ports` ist schon in `routen(ctx)` gefüllt; der Aufruf löst den Anbieter lazy auf, die Lade-Reihenfolge spielt keine Rolle. Ports ändern die Reihenfolge nicht: `nutzt` zählt wie `braucht`, gegenseitiges `nutzt` ist ein Zyklus und ein Startfehler.
 
-Vorschlag: Ein Modul meldet Funktionen in `ports` an (zod für Ein- und Ausgabe). Der Kernel reicht sie als `ctx.ports.katalog.preis(...)` durch, nur an Module, die `katalog` in `braucht` oder `nutzt` haben. Vorbild: yb-java Code-Ports (`ModuleContext.java`). Liste der bisher geplanten Ports: [verbindungen.md](verbindungen.md#ports-synchron-vorschlag).
+- Eingabe und Ausgabe laufen durch zod; Verstoß wirft `PortFehler` (Meldung nennt Port und Feldpfade, nie Daten). `fn` läuft mit dem Kontext des Anbieters; Fehler aus `fn` kommen unverändert durch.
+- Ein Port prüft keine Nutzerrechte. Der aufrufende Code ist dafür verantwortlich.
+- Beispiel: `upload.lesen` ([upload.md](module/upload.md)). Liste der geplanten Ports: [verbindungen.md](verbindungen.md#ports-synchron).
 
 ## Regeln
 

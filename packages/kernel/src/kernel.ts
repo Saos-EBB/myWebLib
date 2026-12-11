@@ -23,6 +23,7 @@ import { mailFarben } from "./mail-layout";
 import { erstelleMail, starteMailVersand, transportAusUmgebung, type MailTransport, type MailVerteiler } from "./mail";
 import { baueTexte, formatiere, SPRACHE, TexteSchema, texteRoute, type TexteErgebnis } from "./texte";
 import { baueTheme, kontrastWarnungen, themeRoute, ThemeSchema, type ThemeErgebnis } from "./theme";
+import { fuellePorts, type PortAufruf } from "./ports";
 import { fuehreSmokeAus, smokeRoute, type SmokeBericht } from "./smoke";
 
 /**
@@ -215,17 +216,25 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     marke: tenant.marke ?? { name: typeof tenant.slug === "string" ? tenant.slug : "" },
     farben: mailFarben(theme.hell), sprache: texte.sprachen[0]!,
   };
+  const portsJeModul = new Map<string, Record<string, Record<string, PortAufruf>>>();
   let ablaufplan: Ablaufplan | undefined;
   let verzeichnis: Verarbeitungsverzeichnis | undefined;
   let altcha: Altcha | undefined;
   try {
+    // AP: Ports schon vor routen() verdrahten; der Kontext des Anbieters wird erst beim Aufruf aufgelöst.
+    const aktivMap = new Map(reihenfolge.map((r) => [r.module.name, r.module]));
+    for (const { module: m } of reihenfolge) {
+      const ports: Record<string, Record<string, PortAufruf>> = {};
+      portsJeModul.set(m.name, ports);
+      fuellePorts(ports, m, aktivMap, (n) => geladen.find((x) => x.manifest.name === n)!.kontext);
+    }
     for (const { module: m, after } of reihenfolge) {
       const db = opt.db ? new ModuleDb({ url: opt.db.modulUrl, module: m.name, moduleSecret: opt.db.moduleSecret }) : undefined;
       if (db) pools.push(db);
       const modulLog: Log = (stufe, nachricht, daten) => log(stufe, nachricht, { modul: m.name, ...daten });
       einstellungen.anmelden(m, (tenant.module[m.name] ?? {}) as Record<string, unknown>, configs.get(m.name));
       const kontext: ModulKontext = {
-        name: m.name, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
+        name: m.name, ports: portsJeModul.get(m.name)!, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
         events: erstelleEvents(m), mail: erstelleMail(m, mailAussehen), echtzeit: erstelleEchtzeit(m, echtzeit), jobs: erstelleJobs(m, () => queue?.boss), audit,
         einstellungen: einstellungen.fuer(m.name, configs.get(m.name)),
         text: (k, werte, sprache = texte.sprachen[0]!) => {

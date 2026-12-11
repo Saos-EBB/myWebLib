@@ -7,7 +7,7 @@ Formular-Uploads mit Limits, Endungs-Allowlist, Magic Bytes, Neukodieren von Bil
 ## Abhängigkeiten
 
 - braucht: –
-- Kernel-Dienste: `ctx.db`, `ctx.events`, `ctx.audit`
+- Kernel-Dienste: `ctx.db`, `ctx.events`, `ctx.audit`, Port `lesen`
 - wird gebraucht von: A2v (Virenscan), A5 über Event `upload.hochgeladen`
 
 ## Bringt mit
@@ -21,6 +21,8 @@ Formular-Uploads mit Limits, Endungs-Allowlist, Magic Bytes, Neukodieren von Bil
 **Rechte:** `upload.hochladen`, `upload.lesen`
 
 **Config (zod):** `verzeichnis`, `maxDateiBytes`, `maxDateien`, `maxFelder`, `maxPixel`, `formulare`
+
+**Ports:** `lesen` ({ id }) → Bytes + Metadaten oder null. Der Port prüft keine Nutzerrechte, der Aufrufer ist verantwortlich.
 
 ## Personendaten
 
