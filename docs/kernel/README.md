@@ -73,7 +73,7 @@ Bauwelle = wie tief die `braucht`-Kette ist. Welle 1 braucht nur den Kernel.
 | Verkaufen | [zahlung](module/zahlung.md), [rechnungen](module/rechnungen.md), [guthaben](module/guthaben.md) | [katalog](module/katalog.md) | [bestellung](module/bestellung.md), [bewertungen](module/bewertungen.md) | [reklamation](module/reklamation.md) |
 | Community | [profil](module/profil.md), [benachrichtigungen](module/benachrichtigungen.md), [moderation](module/moderation.md), [support](module/support.md), [orte](module/orte.md) | [chat](module/chat.md), [matching](module/matching.md), [board](module/board.md), [orgs](module/orgs.md), [spiele](module/spiele.md) | | |
 | Arbeit und Automatisierung | [medien](module/medien.md), [llm](module/llm.md), [kalender](module/kalender.md), [termine](module/termine.md), [suche](module/suche.md) | [automation](module/automation.md) | [mail-eingang](module/mail-eingang.md), [auftraege](module/auftraege.md) | |
-| Arbeit und Automatisierung | [medien](module/medien.md), [upload](module/upload.md), [virenscan](module/virenscan.md), [llm](module/llm.md), [kalender](module/kalender.md), [suche](module/suche.md) | [automation](module/automation.md) | [mail-eingang](module/mail-eingang.md), [auftraege](module/auftraege.md) | |
+| Arbeit und Automatisierung | [medien](module/medien.md), [upload](module/upload.md), [virenscan](module/virenscan.md), [llm](module/llm.md), [kalender](module/kalender.md), [suche](module/suche.md) | [automation](module/automation.md), [belege](module/belege.md) | [mail-eingang](module/mail-eingang.md), [auftraege](module/auftraege.md) | |
 | Owner | | [studio](module/studio.md) | | |
 
 ### Betrieb (außerhalb der App)

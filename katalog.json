@@ -1,5 +1,22 @@
 [
   {
+    "id": "belege",
+    "name": "belege",
+    "beschreibung": "Rechnungsdaten aus Belegen: E-Rechnung (ZUGFeRD/XRechnung) und PDF-Text per lokalem Modell, Plausi, Prüfliste, CSV-Export.",
+    "abhaengigkeiten": [
+      "upload"
+    ],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
     "id": "benachrichtigungen",
     "name": "benachrichtigungen",
     "beschreibung": "Glocke in der App: sammelt Events anderer Module, liefert per Kernel-SSE aus.",
