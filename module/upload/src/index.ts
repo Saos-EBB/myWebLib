@@ -43,7 +43,15 @@ interface Zeile {
   readonly sha256: string;
   readonly besitzer: string;
   readonly erstellt: Date;
+  /** NULL = kein Scan gebucht. */
+  readonly scan: "ungeprueft" | "sauber" | "infiziert" | "fehler" | null;
 }
+
+/** Ausliefern nur, wenn kein Scan gebucht ist oder er `sauber` meldet (fail closed). */
+const AUSLIEFERBAR = "(scan IS NULL OR scan = 'sauber')";
+
+const Hochgeladen = z.object({ id: z.uuid(), formular: z.string(), typ: z.string(), groesse: z.number().int(), sha256: z.string(), besitzer: z.uuid() });
+const ScanAnfrage = z.object({ id: z.uuid() });
 
 const speicherJeCtx = new WeakMap<object, DateiSpeicher>();
 function speicher(ctx: Ctx): DateiSpeicher {
@@ -104,6 +112,36 @@ async function loescheVon(personId: string, ctx: Ctx): Promise<void> {
   await db(ctx).tx(null, (c) => c.query("DELETE FROM dateien WHERE besitzer = $1", [personId]));
 }
 
+type Pruefe = (ein: { id: string; bytes: Buffer }) => Promise<{ ergebnis: "sauber" | "infiziert" | "fehler"; signatur?: string }>;
+
+/**
+ * Prüft eine Datei mit `ctx.ports.virenscan.pruefe` (idempotent, darf mehrfach laufen). `sauber`: freigeben und erst jetzt
+ * `upload.hochgeladen` senden. `infiziert`: Datei löschen, Zeile bleibt. `fehler` oder Port-Fehler: wirft, `scan` bleibt
+ * `ungeprueft` (Wiederholung über die Queue). Ohne gebuchtes Modul tut die Funktion nichts.
+ */
+async function scanne(ctx: Ctx, id: string): Promise<void> {
+  const pruefe = (ctx.ports.virenscan as { pruefe?: Pruefe } | undefined)?.pruefe;
+  if (!pruefe) return;
+  const { rows } = await db(ctx).tx(null, (c) => c.query<Zeile>("SELECT * FROM dateien WHERE id = $1", [id]));
+  const zeile = rows[0];
+  if (!zeile) return;
+  if (zeile.scan === "infiziert") { await speicher(ctx).loeschen([id]); return; }
+  if (zeile.scan !== "ungeprueft") return;
+  const bytes = await speicher(ctx).lesen(id);
+  if (!bytes) throw new Error("Datei zum Scannen fehlt");
+  const r = await pruefe({ id, bytes });
+  if (r.ergebnis === "fehler") throw new Error("Virenscan nicht möglich");
+  if (r.ergebnis === "infiziert") {
+    await db(ctx).tx(null, (c) => c.query("UPDATE dateien SET scan = 'infiziert' WHERE id = $1 AND scan = 'ungeprueft'", [id]));
+    await speicher(ctx).loeschen([id]);
+    return;
+  }
+  await db(ctx).tx(null, async (c) => {
+    const u = await c.query("UPDATE dateien SET scan = 'sauber' WHERE id = $1 AND scan = 'ungeprueft'", [id]);
+    if (u.rowCount) await ctx.events.senden(c, "upload.hochgeladen", { id, formular: zeile.formular, typ: zeile.typ, groesse: zeile.groesse, sha256: zeile.sha256, besitzer: zeile.besitzer });
+  });
+}
+
 async function abgelehnt(ctx: Ctx, nutzerId: string, formular: string, grund: string): Promise<void> {
   // Weder Dateiinhalt noch Originalname ins Audit.
   await db(ctx).tx(nutzerId, (c) => ctx.audit.log(c, { aktion: "upload_abgelehnt", ziel: formular, details: { grund } }));
@@ -116,16 +154,22 @@ export default defineModul({
   status: "in-arbeit",
   bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
+  nutzt: ["virenscan"],
   config: UploadConfig,
   rechte: ["upload.hochladen", "upload.lesen"],
   migrationen: join(__dirname, "../sql"),
   ui: {},
   events: {
     sendet: {
-      // Datei ist gespeichert und eingetragen. Hörer (Virenscan A2v, Dokumenten-Auswertung A5) hängen sich hier an.
-      "upload.hochgeladen": z.object({ id: z.uuid(), formular: z.string(), typ: z.string(), groesse: z.number().int(), sha256: z.string(), besitzer: z.uuid() }),
+      // Datei ist gespeichert, eingetragen und auslieferbar (mit gebuchtem Virenscan: erst nach `sauber`). Hörer (A5) hängen sich hier an.
+      "upload.hochgeladen": Hochgeladen,
+      // Nur intern (A2v): neue Datei wartet auf den Scan. Über die Outbox, damit es in derselben Transaktion wie der INSERT entsteht.
+      "upload.scan_angefordert": ScanAnfrage,
     },
     hoert: {
+      "upload.scan_angefordert": async (daten, ctx) => {
+        await scanne(ctx, ScanAnfrage.parse(daten).id);
+      },
       "konto.geloescht": async (daten, ctx) => {
         const { id } = z.object({ id: z.uuid() }).parse(daten);
         await loescheVon(id, ctx);
@@ -141,12 +185,25 @@ export default defineModul({
         sha256: z.string(), besitzer: z.uuid(), bytes: z.instanceof(Buffer),
       }).nullable(),
       fn: async ({ id }: { id: string }, ctx) => {
-        const { rows } = await db(ctx).tx(null, (c) => c.query<Zeile>("SELECT * FROM dateien WHERE id = $1", [id]));
+        const { rows } = await db(ctx).tx(null, (c) => c.query<Zeile>(`SELECT * FROM dateien WHERE id = $1 AND ${AUSLIEFERBAR}`, [id]));
         const z = rows[0];
         if (!z) return null;
         const bytes = await speicher(ctx).lesen(id);
         if (!bytes) return null;
         return { id: z.id, formular: z.formular, originalname: z.originalname, typ: z.typ, groesse: z.groesse, sha256: z.sha256, besitzer: z.besitzer, bytes };
+      },
+    },
+  },
+  jobs: {
+    // Nachholen: Scans, die nach den Wiederholungen der Queue noch offen sind (z. B. clamd lange aus). Wirft nie, Meldung und Audit macht virenscan.
+    scannen: {
+      cron: "*/15 * * * *", policy: "singleton",
+      handler: async (_d, c0) => {
+        const ctx = c0 as Ctx;
+        if (!ctx.ports.virenscan) return;
+        const { rows } = await db(ctx).tx(null, (c) => c.query<{ id: string }>(
+          "SELECT id FROM dateien WHERE scan = 'ungeprueft' AND erstellt < now() - interval '5 minutes' ORDER BY erstellt LIMIT 20"));
+        for (const r of rows) await scanne(ctx, r.id).catch(() => {});
       },
     },
   },
@@ -193,6 +250,7 @@ export default defineModul({
             await abgelehnt(ctx, nutzer!.id, formular, e.grund);
             throw new HttpFehler("medientyp", "Dateityp nicht erlaubt oder Inhalt passt nicht zur Endung");
           }
+          const mitScan = ctx.ports.virenscan !== undefined;
           try {
             for (const d of fertig) {
               await speicher(ctx).schreiben(d.id, d.bytes);
@@ -201,9 +259,11 @@ export default defineModul({
             await db(ctx).tx(nutzer!.id, async (c) => {
               for (const d of fertig) {
                 await c.query(
-                  "INSERT INTO dateien (id, formular, originalname, typ, groesse, sha256, besitzer) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-                  [d.id, formular, d.name, d.typ, d.bytes.length, d.sha256, nutzer!.id]);
-                await ctx.events.senden(c, "upload.hochgeladen", { id: d.id, formular, typ: d.typ, groesse: d.bytes.length, sha256: d.sha256, besitzer: nutzer!.id });
+                  "INSERT INTO dateien (id, formular, originalname, typ, groesse, sha256, besitzer, scan) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+                  [d.id, formular, d.name, d.typ, d.bytes.length, d.sha256, nutzer!.id, mitScan ? "ungeprueft" : null]);
+                // Mit gebuchtem Virenscan wird die Datei erst nach `sauber` gemeldet (scanne), sonst sofort wie in A2.
+                if (mitScan) await ctx.events.senden(c, "upload.scan_angefordert", { id: d.id });
+                else await ctx.events.senden(c, "upload.hochgeladen", { id: d.id, formular, typ: d.typ, groesse: d.bytes.length, sha256: d.sha256, besitzer: nutzer!.id });
               }
             });
           } catch (e) {
@@ -222,7 +282,7 @@ export default defineModul({
           if (!nutzer) throw new HttpFehler("nicht_angemeldet", "Anmeldung nötig");
           const id = ID.safeParse(params.id);
           if (!id.success) throw new HttpFehler("nicht_gefunden", "Datei nicht gefunden");
-          const { rows } = await db(ctx).tx(null, (c) => c.query<Zeile>("SELECT * FROM dateien WHERE id = $1", [id.data]));
+          const { rows } = await db(ctx).tx(null, (c) => c.query<Zeile>(`SELECT * FROM dateien WHERE id = $1 AND ${AUSLIEFERBAR}`, [id.data]));
           const z = rows[0];
           if (!z || (z.besitzer !== nutzer!.id && !nutzer!.rechte.has("upload.lesen"))) throw new HttpFehler("nicht_gefunden", "Datei nicht gefunden");
           const bytes = await speicher(ctx).lesen(z.id);

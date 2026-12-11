@@ -225,6 +225,21 @@
     }
   },
   {
+    "id": "virenscan",
+    "name": "virenscan",
+    "beschreibung": "Prüft hochgeladene Dateien über clamd (Port pruefe) und meldet Funde und Fehler an den Admin.",
+    "abhaengigkeiten": [],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
     "id": "web-kit",
     "name": "web-kit",
     "beschreibung": "Frontend-Bausteine ohne eigene Fachdaten: Consent-Banner, Motion, Lightbox, Scroll-Effekte.",
