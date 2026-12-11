@@ -195,6 +195,21 @@
     }
   },
   {
+    "id": "upload",
+    "name": "upload",
+    "beschreibung": "Formular-Uploads mit Limits, Magic-Byte-Prüfung, Neukodieren von Bildern und geschütztem Download.",
+    "abhaengigkeiten": [],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
     "id": "web-kit",
     "name": "web-kit",
     "beschreibung": "Frontend-Bausteine ohne eigene Fachdaten: Consent-Banner, Motion, Lightbox, Scroll-Effekte.",
