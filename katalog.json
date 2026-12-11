@@ -122,6 +122,23 @@
     }
   },
   {
+    "id": "mitglieder",
+    "name": "mitglieder",
+    "beschreibung": "Mitgliederverwaltung mit Beitragsrechnungen, Zahlungsabgleich per CSV und Mahnstufen.",
+    "abhaengigkeiten": [
+      "rechnungen"
+    ],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
     "id": "moderation",
     "name": "moderation",
     "beschreibung": "Meldungen, Strikes, Sperren, Wortfilter.",

@@ -33,6 +33,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`mail-eingang`](module/mail-eingang.md) | Arbeit und Automatisierung | 3 | `automation` | – | `mail-eingang.eingegangen`, `mail-eingang.entwurf_erstellt` | `automation.aktion` |
 | [`kalender`](module/kalender.md) | Arbeit und Automatisierung | 1 | – | – | `kalender.termin_angelegt`, `kalender.erinnerung` | `automation.aktion` |
 | [`auftraege`](module/auftraege.md) | Arbeit und Automatisierung | 3 | `automation` | `kalender` | `auftraege.zugewiesen`, `auftraege.abgeschlossen`, `auftraege.engpass` | `automation.eingestuft` |
+| [`mitglieder`](module/mitglieder.md) | Arbeit und Automatisierung | 2 | `rechnungen` | – | – | – |
 | [`suche`](module/suche.md) | Arbeit und Automatisierung | 1 | – | – | – | `katalog.produkt_geaendert`, `inhalte.seite_geaendert`, `board.antwort` |
 | [`studio`](module/studio.md) | Owner | 2 | `inhalte` | `medien` | `studio.freigegeben` | – |
 
@@ -162,7 +163,7 @@ graph LR
 
 ## Ports (synchron)
 
-Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP), `upload.lesen` und `rechnungen.offen_anlegen` (A4r); bisher in den Handoffs genannt:
+Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP), `upload.lesen` und `rechnungen.offen_anlegen` (A4r, Nutzer: `mitglieder`); bisher in den Handoffs genannt:
 
 - `guthaben.abbuchen`
 - `kalender.verfuegbar`
