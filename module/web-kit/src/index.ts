@@ -22,7 +22,7 @@ export default defineModul({
   version: "0.1.0",
   zweck: "Frontend-Bausteine ohne eigene Fachdaten: Consent-Banner, Motion, Lightbox, Scroll-Effekte.",
   status: "in-arbeit",
-  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
+  bedarf: { ramMb: 1, cpuKerne: 0, diskMb: 0, gpu: false, gemessenAm: "2026-12-11", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64" },
   braucht: [],
   config: WebKitConfig,
   rechte: [],

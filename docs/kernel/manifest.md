@@ -18,7 +18,7 @@ Der Kernel lädt ein Modul nur, wenn alle drei beantwortet sind.
 | `version` | ja | semver | Nachr. 27 |
 | `zweck` | ja | ein Satz, erscheint im Ablaufplan (k03) | Loader #45 (`describe`) |
 | `status` | nein (Katalog verlangt es) | `live`, `in-arbeit` oder `geplant` | A1 |
-| `bedarf` | nein (Katalog verlangt es) | `{ ramMb, cpuKerne, diskMb, gpu, gemessenAm (YYYY-MM-DD), messMaschine }`, alle sechs Schlüssel Pflicht, jeder Wert darf `null` sein = noch messen | A1 |
+| `bedarf` | nein (Katalog verlangt es) | `{ ramMb, cpuKerne, diskMb, gpu, gemessenAm (YYYY-MM-DD), messMaschine }`, alle sechs Schlüssel Pflicht, jeder Wert darf `null` sein = noch messen. Optional `modelle: [{ modell, ramMb, vramMb, gemessenAm, messMaschine }]` für Ollama-Modelle (Werte `null` = noch nicht gemessen, `npm run messen:modelle`); der Katalog gibt `modelle` mit aus. Werte der Module trägt `npm run messen` ein ([messung](../plan/messung.md)) | A1, A7 |
 | `braucht` | ja, darf leer | Module, die aktiv sein müssen und vorher starten | Nachr. 27 |
 | `nutzt` | nein | Module, die vorher starten, wenn sie aktiv sind. Ein unbekanntes Modul zählt als nicht aktiv; der Ablaufplan listet es. | Loader #45 (`uses`) |
 | `config` | nein | zod-Schema der Mandanten-Config | Nachr. 27, 39 (13 von 30) |

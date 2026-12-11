@@ -6,7 +6,7 @@ export { modulePassword } from "./db/passwords";
 export { FEHLER, HttpFehler, fehlerKoerper, type FehlerCode, type FehlerKoerper } from "./http/fehler";
 export { Router, RoutenFehler, METHODEN, type Methode, type Route, type Treffer } from "./http/router";
 export { Antwort, erstelleHost, jsonLog, STANDARD_LIMITS, type Anfrage, type Host, type HostOptionen, type Limits, type Log, type Nutzer } from "./http/host";
-export { defineModul, pruefeManifest, ManifestSchema, BedarfSchema, ModulStatusSchema, type ModulStatus, type ModulBedarf, type ModulManifest, type ModulKontext, type PortDefinition, type Audit, type AuditEintrag, type Einstellungen, type DatenEintrag, type Aufbewahrung, type NavigationsEintrag } from "./manifest";
+export { defineModul, pruefeManifest, ManifestSchema, BedarfSchema, ModulStatusSchema, type ModulStatus, type ModulBedarf, type ModellBedarf, type ModulManifest, type ModulKontext, type PortDefinition, type Audit, type AuditEintrag, type Einstellungen, type DatenEintrag, type Aufbewahrung, type NavigationsEintrag } from "./manifest";
 export { PortFehler, type Ports, type PortAufruf } from "./ports";
 export { ladeKernel, leseTenant, TenantSchema, KernelStartFehler, type Kernel, type GeladenesModul, type LadeOptionen, type Tenant } from "./kernel";
 export { audit, starteQueue, erstelleEvents, erstelleJobs, evQueue, jobQueue, EventFehler, QUEUE_SCHEMA, type Queue, type QueueOptionen } from "./queue";

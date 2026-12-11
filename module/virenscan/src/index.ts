@@ -69,7 +69,7 @@ export default defineModul({
   version: "0.1.0",
   zweck: "Prüft hochgeladene Dateien über clamd (Port pruefe) und meldet Funde und Fehler an den Admin.",
   status: "in-arbeit",
-  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
+  bedarf: { ramMb: 2, cpuKerne: 0.1, diskMb: 0, gpu: false, gemessenAm: "2026-12-11", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64" },
   braucht: [],
   config: VirenscanConfig,
   rechte: [],

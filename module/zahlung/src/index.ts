@@ -410,7 +410,7 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
     version: "0.4.0",
     zweck: "Stripe (Einmalzahlung, Abos), Webhooks, Erstattungen, Fake-Zahlung für Dev.",
     status: "live",
-    bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
+    bedarf: { ramMb: 3, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-11", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64" },
     braucht: [],
     config: ZahlungConfig,
     rechte: ["zahlung.erstatten"],

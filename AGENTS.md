@@ -34,7 +34,7 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 3. `node bin/mylib.mjs up <slug>`, sofort `mylib admin <slug> <mail>` (`/setup` verlangt `SETUP_TOKEN` aus der `.env`, `mylib admin` schickt ihn mit), `mylib smoke <slug>`
 
 ## Prüfen
-- `npm test` (core, payment), `npm run typecheck`
+- `npm test` (core, payment, Kernel, Module, bin-Tests zu `messen`), `npm run typecheck`. Hardwarebedarf der Module: `npm run messen` (trägt `bedarf` in die Manifeste ein, danach `npm run katalog`), Ollama-Modelle: `npm run messen:modelle`
 - Smoke-Test gegen den laufenden Stack (s. o.)
 - CI (`.github/workflows/ci.yml`) macht dasselbe bei Push/PR auf `main`: lib (typecheck, test, S2-Build je S1- und S2-Kunde), s2-smoke (`halde`, Postgres, `vite preview` mit `.github/ci/s2-preview.config.ts`), s3 (Backend `jest` + typecheck + lint + Integrationstest gegen Postgres, Frontend `tsc` + lint + test), s4 (Backend `jest` + typecheck über `tsconfig.build.json` + Integrationstests gegen PostGIS, Frontend `tsc`; Lint beider läuft als nicht-blockierender Bericht, da noch offene Meldungen). Neuer S1- oder S2-Kunde wird automatisch mitgebaut.
 

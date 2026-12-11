@@ -184,7 +184,7 @@ export default defineModul({
   version: "0.6.0",
   zweck: "Rechnung und Lieferschein als PDF, lückenlose Nummern, Storno als Gegenrechnung.",
   status: "live",
-  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
+  bedarf: { ramMb: 6, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-11", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64" },
   braucht: [],
   config: RechnungenConfig,
   rechte: ["rechnungen.lesen", "rechnungen.erstellen", "rechnungen.stornieren"],

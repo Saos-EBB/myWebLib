@@ -144,6 +144,18 @@ export interface ModulBedarf {
   /** YYYY-MM-DD */
   readonly gemessenAm: string | null;
   readonly messMaschine: string | null;
+  /** A7: Ollama-Modelle des Moduls, getrennt gemessen (`npm run messen:modelle`). Null = noch nicht gemessen. */
+  readonly modelle?: readonly ModellBedarf[];
+}
+
+/** A7: Bedarf eines Ollama-Modells. */
+export interface ModellBedarf {
+  readonly modell: string;
+  readonly ramMb: number | null;
+  readonly vramMb: number | null;
+  /** YYYY-MM-DD */
+  readonly gemessenAm: string | null;
+  readonly messMaschine: string | null;
 }
 
 export interface ModulManifest<S extends ZodType = ZodType> {
@@ -213,13 +225,23 @@ const DatenSchema = z.object({
 export const ModulStatusSchema = z.enum(["live", "in-arbeit", "geplant"]);
 
 const zahl = z.number().nonnegative().nullable();
+const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum als YYYY-MM-DD").nullable();
+const ModellBedarfSchema = z.object({
+  modell: z.string().min(1),
+  ramMb: zahl,
+  vramMb: zahl,
+  gemessenAm: datum,
+  messMaschine: z.string().min(1).nullable(),
+}).strict();
+
 export const BedarfSchema = z.object({
   ramMb: zahl,
   cpuKerne: zahl,
   diskMb: zahl,
   gpu: z.boolean().nullable(),
-  gemessenAm: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum als YYYY-MM-DD").nullable(),
+  gemessenAm: datum,
   messMaschine: z.string().min(1).nullable(),
+  modelle: z.array(ModellBedarfSchema).optional(),
 }).strict();
 
 export const ManifestSchema = z.object({

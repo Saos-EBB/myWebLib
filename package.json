@@ -5,8 +5,11 @@
   "scripts": {
     "build:packages": "npm run build -w packages/core -w packages/payment -w packages/mail -w packages/kernel -w packages/betrieb -w packages/web",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
-    "test": "npm run build:packages && npm test --workspaces --if-present",
+    "test": "npm run build:packages && npm test --workspaces --if-present && npm run test:bin",
+    "test:bin": "npm run build -w module && node --test bin/messen.test.mjs bin/messen-manifeste.test.mjs bin/messen-modelle.test.mjs",
     "lizenzen": "node bin/lizenzen.mjs",
+    "messen": "npm run build:packages && npm run build -w module && node bin/messen.mjs",
+    "messen:modelle": "node bin/messen-modelle.mjs",
     "katalog": "npm run build:packages && npm run build -w module && node bin/katalog.mjs",
     "smoke": "npm run build -w packages/kernel && node packages/kernel/dist/smoke-cli.js"
   },
