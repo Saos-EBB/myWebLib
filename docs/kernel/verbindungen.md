@@ -162,7 +162,7 @@ graph LR
 
 ## Ports (synchron)
 
-Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP) und `upload.lesen`; bisher in den Handoffs genannt:
+Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP), `upload.lesen` und `rechnungen.offen_anlegen` (A4r); bisher in den Handoffs genannt:
 
 - `guthaben.abbuchen`
 - `kalender.verfuegbar`

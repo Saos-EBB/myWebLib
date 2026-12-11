@@ -67,6 +67,10 @@ Hört:
 - `bestellung.bezahlt` ← `bestellung`
 - `auftraege.abgeschlossen` ← `auftraege`
 
+## Ports
+
+- `rechnungen.offen_anlegen` (A4r, nachträglich): legt eine Rechnung an, die „offen“ ist, bis der Aufrufer die Zahlung bei sich verbucht (`rechnungen` kennt keinen Zahlungsstatus). Ein: wie `RechnungEingabe`, `quelle = "bestellung"` verboten (`PortFehler`). Aus: `{ id, nummer, nettoCent, steuerCent, bruttoCent, waehrung, datum, faellig, neu }`, `faellig = datum + zahlungszielTage`. Ruft `erstelleRechnung` in eigener tx (Nummer, Event `rechnungen.erstellt`, Mail mit PDF bei `empfaenger.email`); gleiche `quelle` + `quelleId` = dieselbe Rechnung, `neu: false`. Prüft keine Nutzerrechte.
+
 ## Jobs und Secrets
 
 - Jobs: PDF erzeugen und mailen (Queue)

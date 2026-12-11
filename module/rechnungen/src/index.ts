@@ -181,7 +181,7 @@ const Liste = z.object({ vor: z.string().regex(/^[A-Z0-9-]+$/).optional(), limit
 
 export default defineModul({
   name: "rechnungen",
-  version: "0.5.0",
+  version: "0.6.0",
   zweck: "Rechnung und Lieferschein als PDF, lückenlose Nummern, Storno als Gegenrechnung.",
   status: "live",
   bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
@@ -280,6 +280,22 @@ export default defineModul({
           anhaenge: [{ name: `${r.nummer}.pdf`, typ: "application/pdf", inhalt: await rechnungPdf(r) }],
         };
       },
+    },
+  },
+  ports: {
+    // Nachträglich offene Rechnung anlegen (A4r). Prüft keine Nutzerrechte: der aufrufende Code ist dafür verantwortlich.
+    // `bestellung` gehört dem Weg über `bestellung.bezahlt`. Gleiche quelle + quelleId = dieselbe Rechnung (neu: false).
+    offen_anlegen: {
+      ein: RechnungEingabe.refine((e) => e.quelle !== "bestellung", { message: "quelle bestellung ist verboten", path: ["quelle"] }),
+      aus: z.object({
+        id: z.uuid(), nummer: z.string(), nettoCent: z.number().int(), steuerCent: z.number().int(), bruttoCent: z.number().int(),
+        waehrung: z.string(), datum: z.iso.date(), faellig: z.iso.date(), neu: z.boolean(),
+      }),
+      fn: async (ein: RechnungEingabe, ctx) => db(ctx).tx(null, async (c) => {
+        const r = await erstelleRechnung(ctx, ein, c);
+        const z0 = (await c.query("SELECT datum::text AS datum, faellig::text AS faellig, waehrung FROM rechnungen WHERE id = $1", [r.id])).rows[0];
+        return { ...r, waehrung: z0.waehrung, datum: z0.datum, faellig: z0.faellig };
+      }),
     },
   },
   daten: [{ tabelle: "rechnungen", personenbezug: ["name", "adresse", "email"], zweck: "Rechnungsstellung", aufbewahrung: "gesetzlich" }],
