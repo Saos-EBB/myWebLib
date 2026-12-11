@@ -195,6 +195,21 @@
     }
   },
   {
+    "id": "termine",
+    "name": "termine",
+    "beschreibung": "Terminbuchung mit Warteliste, Erinnerung und No-Show-Zähler.",
+    "abhaengigkeiten": [],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
     "id": "upload",
     "name": "upload",
     "beschreibung": "Formular-Uploads mit Limits, Magic-Byte-Prüfung, Neukodieren von Bildern und geschütztem Download.",

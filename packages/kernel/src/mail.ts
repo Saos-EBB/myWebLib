@@ -224,7 +224,7 @@ export async function starteMailVersand(opt: VersandOptionen): Promise<MailVerte
         const h = pruefeHeader(header);
         const a = pruefeAnhaenge(anhaenge);
         await opt.transport.senden({ an: r.an, ...inhalt, ...(h ? { header: h } : {}), ...(a?.length ? { anhaenge: a } : {}) });
-        await c.query("UPDATE kernel.mail_outbox SET status = 'gesendet', gesendet = now(), versuche = versuche + 1, fehler = NULL WHERE id = $1", [r.id]);
+        await c.query("UPDATE kernel.mail_outbox SET status = 'gesendet', gesendet = now(), versuche = versuche + 1, fehler = NULL, daten = CASE WHEN $2 THEN '{}'::jsonb ELSE daten END WHERE id = $1", [r.id, v.sensibel === true]);
         await c.query("COMMIT");
         return "gesendet";
       } catch (e) {
@@ -232,7 +232,8 @@ export async function starteMailVersand(opt: VersandOptionen): Promise<MailVerte
         const tot = e instanceof MailFehler || r.versuche + 1 >= max;
         await c.query(
           `UPDATE kernel.mail_outbox SET versuche = versuche + 1, fehler = $2, status = CASE WHEN $3 THEN 'tot' ELSE 'wartet' END,
-                  naechster = now() + make_interval(secs => 10 * power(2, versuche)) WHERE id = $1`, [r.id, msg.slice(0, 500), tot]);
+                  daten = CASE WHEN $3 AND $4 THEN '{}'::jsonb ELSE daten END,
+                  naechster = now() + make_interval(secs => 10 * power(2, versuche)) WHERE id = $1`, [r.id, msg.slice(0, 500), tot, module.get(r.modul)?.manifest.mails?.[r.vorlage]?.sensibel === true]);
         await c.query("COMMIT");
         opt.log(tot ? "error" : "warn", tot ? "Mail aufgegeben" : "Mail fehlgeschlagen, neuer Versuch später", { id: r.id, modul: r.modul, vorlage: r.vorlage, fehler: msg });
         return "fehler";

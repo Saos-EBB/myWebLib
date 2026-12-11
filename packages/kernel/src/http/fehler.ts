@@ -12,6 +12,7 @@ export const FEHLER = {
   fremder_ursprung: 403,
   nicht_gefunden: 404,
   methode_falsch: 405,
+  konflikt: 409,
   zu_gross: 413,
   medientyp: 415,
   zu_viele: 429,

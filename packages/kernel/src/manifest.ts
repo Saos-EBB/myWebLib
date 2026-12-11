@@ -104,6 +104,8 @@ export interface MailVorlage<C = unknown> {
   readonly daten: ZodType;
   /** Liefert Betreff, Text und optional HTML. Muss mit denselben Daten immer dasselbe liefern. */
   readonly erstelle: (daten: any, ctx: ModulKontext<C>) => MailInhalt | Promise<MailInhalt>;
+  /** true: Die Daten enthalten Geheimnisse (z. B. Einmal-Token). Der Kernel setzt `daten` in der Outbox nach `gesendet` und bei `tot` auf `{}`; bei `wartet` bleiben sie für den nächsten Versuch. */
+  readonly sensibel?: boolean;
 }
 
 export type Aufbewahrung = "gesetzlich" | "bis-loeschung" | { readonly tage: number };
@@ -245,7 +247,7 @@ export const ManifestSchema = z.object({
   smoke: fn,
   secrets: z.array(z.string().regex(SECRET, "Secret in GROSSBUCHSTABEN_MIT_UNTERSTRICH")).optional(),
   texte: TexteSchema.optional(),
-  mails: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/, "Vorlage a-z 0-9 -"), z.object({ daten: schema, erstelle: fn }).strict()).optional(),
+  mails: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/, "Vorlage a-z 0-9 -"), z.object({ daten: schema, erstelle: fn, sensibel: z.boolean().optional() }).strict()).optional(),
 }).strict().superRefine((m, ctx) => {
   const eigen = (x: string) => x.startsWith(m.name + ".");
   m.rechte.forEach((r, i) => { if (!eigen(r)) ctx.addIssue({ code: "custom", path: ["rechte", i], message: `Recht '${r}' muss mit '${m.name}.' beginnen` }); });

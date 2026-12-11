@@ -103,7 +103,7 @@ export interface LadeOptionen {
   readonly zeitzone?: string;
   /** false: keine Queue, keine Worker, kein Cron (z. B. Smoke-CLI neben dem laufenden Stack). Standard true. */
   readonly queue?: boolean;
-  /** k10: Standard aus der Umgebung (KERNEL_SMTP_HOST → SMTP, sonst Trockenlauf; im Test-Runner immer Trockenlauf). */
+  /** k10: Standard aus der Umgebung (KERNEL_SMTP_HOST → SMTP, sonst Trockenlauf; im Test-Runner immer Trockenlauf). Mit `queue: false` startet der Versand nur, wenn der Transport hier übergeben wird. */
   readonly mailTransport?: MailTransport;
   /** Schreibt den Ablaufplan als Markdown hierhin (z. B. ins Log-Verzeichnis). */
   readonly ablaufplanDatei?: string;
@@ -285,8 +285,8 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     if (opt.ablaufplanDatei) await writeFile(opt.ablaufplanDatei, ablaufplan.markdown);
     // 8. Queue, Cron, Event-Verteiler (k04)
     if (opt.db && opt.queue !== false) queue = await starteQueue({ kernelUrl: opt.db.kernelUrl, module: geladen, log, zeitzone: opt.zeitzone });
-    // 9. Mail-Versand (k10), wie die Queue nicht in der Smoke-CLI
-    if (opt.db && opt.queue !== false) mailVersand = await starteMailVersand({ kernelUrl: opt.db.kernelUrl, module: geladen, transport: mailTransport, log });
+    // 9. Mail-Versand (k10), wie die Queue nicht in der Smoke-CLI. Wer den Transport selbst übergibt (Tests), will ihn auch ohne Queue (und ohne Cron).
+    if (opt.db && (opt.queue !== false || opt.mailTransport)) mailVersand = await starteMailVersand({ kernelUrl: opt.db.kernelUrl, module: geladen, transport: mailTransport, log });
   } catch (e) {
     await mailVersand?.stoppen().catch(() => {});
     await queue?.stoppen().catch(() => {});

@@ -11,6 +11,10 @@ Ein Versandweg für alle Module: `ctx.mail.senden(vorlage, an, daten)`.
 - Layout aus Theme-Tokens, Vorlagen kommen aus den Modulen.
 - Quelle: `packages/mail`, `skeletons/s2-product/api/src/mail.service.ts`.
 
+## Sensible Mails
+
+`mails.<vorlage>.sensibel: true` (A3): Die Daten enthalten Geheimnisse (z. B. Einmal-Links). Der Kernel setzt `kernel.mail_outbox.daten` nach dem Versand (`gesendet`) und beim Aufgeben (`tot`) auf `{}`. Solange die Mail auf `wartet` steht, bleiben die Daten für den nächsten Versuch.
+
 ## PR-Schritte
 
 1. Outbox + Transport + Trockenlauf

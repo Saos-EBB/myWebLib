@@ -72,7 +72,8 @@ describe("Host", () => {
       .add({ methode: "POST", pfad: "/api/leer", oeffentlich: true, handler: () => new Antwort(201, { angelegt: true }, { Location: "/x" }) })
       .add({ methode: "DELETE", pfad: "/api/notiz/:id", recht: "notiz.schreiben", handler: leer })
       .add({ methode: "GET", pfad: "/api/kaputt", oeffentlich: true, handler: () => { throw new Error("geheimes Detail"); } })
-      .add({ methode: "GET", pfad: "/api/verboten", oeffentlich: true, handler: () => { throw new HttpFehler("verboten", "nein"); } });
+      .add({ methode: "GET", pfad: "/api/verboten", oeffentlich: true, handler: () => { throw new HttpFehler("verboten", "nein"); } })
+      .add({ methode: "GET", pfad: "/api/belegt", oeffentlich: true, handler: () => { throw new HttpFehler("konflikt", "belegt"); } });
     host = erstelleHost({
       router,
       erlaubteOrigins: ["https://halde.example"],
@@ -164,6 +165,9 @@ describe("Host", () => {
     assert.doesNotMatch(await r.text(), /geheimes Detail/);
     assert.ok(logs.includes("Fehler in Route"));
     assert.equal((await fetch(`${basis}/api/verboten`)).status, 403);
+    const belegt = await fetch(`${basis}/api/belegt`);
+    assert.equal(belegt.status, 409);
+    assert.equal((await belegt.json()).fehler.code, "konflikt");
     assert.equal((await fetch(`${basis}/`)).status, 200);
   });
   test("Header __proto__ und kaputt kodierter Pfad bringen den Server nicht zum Absturz", async () => {

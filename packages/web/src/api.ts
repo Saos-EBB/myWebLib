@@ -7,7 +7,7 @@
 /** Codes des Kernels plus `netz` (keine Antwort) und `antwort_kaputt` (kein Fehler-JSON). */
 export type ApiFehlerCode =
   | "ungueltig" | "json_kaputt" | "nicht_angemeldet" | "verboten" | "fremder_ursprung" | "nicht_gefunden"
-  | "methode_falsch" | "zu_gross" | "medientyp" | "intern" | "ueberlastet" | "netz" | "antwort_kaputt";
+  | "methode_falsch" | "konflikt" | "zu_gross" | "medientyp" | "intern" | "ueberlastet" | "netz" | "antwort_kaputt";
 
 export class ApiFehler extends Error {
   override name = "ApiFehler";
