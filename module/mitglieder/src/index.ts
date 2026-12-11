@@ -4,9 +4,10 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { Antwort, defineModul, HttpFehler, type ModulKontext, type Nutzer } from "@mylib/kernel";
 import { parseCent, parseCsv, parseDatum } from "./csv";
+import { erzeugePain008, normalisiereIban, PAIN_VERSION, pruefeGlaeubigerId, pruefeIban, sepaText, sequenzTyp, type Sequenz } from "./sepa";
 
 /**
- * Modul `mitglieder` (A4, docs/kernel/module/mitglieder.md): Mitgliederverwaltung für Vereine, ohne SEPA und ohne Dienstplan.
+ * Modul `mitglieder` (A4, docs/kernel/module/mitglieder.md): Mitgliederverwaltung für Vereine mit SEPA-Lastschrift (A4s, `sepa.ts`), ohne Dienstplan.
  * Beitragsrechnungen über den Port `rechnungen.offen_anlegen` (kein Import), Zahlungsabgleich per CSV nach Config, Mahnstufen
  * und Löschfrist aus der Config. Beträge sind ganze Cent, nie Float. Die Werte, die der Verein festlegt, haben kein Raten:
  * `loeschfristTage` null, `csv` null, `mahnstufen` [].
@@ -30,6 +31,14 @@ export const MitgliederConfig = z.object({
     .refine((s) => s.every((x, i) => i === 0 || x.tageNachFaellig > s[i - 1]!.tageNachFaellig), "tageNachFaellig muss aufsteigen"),
   /** Bankformat der CSV. null (Standard) = Import abgelehnt; das Format wird nie geraten. */
   csv: Csv.nullable().default(null),
+  /** SEPA-Lastschrift. Alles null (Standard) = Lauf abgelehnt; Version und Gläubiger-Daten legt der Verein fest, nie raten. */
+  sepa: z.object({
+    version: z.literal(PAIN_VERSION).nullable().default(null),
+    glaeubigerId: z.string().trim().min(1).refine(pruefeGlaeubigerId, "Gläubiger-ID: Prüfziffer falsch").nullable().default(null),
+    glaeubigerName: z.string().trim().min(1).max(200).refine((k) => sepaText(k, 70).length > 0, "Gläubiger-Name braucht lateinische Buchstaben oder Ziffern").nullable().default(null),
+    glaeubigerIban: z.string().trim().min(1).refine(pruefeIban, "IBAN: Prüfziffer falsch").nullable().default(null),
+    glaeubigerBic: z.string().trim().regex(/^[A-Za-z]{6}[A-Za-z0-9]{2}([A-Za-z0-9]{3})?$/, "BIC ungültig").nullable().default(null),
+  }).strict().default({ version: null, glaeubigerId: null, glaeubigerName: null, glaeubigerIban: null, glaeubigerBic: null }),
 }).strict();
 export type MitgliederConfig = z.output<typeof MitgliederConfig>;
 type Ctx = ModulKontext<MitgliederConfig>;
@@ -69,7 +78,9 @@ async function vollstaendig(c: PoolClient, mitgliedId: string) {
     `SELECT z.id, z.beitrag_id, z.datum::text AS datum, z.betrag_cent, z.verwendungszweck, z.auftraggeber, z.importiert
        FROM zahlung z JOIN beitrag b ON b.id = z.beitrag_id WHERE b.mitglied_id = $1 ORDER BY z.datum, z.importiert`, [mitgliedId])).rows;
   const einwilligungen = (await c.query(`SELECT ${EINWILLIGUNG} FROM einwilligung WHERE mitglied_id = $1 ORDER BY erteilt_am`, [mitgliedId])).rows;
-  return { mitglied: m, beitraege, zahlungen, einwilligungen };
+  const mandate = (await c.query(
+    `SELECT id, mandats_id, kontoinhaber, iban, bic, unterschrieben_am::text AS unterschrieben_am, einmalig, widerrufen_am::text AS widerrufen_am FROM mandat WHERE mitglied_id = $1 ORDER BY erstellt`, [mitgliedId])).rows;
+  return { mitglied: m, beitraege, zahlungen, einwilligungen, mandate };
 }
 
 const MitgliedNeu = z.object({
@@ -156,16 +167,87 @@ async function importiere(ctx: Ctx, text: string, nutzerId: string): Promise<Imp
   return erg;
 }
 
+const MandatNeu = z.object({
+  mandatsId: z.string().trim().regex(/^[A-Za-z0-9/\-?:().,'+]{1,35}$/, "Mandats-ID: 1 bis 35 Zeichen aus dem SEPA-Zeichensatz, ohne Leerzeichen"),
+  // Nach dem Umsetzen auf den SEPA-Zeichensatz muss ein Name übrig bleiben, sonst wäre <Nm> leer (schemaungültig)
+  kontoinhaber: Text(200).refine((k) => sepaText(k, 70).length > 0, "Kontoinhaber braucht lateinische Buchstaben oder Ziffern"),
+  iban: z.string().trim().refine(pruefeIban, "IBAN ungültig (Prüfziffer oder Länge)").transform(normalisiereIban),
+  bic: z.string().trim().regex(/^[A-Za-z]{6}[A-Za-z0-9]{2}([A-Za-z0-9]{3})?$/, "BIC ungültig").transform((b) => b.toUpperCase()).nullable().default(null),
+  unterschriebenAm: Datum,
+  einmalig: z.boolean().default(false),
+}).strict();
+const idOderWegM = (s: string | undefined) => {
+  const p = Id.safeParse(s);
+  if (!p.success) throw new HttpFehler("nicht_gefunden", "Nicht gefunden");
+  return p.data;
+};
+
 const MahnDaten = z.object({
   vorname: z.string(), nachname: z.string(), jahr: z.number().int(), rechnungNummer: z.string(), offenCent: z.number().int(), stufe: z.number().int().min(1), faellig: z.iso.date(),
 }).strict();
 type MahnDaten = z.output<typeof MahnDaten>;
 const euro = (cent: number) => `${Math.floor(cent / 100)},${String(cent % 100).padStart(2, "0")} EUR`;
 
+/** Alle offenen Beiträge mit aktivem Mandat, die in keinem Lauf stehen: Restbetrag einziehen, Datei erzeugen, speichern. Eine Transaktion. */
+async function lastschriftLauf(ctx: Ctx, einzugAm: string, nutzerId: string) {
+  const s = ctx.config.sepa;
+  if (!s.version) throw new HttpFehler("ungueltig", "SEPA-Version in der Config festlegen: Version mit der Bank klären");
+  const fehlt = ([["glaeubigerId", "Gläubiger-ID"], ["glaeubigerName", "Gläubiger-Name"], ["glaeubigerIban", "Gläubiger-IBAN"]] as const).filter(([k]) => !s[k]).map(([, n]) => n);
+  if (fehlt.length) throw new HttpFehler("ungueltig", `${fehlt.join(", ")} in der Config festlegen`);
+  return db(ctx).tx(nutzerId, async (c) => {
+    const { rows } = await c.query<{ beitrag_id: string; rest: number; rechnung_nummer: string; mandat_id: string; mandats_id: string; kontoinhaber: string; iban: string; bic: string | null; unterschrieben_am: string; einmalig: boolean; austritt: boolean; bisher: number }>(
+      `SELECT b.id AS beitrag_id, b.betrag_cent - b.bezahlt_cent AS rest, b.rechnung_nummer, md.id AS mandat_id, md.mandats_id, md.kontoinhaber, md.iban, md.bic,
+              md.unterschrieben_am::text AS unterschrieben_am, md.einmalig, m.austritt_am IS NOT NULL AS austritt,
+              (SELECT count(*)::int FROM lastschrift_posten p WHERE p.mandat_id = md.id) AS bisher
+         FROM beitrag b JOIN mitglied m ON m.id = b.mitglied_id JOIN mandat md ON md.mitglied_id = b.mitglied_id AND md.widerrufen_am IS NULL
+        WHERE b.status = 'offen' AND b.betrag_cent - b.bezahlt_cent > 0
+          AND NOT EXISTS (SELECT 1 FROM lastschrift_posten p WHERE p.beitrag_id = b.id)
+          -- ein Einmal-Mandat zieht nur einmal ein
+          AND NOT (md.einmalig AND EXISTS (SELECT 1 FROM lastschrift_posten p WHERE p.mandat_id = md.id))
+        ORDER BY md.id, b.jahr, b.id LIMIT 5000 FOR UPDATE OF b`);
+    if (!rows.length) throw new HttpFehler("ungueltig", "Keine offenen Beiträge mit aktivem Mandat");
+    const jeMandat = new Map<string, number>();
+    const posten = rows.map((r) => {
+      // mehrere Beiträge desselben Mandats in einem Lauf: nur der erste ist FRST
+      const dazu = jeMandat.get(r.mandat_id) ?? 0;
+      jeMandat.set(r.mandat_id, dazu + 1);
+      const sequenz: Sequenz = sequenzTyp({ einmalig: r.einmalig, bisherigeEinzuege: r.bisher + dazu, letzter: r.austritt });
+      return { ...r, sequenz, endToEndId: `E2E-${r.beitrag_id.replace(/-/g, "").slice(0, 24)}` };
+    });
+    const erster = (await c.query("SELECT 1 FROM lastschrift_lauf LIMIT 1")).rowCount === 0;
+    const summeCent = posten.reduce((a, p) => a + p.rest, 0);
+    const jetzt = new Date();
+    const msgId = `LS${jetzt.toISOString().replace(/\D/g, "").slice(0, 14)}-${crypto.randomUUID().slice(0, 8)}`;
+    const xml = erzeugePain008({
+      msgId, erstelltAm: jetzt.toISOString().slice(0, 19), einzugAm,
+      glaeubiger: { id: s.glaeubigerId!, name: s.glaeubigerName!, iban: s.glaeubigerIban!, bic: s.glaeubigerBic },
+      posten: posten.map((p) => ({
+        endToEndId: p.endToEndId, betragCent: p.rest, sequenz: p.sequenz, mandatsId: p.mandats_id, unterschriebenAm: p.unterschrieben_am,
+        schuldnerName: p.kontoinhaber, schuldnerIban: p.iban, schuldnerBic: p.bic, verwendungszweck: p.rechnung_nummer,
+      })),
+    });
+    const lauf = (await c.query<{ id: string }>(
+      "INSERT INTO lastschrift_lauf (msg_id, einzug_am, anzahl, summe_cent, xml) VALUES ($1, $2, $3, $4, $5) RETURNING id", [msgId, einzugAm, posten.length, summeCent, xml])).rows[0]!.id;
+    for (const p of posten) {
+      // Zwei gleichzeitige Läufe: UNIQUE(beitrag_id) verhindert den Doppeleinzug, hier als sauberer Konflikt
+      await c.query("INSERT INTO lastschrift_posten (lauf_id, beitrag_id, mandat_id, betrag_cent, sequenz, end_to_end_id) VALUES ($1, $2, $3, $4, $5, $6)",
+        [lauf, p.beitrag_id, p.mandat_id, p.rest, p.sequenz, p.endToEndId]).catch((e: unknown) => {
+        if ((e as { code?: string }).code === "23505") throw new HttpFehler("konflikt", "Ein anderer Lastschrift-Lauf läuft gerade, bitte neu starten");
+        throw e;
+      });
+    }
+    await ctx.audit.log(c, { aktion: "lastschrift_erzeugt", ziel: lauf, details: { anzahl: posten.length, summeCent } });
+    return new Antwort(201, {
+      id: lauf, anzahl: posten.length, summeCent, ersterLauf: erster,
+      ...(erster ? { hinweis: "Erster Lauf: vor dem Einreichen die Prüfliste in docs/kernel/module/mitglieder-sepa.md abarbeiten, Testdatei mit 1–2 Buchungen zuerst bei der Bank einreichen." } : {}),
+    });
+  });
+}
+
 export default defineModul({
   name: "mitglieder",
-  version: "0.1.0",
-  zweck: "Mitgliederverwaltung mit Beitragsrechnungen, Zahlungsabgleich per CSV und Mahnstufen.",
+  version: "0.2.0",
+  zweck: "Mitgliederverwaltung mit Beitragsrechnungen, Zahlungsabgleich per CSV, Mahnstufen und SEPA-Lastschrift (pain.008).",
   status: "in-arbeit",
   bedarf: { ramMb: 7, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-11", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64" },
   braucht: ["rechnungen"],
@@ -178,6 +260,9 @@ export default defineModul({
     { tabelle: "beitrag", personenbezug: ["mitglied_id", "rechnung_nummer"], zweck: "Mitgliedsbeiträge und Mahnstand", aufbewahrung: "bis-loeschung" },
     { tabelle: "zahlung", personenbezug: ["auftraggeber", "verwendungszweck"], zweck: "Zahlungsabgleich aus dem Konto-Import", aufbewahrung: "bis-loeschung" },
     { tabelle: "einwilligung", personenbezug: ["mitglied_id", "typ"], zweck: "Nachweis von Einwilligungen und Widerruf", aufbewahrung: "bis-loeschung" },
+    { tabelle: "mandat", personenbezug: ["mitglied_id", "mandats_id", "kontoinhaber", "iban", "bic"], zweck: "SEPA-Lastschriftmandat", aufbewahrung: "bis-loeschung" },
+    { tabelle: "lastschrift_lauf", personenbezug: ["xml"], zweck: "Gespeicherte Lastschriftdatei (Namen, IBAN, Beträge)", aufbewahrung: "bis-loeschung" },
+    { tabelle: "lastschrift_posten", personenbezug: ["mandat_id", "beitrag_id"], zweck: "Einzelner Einzug eines Beitrags", aufbewahrung: "bis-loeschung" },
   ],
   // Art. 15: alles zum verknüpften Mitglied.
   export: async (personId, ctx) => db(ctx).tx(null, async (c) => {
@@ -330,6 +415,45 @@ export default defineModul({
       handler: async ({ query }) => (await db(ctx).tx(null, (c) => c.query(
         `SELECT id, beitrag_id, datum::text AS datum, betrag_cent, verwendungszweck, auftraggeber, importiert FROM zahlung
           WHERE ($1::boolean IS NOT TRUE OR beitrag_id IS NULL) ORDER BY datum DESC, importiert DESC LIMIT 500`, [query.offen === "1" ? true : null]))).rows,
+    },
+    {
+      methode: "POST", pfad: "/api/mitglieder/mandate/:mid/widerruf", recht: "mitglieder.kasse",
+      handler: async ({ params, nutzer }) => {
+        const mid = idOderWegM(params.mid);
+        const r = await db(ctx).tx(nutzer!.id, (c) => c.query(`UPDATE mandat SET widerrufen_am = COALESCE(widerrufen_am, ${HEUTE}) WHERE id = $1`, [mid]));
+        if (!r.rowCount) throw new HttpFehler("nicht_gefunden", "Mandat nicht gefunden");
+        return { ok: true };
+      },
+    },
+    {
+      methode: "POST", pfad: "/api/mitglieder/lastschrift", recht: "mitglieder.kasse",
+      body: z.object({ einzugAm: Datum }).strict(),
+      handler: async ({ body, nutzer }) => lastschriftLauf(ctx, body.einzugAm, nutzer!.id),
+    },
+    {
+      methode: "GET", pfad: "/api/mitglieder/lastschrift/:id/xml", recht: "mitglieder.kasse",
+      handler: async ({ params }) => {
+        const r = await db(ctx).tx(null, (c) => c.query<{ xml: string }>("SELECT xml FROM lastschrift_lauf WHERE id = $1", [idOderWegM(params.id)]));
+        if (!r.rows[0]) throw new HttpFehler("nicht_gefunden", "Lauf nicht gefunden");
+        return new Antwort(200, Buffer.from(r.rows[0].xml, "utf8"), { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "private, no-store" });
+      },
+    },
+    {
+      methode: "POST", pfad: "/api/mitglieder/:id/mandate", recht: "mitglieder.kasse", body: MandatNeu,
+      handler: async ({ params, body, nutzer }) => {
+        const id = idOderWeg(params.id);
+        try {
+          const mid = await db(ctx).tx(nutzer!.id, async (c) => (await c.query<{ id: string }>(
+            `INSERT INTO mandat (mitglied_id, mandats_id, kontoinhaber, iban, bic, unterschrieben_am, einmalig) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+            [id, body.mandatsId, body.kontoinhaber, body.iban, body.bic, body.unterschriebenAm, body.einmalig])).rows[0]!.id);
+          return new Antwort(201, { id: mid });
+        } catch (e) {
+          const code = (e as { code?: string }).code;
+          if (code === "23505") throw new HttpFehler("konflikt", "Das Mitglied hat schon ein aktives Mandat, oder die Mandats-ID ist vergeben");
+          if (code === "23503") throw new HttpFehler("nicht_gefunden", "Mitglied nicht gefunden");
+          throw e;
+        }
+      },
     },
     {
       methode: "GET", pfad: "/api/mitglieder", recht: "mitglieder.lesen",

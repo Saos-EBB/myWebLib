@@ -1,6 +1,6 @@
 {
   "name": "@mylib/modul-mitglieder",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@mylib/kernel": "0.1.0",
+    "fast-xml-parser": "5.12.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -133,7 +133,7 @@
   {
     "id": "mitglieder",
     "name": "mitglieder",
-    "beschreibung": "Mitgliederverwaltung mit Beitragsrechnungen, Zahlungsabgleich per CSV und Mahnstufen.",
+    "beschreibung": "Mitgliederverwaltung mit Beitragsrechnungen, Zahlungsabgleich per CSV, Mahnstufen und SEPA-Lastschrift (pain.008).",
     "abhaengigkeiten": [
       "rechnungen"
     ],
