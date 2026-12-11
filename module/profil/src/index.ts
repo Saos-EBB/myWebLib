@@ -136,6 +136,8 @@ export default defineModul({
   name: "profil",
   version: "0.1.0",
   zweck: "Öffentliches Profil zum Konto: Anzeigename, Bild, Texte, Sichtbarkeit.",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   // orte kommt dazu, wenn es das Modul gibt (PostGIS offen).
   nutzt: ["medien"],

@@ -102,6 +102,8 @@ export default defineModul({
   name: "medien",
   version: "0.1.0",
   zweck: "Uploads, Prüfung (Magic Bytes), Bildvarianten, Auslieferung.",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: MedienConfig,
   rechte: ["medien.hochladen"],

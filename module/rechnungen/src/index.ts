@@ -183,6 +183,8 @@ export default defineModul({
   name: "rechnungen",
   version: "0.5.0",
   zweck: "Rechnung und Lieferschein als PDF, lückenlose Nummern, Storno als Gegenrechnung.",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: RechnungenConfig,
   rechte: ["rechnungen.lesen", "rechnungen.erstellen", "rechnungen.stornieren"],

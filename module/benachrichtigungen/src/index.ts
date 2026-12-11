@@ -62,6 +62,8 @@ export default defineModul({
   name: "benachrichtigungen",
   version: "0.1.0",
   zweck: "Glocke in der App: sammelt Events anderer Module, liefert per Kernel-SSE aus.",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: BenachrichtigungenConfig,
   rechte: [],

@@ -98,6 +98,8 @@ export default defineModul({
   name: "inhalte",
   version: "0.1.0",
   zweck: "Seiten aus Blöcken: Text, Bild, Galerie, Speisekarte, 3D-Bühne.",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   // nutzt: ["medien"] kommt, sobald medien gebaut ist: der Kernel lehnt unbekannte Namen in nutzt ab.
   config: InhalteConfig,

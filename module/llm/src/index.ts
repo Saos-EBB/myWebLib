@@ -126,6 +126,8 @@ export default defineModul({
   name: "llm",
   version: "0.1.0",
   zweck: "Gemeinsamer Dienst für Sprachmodelle: Anbieter-Schnittstelle, Lizenz-Liste, Aufruf-Protokoll.",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: LlmConfig,
   rechte: ["llm.einstellen"],

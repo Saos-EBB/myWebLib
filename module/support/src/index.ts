@@ -55,6 +55,8 @@ export default defineModul({
   name: "support",
   version: "0.1.0",
   zweck: "Support-Tickets zwischen Nutzer und Betreiber.",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: SupportConfig,
   rechte: [BEARBEITEN],

@@ -121,10 +121,28 @@ export interface NavigationsEintrag {
   readonly recht?: string;
 }
 
+/** A1: Reifegrad des Moduls für den Katalog. */
+export type ModulStatus = "live" | "in-arbeit" | "geplant";
+
+/** A1: Ressourcenbedarf. Alle Werte dürfen null sein = noch nicht gemessen. */
+export interface ModulBedarf {
+  readonly ramMb: number | null;
+  readonly cpuKerne: number | null;
+  readonly diskMb: number | null;
+  readonly gpu: boolean | null;
+  /** YYYY-MM-DD */
+  readonly gemessenAm: string | null;
+  readonly messMaschine: string | null;
+}
+
 export interface ModulManifest<S extends ZodType = ZodType> {
   readonly name: string;
   readonly version: string;
   readonly zweck: string;
+  /** A1: Pflicht für den Katalog (`npm run katalog`), im Schema optional. */
+  readonly status?: ModulStatus;
+  /** A1: Pflicht für den Katalog, im Schema optional. */
+  readonly bedarf?: ModulBedarf;
   readonly braucht: readonly string[];
   readonly nutzt?: readonly string[];
   readonly config?: S;
@@ -179,10 +197,24 @@ const DatenSchema = z.object({
   aufbewahrung: z.union([z.literal("gesetzlich"), z.literal("bis-loeschung"), z.object({ tage: z.number().int().positive() }).strict()]),
 }).strict();
 
+export const ModulStatusSchema = z.enum(["live", "in-arbeit", "geplant"]);
+
+const zahl = z.number().nonnegative().nullable();
+export const BedarfSchema = z.object({
+  ramMb: zahl,
+  cpuKerne: zahl,
+  diskMb: zahl,
+  gpu: z.boolean().nullable(),
+  gemessenAm: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum als YYYY-MM-DD").nullable(),
+  messMaschine: z.string().min(1).nullable(),
+}).strict();
+
 export const ManifestSchema = z.object({
   name: z.string().regex(MODULE_NAME),
   version: z.string().regex(/^\d+\.\d+\.\d+$/, "semver x.y.z"),
   zweck: z.string().trim().min(1),
+  status: ModulStatusSchema.optional(),
+  bedarf: BedarfSchema.optional(),
   braucht: z.array(z.string()),
   nutzt: z.array(z.string()).optional(),
   config: schema.optional(),

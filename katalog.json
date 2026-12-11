@@ -1,0 +1,227 @@
+[
+  {
+    "id": "benachrichtigungen",
+    "name": "benachrichtigungen",
+    "beschreibung": "Glocke in der App: sammelt Events anderer Module, liefert per Kernel-SSE aus.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "guthaben",
+    "name": "guthaben",
+    "beschreibung": "Coins/Guthaben als Ledger (echtes Geld).",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "inhalte",
+    "name": "inhalte",
+    "beschreibung": "Seiten aus Blöcken: Text, Bild, Galerie, Speisekarte, 3D-Bühne.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "kalender",
+    "name": "kalender",
+    "beschreibung": "Termine, Erinnerungen, iCal und CalDAV-Sync.",
+    "abhaengigkeiten": [],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "kontakt",
+    "name": "kontakt",
+    "beschreibung": "Kontaktformular, Anfragen und Angebote (Anfrage → Angebot → angenommen/abgelehnt).",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "llm",
+    "name": "llm",
+    "beschreibung": "Gemeinsamer Dienst für Sprachmodelle: Anbieter-Schnittstelle, Lizenz-Liste, Aufruf-Protokoll.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "medien",
+    "name": "medien",
+    "beschreibung": "Uploads, Prüfung (Magic Bytes), Bildvarianten, Auslieferung.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "moderation",
+    "name": "moderation",
+    "beschreibung": "Meldungen, Strikes, Sperren, Wortfilter.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "newsletter",
+    "name": "newsletter",
+    "beschreibung": "Newsletter mit Double Opt-in, Abmelden mit einem Klick.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "profil",
+    "name": "profil",
+    "beschreibung": "Öffentliches Profil zum Konto: Anzeigename, Bild, Texte, Sichtbarkeit.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "rechnungen",
+    "name": "rechnungen",
+    "beschreibung": "Rechnung und Lieferschein als PDF, lückenlose Nummern, Storno als Gegenrechnung.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "suche",
+    "name": "suche",
+    "beschreibung": "Volltextsuche über die Inhalte anderer Module, Treffer nur mit Leserecht.",
+    "abhaengigkeiten": [],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "support",
+    "name": "support",
+    "beschreibung": "Support-Tickets zwischen Nutzer und Betreiber.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "web-kit",
+    "name": "web-kit",
+    "beschreibung": "Frontend-Bausteine ohne eigene Fachdaten: Consent-Banner, Motion, Lightbox, Scroll-Effekte.",
+    "abhaengigkeiten": [],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
+    "id": "zahlung",
+    "name": "zahlung",
+    "beschreibung": "Stripe (Einmalzahlung, Abos), Webhooks, Erstattungen, Fake-Zahlung für Dev.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  }
+]

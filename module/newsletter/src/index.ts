@@ -179,6 +179,8 @@ export default defineModul({
   name: "newsletter",
   version: "0.1.0",
   zweck: "Newsletter mit Double Opt-in, Abmelden mit einem Klick.",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: NewsletterConfig,
   rechte: ["newsletter.senden"],

@@ -1,0 +1,12 @@
+[
+  { "paket": "tslib", "lizenz": "0BSD", "grund": "Saos 2026-12-10: freigegeben (permissiv, MIT-ähnlich)" },
+  { "paket": "nodemailer", "lizenz": "MIT-0", "grund": "Saos 2026-12-10: freigegeben (MIT ohne Namensnennung)" },
+  { "paket": "postal-mime", "lizenz": "MIT-0", "grund": "Saos 2026-12-10: freigegeben (MIT ohne Namensnennung)" },
+  { "paket": "fast-sha256", "lizenz": "Unlicense", "grund": "Saos 2026-12-10: freigegeben (gemeinfrei)" },
+  { "paket": "lightningcss", "lizenz": "MPL-2.0", "grund": "Saos 2026-12-10: freigegeben, nur Build-Werkzeug, nie ausgeliefert" },
+  { "paket": "lightningcss-*", "lizenz": "MPL-2.0", "grund": "Plattform-Binaries von lightningcss, nur Build" },
+  { "paket": "@img/sharp-libvips-*", "lizenz": "LGPL-3.0-or-later", "grund": "AGENTS.md Regel 7: sharp-Ausnahme, nur Build-Werkzeug für Bildvarianten" },
+  { "paket": "@img/sharp-wasm32", "lizenz": "Apache-2.0 AND LGPL-3.0-or-later AND MIT", "grund": "AGENTS.md Regel 7: sharp-Ausnahme, enthält libvips" },
+  { "paket": "axe-core", "lizenz": "MPL-2.0", "grund": "AGENTS.md Regel 7: nur devDependency im Smoke-Test, nie ausgeliefert" },
+  { "paket": "@axe-core/*", "lizenz": "MPL-2.0", "grund": "AGENTS.md Regel 7: nur devDependency im Smoke-Test, nie ausgeliefert" }
+]

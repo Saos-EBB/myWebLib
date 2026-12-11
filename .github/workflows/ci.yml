@@ -30,6 +30,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run lizenzen
       - name: S2-Frontend für jeden S1- und S2-Kunden bauen
         run: |
           for f in clients/*/client.json; do

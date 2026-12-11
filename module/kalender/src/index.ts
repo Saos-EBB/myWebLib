@@ -88,6 +88,8 @@ export default defineModul({
   name: "kalender",
   version: "0.1.0",
   zweck: "Termine, Erinnerungen, iCal und CalDAV-Sync.",
+  status: "in-arbeit",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: KalenderConfig,
   rechte: ["kalender.verwalten"],

@@ -140,6 +140,8 @@ export default defineModul({
   name: "kontakt",
   version: "0.1.0",
   zweck: "Kontaktformular, Anfragen und Angebote (Anfrage → Angebot → angenommen/abgelehnt).",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: KontaktConfig,
   rechte: ["kontakt.lesen", "kontakt.beantworten"],

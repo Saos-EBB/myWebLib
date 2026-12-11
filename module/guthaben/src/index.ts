@@ -102,6 +102,8 @@ export default defineModul({
   name: "guthaben",
   version: "0.1.0",
   zweck: "Coins/Guthaben als Ledger (echtes Geld).",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: GuthabenConfig,
   rechte: ["guthaben.buchen"],

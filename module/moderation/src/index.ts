@@ -64,6 +64,8 @@ export default defineModul({
   name: "moderation",
   version: "0.1.0",
   zweck: "Meldungen, Strikes, Sperren, Wortfilter.",
+  status: "live",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: ModerationConfig,
   rechte: [BEARBEITEN],

@@ -21,6 +21,8 @@ export default defineModul({
   name: "web-kit",
   version: "0.1.0",
   zweck: "Frontend-Bausteine ohne eigene Fachdaten: Consent-Banner, Motion, Lightbox, Scroll-Effekte.",
+  status: "in-arbeit",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: WebKitConfig,
   rechte: [],

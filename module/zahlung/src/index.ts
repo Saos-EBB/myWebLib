@@ -409,6 +409,8 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
     name: "zahlung",
     version: "0.4.0",
     zweck: "Stripe (Einmalzahlung, Abos), Webhooks, Erstattungen, Fake-Zahlung für Dev.",
+    status: "live",
+    bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
     braucht: [],
     config: ZahlungConfig,
     rechte: ["zahlung.erstatten"],

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "alpha",
+    "name": "alpha",
+    "beschreibung": "Erstes Testmodul.",
+    "abhaengigkeiten": [],
+    "status": "live",
+    "bedarf": { "ramMb": 256, "cpuKerne": 1, "diskMb": 100, "gpu": false, "gemessenAm": "2026-12-01", "messMaschine": "testrechner" }
+  },
+  {
+    "id": "mitte",
+    "name": "mitte",
+    "beschreibung": "Zweites Testmodul.",
+    "abhaengigkeiten": ["alpha"],
+    "status": "in-arbeit",
+    "bedarf": { "ramMb": null, "cpuKerne": null, "diskMb": null, "gpu": null, "gemessenAm": null, "messMaschine": null }
+  },
+  {
+    "id": "zeta",
+    "name": "zeta",
+    "beschreibung": "Drittes Testmodul.",
+    "abhaengigkeiten": ["alpha", "mitte"],
+    "status": "geplant",
+    "bedarf": { "ramMb": null, "cpuKerne": null, "diskMb": null, "gpu": null, "gemessenAm": null, "messMaschine": null }
+  }
+]

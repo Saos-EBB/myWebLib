@@ -6,7 +6,7 @@ export { modulePassword } from "./db/passwords";
 export { FEHLER, HttpFehler, fehlerKoerper, type FehlerCode, type FehlerKoerper } from "./http/fehler";
 export { Router, RoutenFehler, METHODEN, type Methode, type Route, type Treffer } from "./http/router";
 export { Antwort, erstelleHost, jsonLog, STANDARD_LIMITS, type Anfrage, type Host, type HostOptionen, type Limits, type Log, type Nutzer } from "./http/host";
-export { defineModul, pruefeManifest, ManifestSchema, type ModulManifest, type ModulKontext, type Audit, type AuditEintrag, type Einstellungen, type DatenEintrag, type Aufbewahrung, type NavigationsEintrag } from "./manifest";
+export { defineModul, pruefeManifest, ManifestSchema, BedarfSchema, ModulStatusSchema, type ModulStatus, type ModulBedarf, type ModulManifest, type ModulKontext, type Audit, type AuditEintrag, type Einstellungen, type DatenEintrag, type Aufbewahrung, type NavigationsEintrag } from "./manifest";
 export { ladeKernel, leseTenant, TenantSchema, KernelStartFehler, type Kernel, type GeladenesModul, type LadeOptionen, type Tenant } from "./kernel";
 export { audit, starteQueue, erstelleEvents, erstelleJobs, evQueue, jobQueue, EventFehler, QUEUE_SCHEMA, type Queue, type QueueOptionen } from "./queue";
 export type { Events, Jobs, JobOptionen, JobDefinition } from "./manifest";
@@ -30,3 +30,5 @@ export { erstelleVerzeichnis, verzeichnisRoute, loeschfrist, type Verarbeitungsv
 export { mailLayout, mailFarben, bausteine, alsText, esc, type MailMarke, type MailFarben, type Baustein, type Bausteine, type LayoutAngaben } from "./mail-layout";
 export { Echtzeit, erstelleEchtzeit, type Ziel, type EchtzeitKontext, type EchtzeitOptionen } from "./echtzeit";
 export { Strom } from "./http/host";
+export { baueKatalog, type KatalogEintrag } from "./katalog";
+export { llmStructured, LlmAntwortUngueltig, type LlmStructuredOptionen } from "./llm";

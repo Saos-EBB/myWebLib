@@ -52,6 +52,8 @@ export default defineModul({
   name: "suche",
   version: "0.1.0",
   zweck: "Volltextsuche über die Inhalte anderer Module, Treffer nur mit Leserecht.",
+  status: "in-arbeit",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: null, gemessenAm: null, messMaschine: null },
   braucht: [],
   rechte: [],
   migrationen: join(__dirname, "../sql"),

@@ -17,6 +17,8 @@ Der Kernel lädt ein Modul nur, wenn alle drei beantwortet sind.
 | `name` | ja | `^[a-z][a-z0-9-]{1,30}$`. Schema und DB-Rolle = Name mit `-` → `_` | Nachr. 27, k02 |
 | `version` | ja | semver | Nachr. 27 |
 | `zweck` | ja | ein Satz, erscheint im Ablaufplan (k03) | Loader #45 (`describe`) |
+| `status` | nein (Katalog verlangt es) | `live`, `in-arbeit` oder `geplant` | A1 |
+| `bedarf` | nein (Katalog verlangt es) | `{ ramMb, cpuKerne, diskMb, gpu, gemessenAm (YYYY-MM-DD), messMaschine }`, alle sechs Schlüssel Pflicht, jeder Wert darf `null` sein = noch messen | A1 |
 | `braucht` | ja, darf leer | Module, die aktiv sein müssen und vorher starten | Nachr. 27 |
 | `nutzt` | nein | Module, die vorher starten, wenn sie aktiv sind. Ein unbekanntes Modul zählt als nicht aktiv; der Ablaufplan listet es. | Loader #45 (`uses`) |
 | `config` | nein | zod-Schema der Mandanten-Config | Nachr. 27, 39 (13 von 30) |
