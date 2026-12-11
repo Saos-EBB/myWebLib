@@ -272,6 +272,23 @@
     }
   },
   {
+    "id": "wissen",
+    "name": "wissen",
+    "beschreibung": "Fragen über eigene Dokumente: Texte und PDFs, Vektor- plus Volltextsuche, Antwort eines lokalen Modells mit Quellen.",
+    "abhaengigkeiten": [
+      "upload"
+    ],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": null,
+      "gemessenAm": null,
+      "messMaschine": null
+    }
+  },
+  {
     "id": "zahlung",
     "name": "zahlung",
     "beschreibung": "Stripe (Einmalzahlung, Abos), Webhooks, Erstattungen, Fake-Zahlung für Dev.",

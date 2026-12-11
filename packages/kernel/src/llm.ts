@@ -67,3 +67,31 @@ export async function llmStructured<S extends ZodType>(opt: LlmStructuredOptione
   }
   throw new LlmAntwortUngueltig(grund);
 }
+
+export interface LlmEmbedOptionen {
+  readonly model: string;
+  readonly input: readonly string[];
+  /** Standard: `process.env.OLLAMA_URL` oder http://localhost:11434 */
+  readonly url?: string;
+}
+
+const EmbedAntwort = z.object({ embeddings: z.array(z.array(z.number())) });
+
+/**
+ * llmEmbed: Ollama `POST /api/embed` mit `{ model, input: string[] }`, Antwort `{ embeddings: number[][] }`
+ * (Form nach Ollama-API-Doku, Repo ollama/ollama docs/api.md; die Doku war beim Bau nicht abrufbar, die Form stammt aus dem Stand der Aufgabe).
+ * Ein Vektor je Eingabe in derselben Reihenfolge; andere Anzahl oder Form → Fehler (ohne Eingabetexte in der Meldung).
+ */
+export async function llmEmbed(opt: LlmEmbedOptionen): Promise<number[][]> {
+  const url = (opt.url ?? process.env.OLLAMA_URL ?? "http://localhost:11434").replace(/\/+$/, "");
+  const res = await fetch(`${url}/api/embed`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model: opt.model, input: opt.input }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!res.ok) throw new Error(`Ollama antwortete mit HTTP ${res.status}`);
+  const r = EmbedAntwort.safeParse(await res.json());
+  if (!r.success) throw new Error("Ollama lieferte keine gültigen Embeddings");
+  if (r.data.embeddings.length !== opt.input.length) throw new Error("Ollama lieferte eine falsche Anzahl Embeddings");
+  return r.data.embeddings;
+}

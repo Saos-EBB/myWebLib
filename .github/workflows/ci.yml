@@ -67,7 +67,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16.16-trixie
+        image: pgvector/pgvector:1.0.0-pg16-trixie
         env:
           POSTGRES_USER: ci_test
           POSTGRES_PASSWORD: ci_test
@@ -91,6 +91,8 @@ jobs:
       - run: npm ci
       - run: npm run build -w packages/kernel
       - run: npm test -w packages/kernel
+      # A6: wissen braucht pgvector (superuser.sql läuft in testDb); upload und die übrigen Module bleiben unberührt
+      - run: npm test -w module/wissen
       # Handoff k14 Schritt 3: Smoke gegen jede Kernel-tenant.json in clients/* (ohne DB: Config + smoke() der Module)
       - run: bin/smoke-matrix.sh
 

@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "pg";
 
@@ -33,6 +34,14 @@ export async function testDb(name: string, rollen: readonly string[]): Promise<T
   const u = new URL(TEST_PG!); u.pathname = `/${name}`;
   const r = spawnSync("psql", ["-v", "ON_ERROR_STOP=1", "-q", "-v", "migrator_pw=mig", "-v", "kernel_pw=ker", "-d", u.toString(), "-f", join(__dirname, "..", "db", "init.sql")], { encoding: "utf8" });
   if (r.status !== 0) throw new Error(r.stderr);
+  // Module mit sql/superuser.sql (nur CREATE EXTENSION): wie im Betrieb einmalig als Superuser, nach init.sql.
+  // Der Ordner liegt wie bei den Migrationen unter module/<name>/sql (hier vom Kernel aus gefunden).
+  for (const m of rollen) {
+    const datei = join(__dirname, "..", "..", "..", "module", m, "sql", "superuser.sql");
+    if (!existsSync(datei)) continue;
+    const e = spawnSync("psql", ["-v", "ON_ERROR_STOP=1", "-q", "-d", u.toString(), "-f", datei], { encoding: "utf8" });
+    if (e.status !== 0) throw new Error(e.stderr);
+  }
   const basis = new URL(u); basis.username = ""; basis.password = "";
   const als = (n: string, pw: string) => { const x = new URL(basis); x.username = n; x.password = pw; return x.toString(); };
   return {
