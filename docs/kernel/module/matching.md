@@ -58,11 +58,13 @@ export default defineModul({
 ## Events
 
 Sendet:
-- `matching.treffer` → `benachrichtigungen`
+- `matching.treffer` → `benachrichtigungen` (je beteiligter Person ein Event)
 
 Hört:
 - `konto.geloescht` ← `kernel`
 - `moderation.gesperrt` ← `moderation`
+- `moderation.entsperrt` ← `moderation`
+- `profil.geaendert` ← `profil`
 
 ## Jobs und Secrets
 
@@ -92,3 +94,16 @@ Snippets aus Reusable:
 ## Offen
 
 –
+
+## Wie gebaut (Stand N-matching)
+
+Code: `module/matching`, Details in dessen `AGENTS.md`. Abweichungen von der Spec (die Codebase gilt):
+
+- Hört zusätzlich `moderation.entsperrt` und speichert `bis` aus `moderation.gesperrt`: Moderation sperrt zeitlich und hebt auf, sonst bliebe jemand für immer unsichtbar.
+- `profil` hat keinen Port. Der Snapshot `{ id, anzeigename, bildMedienId, sichtbarkeit }` kommt per Event `profil.geaendert` in `kandidaten`; wer vor dem Einschalten von matching ein Profil angelegt hat, erscheint erst nach der nächsten Profiländerung.
+- Tabellen: neben `swipes` und `treffer` noch `kandidaten`, `standort`, `sperren` (alle personenbezogen, alle `bis-loeschung`).
+- Routen zusätzlich: `GET /api/matching/treffer` (Trefferliste, ohne Gesperrte und Private) und `PUT /api/matching/ort` (eigener Ort für den Umkreis, nur mit `orte`).
+- Config: `deckGroesse` (6), `umkreisKm` (20), `skipTage` (30). Werte aus S4. `skipTage` steht nicht in der Spec, ohne es wäre ein übersprungenes Profil für immer weg.
+- `matching.treffer` geht je Person einmal (`{ trefferId, userId, mitId }`), weil `benachrichtigungen` je Event genau einen Empfänger kennt.
+- Port `orte.im_umkreis` wie in `module/orte` gebaut: `{ punkt: { ortId }, km, max }`, `ortId` ist ganzzahlig. Nur `src/umkreis.ts` kennt ihn.
+- Nicht gebaut: Swipe-Limit je Tag und Premium (Saos-Wert, braucht Abo aus `zahlung`), Blockieren (kein Kernel-Modul besitzt es), Interessen-Score/Alter/Geschlecht (`profil` hat die Felder nicht), Unterhaltung beim Treffer (Sache von `chat`), Swipes zurücksetzen, Redis.

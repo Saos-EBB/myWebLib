@@ -1,0 +1,10 @@
+/* matching: Deck und Trefferliste. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.matching-deck, .matching-treffer { max-width: var(--max); margin: var(--s5) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.matching-deck h1, .matching-treffer h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0 0 var(--s3); }
+.matching-karte { display: grid; gap: var(--s2); border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s3); margin-bottom: var(--s3); }
+.matching-karte h2 { margin: 0; font-size: var(--fs-h3); }
+.matching-bild { display: block; width: 10rem; height: 10rem; object-fit: cover; border-radius: 50%; }
+.matching-knoepfe { display: flex; gap: var(--s2); }
+.matching-ort { display: grid; gap: var(--s2); margin-bottom: var(--s4); }
+.matching-ort ul, .matching-treffer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.matching-hinweis { color: var(--text-soft); font-size: var(--fs-small); }

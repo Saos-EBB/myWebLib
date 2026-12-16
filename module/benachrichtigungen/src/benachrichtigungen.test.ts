@@ -185,6 +185,19 @@ describe("benachrichtigungen gegen Postgres", { skip }, () => {
     await m.manifest.loeschen!(dora.id, m.kontext);
   });
 
+  test("matching.treffer legt eine Benachrichtigung für userId an, doppelt zugestellt bleibt eine", async () => {
+    const m = k.module.find((x) => x.manifest.name === "benachrichtigungen")!;
+    const treffer = "00000000-0000-4000-8000-0000000000aa";
+    const e = { trefferId: treffer, userId: ben.id, mitId: anna.id };
+    await m.manifest.events!.hoert!["matching.treffer"]!(e, m.kontext);
+    await m.manifest.events!.hoert!["matching.treffer"]!(e, m.kontext);
+    const zeilen = (await admin(`SELECT typ, bezug, daten FROM benachrichtigungen.benachrichtigungen WHERE user_id = '${ben.id}'`, DB)).rows;
+    assert.deepEqual(zeilen, [{ typ: "matching.treffer", bezug: treffer, daten: { trefferId: treffer, mitId: anna.id } }]);
+    assert.equal(await zahl(`SELECT count(*)::int AS n FROM benachrichtigungen.benachrichtigungen WHERE user_id = '${anna.id}' AND typ = 'matching.treffer'`), 0, "nur der genannte Empfänger");
+    await assert.rejects(m.manifest.events!.hoert!["matching.treffer"]!({ trefferId: treffer, userId: ben.id }, m.kontext), "ohne mitId ungültig");
+    await admin(`DELETE FROM benachrichtigungen.benachrichtigungen WHERE typ = 'matching.treffer'`, DB);
+  });
+
   test("Export, Aufräum-Job, Löschen, konto.geloescht, Smoke, FK-Index", async () => {
     const m = k.module.find((x) => x.manifest.name === "benachrichtigungen")!;
     assert.equal(((await m.manifest.export!(anna.id, m.kontext)) as { benachrichtigungen: unknown[] }).benachrichtigungen.length, 3);

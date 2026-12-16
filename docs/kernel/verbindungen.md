@@ -20,7 +20,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`profil`](module/profil.md) | Community | 1 | – | `medien`, `orte` | `profil.geaendert` | `konto.geloescht` |
 | [`chat`](module/chat.md) | Community | 2 | `profil` | `moderation`, `medien` | `chat.nachricht_gesendet`, `chat.gemeldet` | `konto.geloescht`, `moderation.gesperrt`, `moderation.entsperrt`, `profil.geaendert`, `medien.hochgeladen`, `medien.geloescht` |
 | [`benachrichtigungen`](module/benachrichtigungen.md) | Community | 1 | – | – | – | `chat.nachricht_gesendet`, `matching.treffer`, `support.antwort`, `board.antwort` |
-| [`matching`](module/matching.md) | Community | 2 | `profil` | `orte` | `matching.treffer` | `konto.geloescht`, `moderation.gesperrt` |
+| [`matching`](module/matching.md) | Community | 2 | `profil` | `orte` | `matching.treffer` | `konto.geloescht`, `moderation.gesperrt`, `moderation.entsperrt`, `profil.geaendert` |
 | [`board`](module/board.md) | Community | 2 | `profil` | `moderation`, `orte` | `board.antwort`, `board.gemeldet` | `konto.geloescht` |
 | [`orgs`](module/orgs.md) | Community | 1 | `profil` | – | `orgs.mitglied_hinzugefuegt` | `konto.geloescht`, `profil.geaendert` |
 | [`moderation`](module/moderation.md) | Community | 1 | – | – | `moderation.gesperrt` | `chat.gemeldet`, `board.gemeldet`, `bewertungen.eingegangen` |
@@ -138,14 +138,15 @@ graph LR
 | `reklamation.erstattung_angefordert` | `reklamation` | `zahlung` |
 | `bewertungen.eingegangen` | `bewertungen` | `moderation` |
 | `guthaben.gebucht` | `guthaben` | – |
-| `profil.geaendert` | `profil` | `chat`, `orgs`, `spiele` |
+| `profil.geaendert` | `profil` | `chat`, `orgs`, `spiele`, `matching` |
 | `chat.nachricht_gesendet` | `chat` | `benachrichtigungen` |
 | `chat.gemeldet` | `chat` | `moderation` |
-| `matching.treffer` | `matching` | `benachrichtigungen` |
+| `matching.treffer` (je Person ein Event) | `matching` | `benachrichtigungen` |
 | `board.antwort` | `board` | `benachrichtigungen`, `suche` |
 | `board.gemeldet` | `board` | `moderation` |
 | `orgs.mitglied_hinzugefuegt` | `orgs` | – |
 | `moderation.gesperrt` | `moderation` | `chat`, `matching` |
+| `moderation.entsperrt` | `moderation` | `matching` |
 | `support.antwort` | `support` | `benachrichtigungen` |
 | `spiele.badge_verliehen` | `spiele` | – |
 | `spiele.beef_angefragt` | `spiele` | – |

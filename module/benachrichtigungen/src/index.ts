@@ -18,6 +18,8 @@ const QUELLEN = {
     schema: z.object({ unterhaltungId: z.uuid(), absenderId: z.uuid(), empfaengerId: z.uuid() }),
     an: (d: { unterhaltungId: string; absenderId: string; empfaengerId: string }) => ({ userId: d.empfaengerId, bezug: d.unterhaltungId, daten: { unterhaltungId: d.unterhaltungId, absenderId: d.absenderId } }),
   },
+  // Je Person ein Event (matching sendet zwei je Treffer), Bezug = Treffer: zweimal zugestellt bleibt eine Zeile.
+  "matching.treffer": { schema: z.object({ trefferId: z.uuid(), userId: z.uuid(), mitId: z.uuid() }), an: (d: { userId: string; trefferId: string; mitId: string }) => ({ userId: d.userId, bezug: d.trefferId, daten: { trefferId: d.trefferId, mitId: d.mitId } }) },
 } as const;
 type Quelle = keyof typeof QUELLEN;
 const NAMEN = Object.keys(QUELLEN) as Quelle[];

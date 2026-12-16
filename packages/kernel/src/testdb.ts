@@ -22,7 +22,11 @@ export interface TestDb {
   abraeumen(): Promise<void>;
 }
 
-export async function testDb(name: string, rollen: readonly string[]): Promise<TestDb> {
+/**
+ * `fakes`: Rollen, deren Modul im Test ein Fake ohne Migrationen ist (gleicher Name wie das echte Modul). Für sie
+ * läuft kein `sql/superuser.sql` des echten Moduls (z. B. Fake-`orte` braucht kein PostGIS).
+ */
+export async function testDb(name: string, rollen: readonly string[], opt: { fakes?: readonly string[] } = {}): Promise<TestDb> {
   // Kernel-Module (konto, dsgvo) laufen immer mit und brauchen ihre Rollen.
   const alle = [...new Set([...rollen, "konto", "dsgvo"]), "mylib_kernel", "mylib_migrator"];
   const weg = async () => {
@@ -37,10 +41,12 @@ export async function testDb(name: string, rollen: readonly string[]): Promise<T
   // Module mit sql/superuser.sql (nur CREATE EXTENSION): wie im Betrieb einmalig als Superuser, nach init.sql.
   // Der Ordner liegt wie bei den Migrationen unter module/<name>/sql (hier vom Kernel aus gefunden).
   for (const m of rollen) {
+    if (opt.fakes?.includes(m)) continue;
     const datei = join(__dirname, "..", "..", "..", "module", m, "sql", "superuser.sql");
     if (!existsSync(datei)) continue;
     const e = spawnSync("psql", ["-v", "ON_ERROR_STOP=1", "-q", "-d", u.toString(), "-f", datei], { encoding: "utf8" });
-    if (e.status !== 0) throw new Error(e.stderr);
+    // Abbruch räumt DB und Rollen ab, sonst blockieren sie die nächste Testdatei (Rollen gelten instanzweit).
+    if (e.status !== 0) { await weg(); throw new Error(e.stderr); }
   }
   const basis = new URL(u); basis.username = ""; basis.password = "";
   const als = (n: string, pw: string) => { const x = new URL(basis); x.username = n; x.password = pw; return x.toString(); };
