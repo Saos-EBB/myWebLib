@@ -108,9 +108,99 @@ describe("virenscan gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" 
     });
   });
 
+  test("clamd schweigt → fehler innerhalb timeoutMs plus Puffer, Mail und Audit scan_fehler", async () => {
+    const id = randomUUID();
+    const vorher = (await mailsAnAdmin()).length;
+    clamd!.modus = "stumm";
+    try {
+      const start = Date.now();
+      const r = await pruefe({ id, bytes: Buffer.from("x") });
+      assert.equal(r.ergebnis, "fehler");
+      assert.ok(Date.now() - start < 3000 + 2500, "dauerte zu lange");
+    } finally { clamd!.modus = "normal"; }
+    assert.equal((await mailsAnAdmin()).slice(vorher).length, 1);
+    assert.equal(await audit("scan_fehler", id), 1);
+  });
+
+  test("unklare Antwort → fehler, nie sauber", async () => {
+    const id = randomUUID();
+    clamd!.modus = "unklar";
+    try {
+      const r = await pruefe({ id, bytes: Buffer.from("x") });
+      assert.equal(r.ergebnis, "fehler");
+    } finally { clamd!.modus = "normal"; }
+    assert.equal(await audit("scan_fehler", id), 1);
+  });
+
+  test("höchstens eine Mail je Datei und Art", async () => {
+    const eicar = Buffer.from(EICAR);
+    const idF = randomUUID();
+    const vorher = (await mailsAnAdmin()).length;
+    assert.equal((await pruefe({ id: idF, bytes: eicar })).ergebnis, "infiziert");
+    assert.equal((await pruefe({ id: idF, bytes: eicar })).ergebnis, "infiziert");
+    assert.equal((await mailsAnAdmin()).slice(vorher).length, 1, "fund doppelt gemailt");
+    const idE = randomUUID();
+    const v2 = (await mailsAnAdmin()).length;
+    clamd!.modus = "unklar";
+    try {
+      await pruefe({ id: idE, bytes: eicar });
+      await pruefe({ id: idE, bytes: eicar });
+    } finally { clamd!.modus = "normal"; }
+    assert.equal((await mailsAnAdmin()).slice(v2).length, 1, "scan-fehler doppelt gemailt");
+  });
+
+  describe("Smoke", () => {
+    const nurVirenscan = async () => (await k.smoke(4000)).ergebnisse.find((e) => e.modul === "virenscan")!;
+    test("clamd läuft → grün, keine Mail, kein Audit", async () => {
+      const vorher = (await mailsAnAdmin()).length;
+      const auditAnzahl = async () => {
+        const c = new Client({ connectionString: t.db.kernelUrl });
+        await c.connect();
+        try { return (await c.query("SELECT count(*)::int AS n FROM kernel.audit WHERE modul = 'virenscan'")).rows[0].n as number; } finally { await c.end(); }
+      };
+      const a0 = await auditAnzahl();
+      const e = await nurVirenscan();
+      assert.equal(e.ok, true, e.fehler);
+      assert.equal((await mailsAnAdmin()).length, vorher);
+      assert.equal(await auditAnzahl(), a0);
+    });
+    test("Fake schweigt → rot", async () => {
+      clamd!.modus = "stumm";
+      try { assert.equal((await nurVirenscan()).ok, false); } finally { clamd!.modus = "normal"; }
+    });
+    test("Fake antwortet unklar → rot", async () => {
+      clamd!.modus = "unklar";
+      try { assert.equal((await nurVirenscan()).ok, false); } finally { clamd!.modus = "normal"; }
+    });
+    describe("clamd aus", () => {
+      before(async () => { await clamd!.stoppen(); clamd = undefined; });
+      after(async () => { clamd = await starteFakeClamd(socketPfad); });
+      test("→ rot, Meldung ohne Socket-Pfad", async () => {
+        const vorher = (await mailsAnAdmin()).length;
+        const e = await nurVirenscan();
+        assert.equal(e.ok, false);
+        assert.ok(!String(e.fehler).includes(socketPfad), "Meldung nennt Socket-Pfad");
+        assert.equal((await mailsAnAdmin()).length, vorher);
+      });
+    });
+  });
+
   test("nach Neustart von clamd wieder sauber (kein dauerhafter Zustand)", async () => {
     assert.equal((await pruefe({ id: randomUUID(), bytes: Buffer.from("ok") })).ergebnis, "sauber");
   });
+});
+
+describe("Config-Pflichtfelder", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, () => {
+  const lade = async (cfg: unknown) => {
+    const t = await testDb("virenscan_cfg_test", ["virenscan", "scannutzer"]);
+    try {
+      const k = await ladeKernel({ manifeste: [virenscan, nutzer], tenant: { module: { virenscan: cfg, scannutzer: {} } }, env: {}, db: t.db, queue: false, mailTransport: new Trockenlauf(), log: () => {} });
+      await k.stoppen();
+    } finally { await t.abraeumen(); }
+  };
+  test("socket fehlt → Kernel lädt nicht", async () => { await assert.rejects(() => lade({ meldenAn: MELDEN_AN })); });
+  test("meldenAn fehlt → Kernel lädt nicht", async () => { await assert.rejects(() => lade({ socket: "/tmp/x.sock" })); });
+  test("meldenAn keine Adresse → Kernel lädt nicht", async () => { await assert.rejects(() => lade({ socket: "/tmp/x.sock", meldenAn: "kein-mail" })); });
 });
 
 describe("echter clamd (nur mit CLAMD_SOCKET)", { skip: (!process.env.CLAMD_SOCKET || !TEST_PG) && "CLAMD_SOCKET oder KERNEL_TEST_PG fehlt" }, () => {

@@ -272,7 +272,7 @@
     "name": "virenscan",
     "beschreibung": "Prüft hochgeladene Dateien über clamd (Port pruefe) und meldet Funde und Fehler an den Admin.",
     "abhaengigkeiten": [],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
       "ramMb": 2,
       "cpuKerne": 0.1,

@@ -11,18 +11,23 @@ import { join } from "node:path";
 export const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 export const EICAR_KENNUNG = "EICAR-STANDARD-ANTIVIRUS-TEST-FILE";
 
-export interface FakeClamd { readonly socket: string; stoppen(): Promise<void> }
+/** `stumm`: nimmt INSTREAM an und antwortet nie; `unklar`: antwortet mit einer Fehlerzeile, die weder OK noch FOUND ist. */
+export type FakeModus = "normal" | "stumm" | "unklar";
+export interface FakeClamd { readonly socket: string; modus: FakeModus; stoppen(): Promise<void> }
 
-export async function starteFakeClamd(pfad?: string): Promise<FakeClamd> {
+export async function starteFakeClamd(pfad?: string, modus: FakeModus = "normal"): Promise<FakeClamd> {
   const wurzel = pfad ? undefined : mkdtempSync(join(tmpdir(), "fake-clamd-"));
   const socket = pfad ?? join(wurzel!, "clamd.sock");
   // Verzeichnis bleibt bis Prozessende, damit ein Neustart mit demselben Socket-Pfad geht.
   if (wurzel) process.once("exit", () => rmSync(wurzel, { recursive: true, force: true }));
+  const zustand = { modus };
   const verbindungen = new Set<Socket>();
-  const server: Server = createServer((c) => { verbindungen.add(c); c.on("close", () => verbindungen.delete(c)); c.on("error", () => {}); bediene(c); });
+  const server: Server = createServer((c) => { verbindungen.add(c); c.on("close", () => verbindungen.delete(c)); c.on("error", () => {}); bediene(c, () => zustand.modus); });
   await new Promise<void>((ok, nein) => { server.once("error", nein); server.listen(socket, ok); });
   return {
     socket,
+    get modus() { return zustand.modus; },
+    set modus(m: FakeModus) { zustand.modus = m; },
     async stoppen() {
       for (const c of verbindungen) c.destroy();
       await new Promise<void>((ok) => server.close(() => ok()));
@@ -30,7 +35,7 @@ export async function starteFakeClamd(pfad?: string): Promise<FakeClamd> {
   };
 }
 
-function bediene(c: Socket): void {
+function bediene(c: Socket, modus: () => FakeModus): void {
   let puffer = Buffer.alloc(0);
   let befehl: string | null = null;
   let ende = "\0";
@@ -54,6 +59,8 @@ function bediene(c: Socket): void {
       const len = puffer.readUInt32BE(0);
       if (len === 0) {
         puffer = puffer.subarray(4);
+        if (modus() === "stumm") { befehl = null; continue; }
+        if (modus() === "unklar") { antwort("stream: INSTREAM size limit exceeded. ERROR"); c.end(); befehl = null; continue; }
         const alles = Buffer.concat(daten).toString("latin1");
         antwort(alles.includes(EICAR_KENNUNG) ? "stream: Eicar-Test-Signature FOUND" : "stream: OK");
         c.end();

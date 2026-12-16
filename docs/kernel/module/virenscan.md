@@ -42,6 +42,10 @@ Das Ergebnis kommt erst, wenn clamd die Verbindung schließt (clamscan-Verhalten
 
 `clamscan` 2.4.0 (MIT). ClamAV selbst: nicht Teil der Lieferung.
 
+## Smoke
+
+Der Smoke scannt ein paar harmlose Bytes über denselben Weg wie `pruefe` (ohne Mail, ohne Audit). Alles außer `sauber` ergibt rot („clamd nicht bereit“). So fällt ein Deploy ohne erreichbaren clamd auf, statt dass jede Datei still gesperrt bleibt.
+
 ## Offen
 
-`bedarf` messen (clamd braucht je nach Signaturen mehrere hundert MB RAM). Test gegen einen echten clamd: `CLAMD_SOCKET=/run/clamav/clamd.ctl npm test -w module/virenscan`.
+`bedarf` ist gemessen (Modul selbst, Fake-clamd). Der RAM von clamd (je nach Signaturen mehrere hundert MB) gehört zum externen Dienst und steht nicht im `bedarf`. Test gegen einen echten clamd: `CLAMD_SOCKET=/run/clamav/clamd.ctl npm test -w module/virenscan` (läuft nur beim Betreiber).

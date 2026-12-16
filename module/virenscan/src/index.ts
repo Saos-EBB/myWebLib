@@ -68,7 +68,7 @@ export default defineModul({
   name: "virenscan",
   version: "0.1.0",
   zweck: "Prüft hochgeladene Dateien über clamd (Port pruefe) und meldet Funde und Fehler an den Admin.",
-  status: "in-arbeit",
+  status: "live",
   bedarf: { ramMb: 2, cpuKerne: 0.1, diskMb: 0, gpu: false, gemessenAm: "2026-12-11", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64" },
   braucht: [],
   config: VirenscanConfig,
@@ -122,5 +122,10 @@ export default defineModul({
     },
   },
   daten: "keine",
-  smoke: async () => {},
+  // Selbsttest nach dem Deploy: ohne erreichbaren clamd bleibt jede Datei gesperrt. Gleicher Weg wie `pruefe`, aber ohne
+  // Mail und Audit. Bewusst kein EICAR im ausgelieferten Code (ein Virenscanner auf dem Server würde die App-Dateien melden).
+  smoke: async (ctx) => {
+    const r = await frageClamd((ctx as Ctx).config, Buffer.from("smoke"));
+    if (r.ergebnis !== "sauber") throw new Error("clamd nicht bereit");
+  },
 });
