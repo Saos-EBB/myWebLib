@@ -66,7 +66,7 @@ const angemeldet = (n: Nutzer | null): Nutzer => {
 
 const MITGLIED = `m.id, m.user_id, m.vorname, m.nachname, m.email, m.adresse, m.mitgliedsart_id, a.name AS mitgliedsart,
   a.beitrag_cent AS art_beitrag_cent, a.steuersatz::float AS art_steuersatz, m.eintritt_am::text AS eintritt_am, m.austritt_am::text AS austritt_am`;
-const BEITRAG = `id, jahr, betrag_cent, rechnung_nummer, faellig::text AS faellig, bezahlt_cent, status, mahnstufe, gemahnt_am`;
+const BEITRAG = `id, jahr, betrag_cent, rechnung_id, rechnung_nummer, faellig::text AS faellig, bezahlt_cent, status, mahnstufe, gemahnt_am`;
 const EINWILLIGUNG = `id, typ, erteilt_am, widerrufen_am`;
 
 /** Alle Daten eines Mitglieds (Export Art. 15, auch für `GET /ich`). */
@@ -246,15 +246,15 @@ async function lastschriftLauf(ctx: Ctx, einzugAm: string, nutzerId: string) {
 
 export default defineModul({
   name: "mitglieder",
-  version: "0.2.0",
+  version: "0.3.0",
   zweck: "Mitgliederverwaltung mit Beitragsrechnungen, Zahlungsabgleich per CSV, Mahnstufen und SEPA-Lastschrift (pain.008).",
-  status: "in-arbeit",
+  status: "live",
   bedarf: { ramMb: 7, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-11", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64" },
   braucht: ["rechnungen"],
   config: MitgliederConfig,
   rechte: ["mitglieder.lesen", "mitglieder.verwalten", "mitglieder.kasse"],
   migrationen: join(__dirname, "../sql"),
-  ui: {},
+  ui: { seiten: "./ui/seiten", admin: "./ui/admin" },
   daten: [
     { tabelle: "mitglied", personenbezug: ["vorname", "nachname", "email", "adresse", "user_id"], zweck: "Mitgliederverwaltung", aufbewahrung: "bis-loeschung" },
     { tabelle: "beitrag", personenbezug: ["mitglied_id", "rechnung_nummer"], zweck: "Mitgliedsbeiträge und Mahnstand", aufbewahrung: "bis-loeschung" },
@@ -424,6 +424,22 @@ export default defineModul({
         if (!r.rowCount) throw new HttpFehler("nicht_gefunden", "Mandat nicht gefunden");
         return { ok: true };
       },
+    },
+    {
+      // Alle Beiträge mit Namen für die Kasse. `offen=1` nur offene, `jahr` optional.
+      methode: "GET", pfad: "/api/mitglieder/beitraege", recht: "mitglieder.kasse",
+      query: z.object({ jahr: z.coerce.number().int().min(1900).max(2200).optional(), offen: z.enum(["1"]).optional() }).strict(),
+      handler: async ({ query }) => (await db(ctx).tx(null, (c) => c.query(
+        `SELECT b.id, b.mitglied_id, m.vorname, m.nachname, b.jahr, b.betrag_cent, b.bezahlt_cent, b.status, b.mahnstufe, b.faellig::text AS faellig, b.rechnung_id, b.rechnung_nummer
+           FROM beitrag b JOIN mitglied m ON m.id = b.mitglied_id
+          WHERE ($1::int IS NULL OR b.jahr = $1) AND ($2::boolean IS NOT TRUE OR b.status = 'offen')
+          ORDER BY b.faellig, m.nachname, m.vorname, b.id LIMIT 5000`, [query.jahr ?? null, query.offen === "1" ? true : null]))).rows,
+    },
+    {
+      // Läufe ohne die Datei selbst (die kommt über `/lastschrift/:id/xml`).
+      methode: "GET", pfad: "/api/mitglieder/lastschrift", recht: "mitglieder.kasse",
+      handler: async () => (await db(ctx).tx(null, (c) => c.query(
+        "SELECT id, msg_id, einzug_am::text AS einzug_am, anzahl, summe_cent::float8 AS summe_cent, erstellt FROM lastschrift_lauf ORDER BY erstellt DESC, id DESC LIMIT 500"))).rows,
     },
     {
       methode: "POST", pfad: "/api/mitglieder/lastschrift", recht: "mitglieder.kasse",

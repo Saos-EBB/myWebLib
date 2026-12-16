@@ -1,0 +1,15 @@
+/* mitglieder: Seiten und Admin. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.mitglieder-seite { max-width: var(--max); margin: var(--s5) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.mitglieder-seite h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0 0 var(--s3); }
+.mitglieder-seite h2 { font-size: var(--fs-h3); margin: var(--s4) 0 var(--s2); }
+.mitglieder-seite dl { margin: 0 0 var(--s3); display: grid; gap: var(--s2); }
+.mitglieder-seite dt { font-size: var(--fs-small); color: var(--text-soft); }
+.mitglieder-seite dd { margin: 0; }
+.mitglieder-abschnitt { margin-bottom: var(--s4); }
+.mitglieder-tabelle { width: 100%; border-collapse: collapse; margin-bottom: var(--s3); }
+.mitglieder-tabelle th, .mitglieder-tabelle td { text-align: left; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--line); vertical-align: top; }
+.mitglieder-tabelle th { font-size: var(--fs-small); color: var(--text-soft); font-weight: 600; }
+.mitglieder-formular { display: grid; gap: var(--s3); margin: var(--s3) 0; max-width: 32rem; }
+.mitglieder-hinweis { color: var(--text-soft); font-size: var(--fs-small); }
+.mitglieder-warnung { border: 1px solid var(--line); border-left-width: var(--s1); padding: var(--s2) var(--s3); border-radius: var(--s1); }
+.mitglieder-fehlerliste { margin: var(--s2) 0; padding-left: var(--s4); }

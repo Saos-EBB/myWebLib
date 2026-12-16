@@ -1,6 +1,6 @@
 # Modul `mitglieder`
 
-Gruppe: Arbeit und Automatisierung · Plan A4 · Status in Arbeit
+Gruppe: Arbeit und Automatisierung · Plan A4 · Status live (0.3.0)
 
 Mitgliederverwaltung für Vereine: Mitglieder und Mitgliedsarten, Jahresbeitrag als Rechnung, Zahlungsabgleich per CSV vom Konto, Mahnstufen, Einwilligungen, Export und Löschfrist. Mit SEPA-Lastschrift (A4s, `docs/kernel/module/mitglieder-sepa.md`), ohne Dienstplan/Arbeitsverteilung (Entscheidung Saos, kommt in einem eigenen Plan). Details: `module/mitglieder/AGENTS.md`.
 
@@ -30,6 +30,9 @@ Das Modul bringt nur Rechte, keine Rollen. In den Kernel-Rollen (`konto.rollen`)
 - `GET /ich` (angemeldet; ohne Mitgliedszeile 404)
 - SEPA (kasse): `POST /:id/mandate`, `POST /mandate/:mid/widerruf`, `POST /lastschrift {einzugAm}`, `GET /lastschrift/:id/xml`. Ablauf und Prüfliste: `mitglieder-sepa.md`
 - `POST /beitraege {jahr}` (kasse) → `{ angelegt, vorhanden }`
+- `GET /beitraege?jahr=&offen=1` (kasse): alle Beiträge mit Namen (`id, mitglied_id, vorname, nachname, jahr, betrag_cent, bezahlt_cent, status, mahnstufe, faellig, rechnung_id, rechnung_nummer`), nach Fälligkeit und Name, höchstens 5000; `jahr` 1900–2200, `offen=1` nur offene; unbekannte Parameter 400
+- `GET /lastschrift` (kasse): Läufe `id, msg_id, einzug_am, anzahl, summe_cent, erstellt` ohne `xml`, neueste zuerst, höchstens 500
+- Jeder Beitrag in `GET /ich`, `GET /:id`, Export und Kernel-`export` trägt zusätzlich `rechnung_id` (für den PDF-Link `/api/rechnungen/<id>/pdf`)
 - `POST /zahlungen/import` (kasse, Rohkörper `text/csv`, höchstens 2 MB, sonst 413), `GET /zahlungen?offen=1` (kasse; `offen=1` = Zahlungen ohne Zuordnung, sonst die letzten 500)
 
 **Tabellen** (Schema `mitglieder`, keine Spalte `mandant`): `mitgliedsart`, `mitglied` (`user_id` unique), `beitrag` (unique `mitglied_id` + `jahr`), `zahlung` (unique `schluessel`), `einwilligung`, `mandat` (höchstens ein aktives je Mitglied), `lastschrift_lauf` (gespeicherte Datei), `lastschrift_posten` (unique `beitrag_id`). Löschen eines Mitglieds kaskadiert auf Beiträge, Zahlungen dieser Beiträge, Einwilligungen, Mandate und deren Posten; die gespeicherte Lauf-Datei (`xml`) bleibt. Alle Beträge sind ganze Cent.
@@ -68,7 +71,13 @@ Das Modul bringt nur Rechte, keine Rollen. In den Kernel-Rollen (`konto.rollen`)
 | lastschrift_lauf | xml (Namen, IBAN, Beträge) | gespeicherte Lastschriftdatei | bis Löschung; bleibt beim Löschen des Mitglieds stehen (RECHTLICH OFFEN: Aufbewahrung/Löschung klären) |
 | lastschrift_posten | mandat_id, beitrag_id | Einzug eines Beitrags | bis Löschung |
 
+## Seiten (UI über `@mylib/web`, Tokens, `module/mitglieder/ui`, `css/mitglieder.css`)
+
+- `/mitglieder/ich` (angemeldet): eigene Stammdaten, Beiträge mit PDF-Link, Mandate (IBAN gekürzt), Einwilligungen mit „Widerrufen“. Ohne Mitgliedschaft ein Hinweis. Kein Navigationseintrag (ein Eintrag ohne Recht wäre für Gäste sichtbar), der Mandant verlinkt die Seite selbst.
+- Admin unter `/admin/mitglieder`: Liste (`lesen`; Neues Mitglied mit `verwalten`), `/:id` Detail (Bearbeiten, Austritt, Einwilligung mit `verwalten`; Mandat anlegen und widerrufen mit `kasse`; Export-Link), `/arten` (`verwalten`), `/kasse` (`kasse`: Beiträge anlegen, offene Beiträge, CSV-Import, Zahlungen ohne Zuordnung), `/lastschrift` (`kasse`: Lauf erzeugen, Hinweis „erster Lauf“ bleibt stehen, Läufe mit XML-Download). Knöpfe ohne Recht fehlen, geschützt ist nur das Backend.
+
 ## Offen
 
-- Keine UI, kein Dienstplan, `bedarf` nicht gemessen. SEPA: keine Rückläufer (Rücklastschrift), kein pain.002, keine Prüfung, ob `einzugAm` weit genug in der Zukunft liegt, kein XSD im Repo (nur lokal).
+
+- Kein Dienstplan (gehört zu `auftraege`). Keine UI zum manuellen Zuordnen von Zahlungen, zum Bearbeiten von Mitgliedsarten und für die Config (läuft über die Kernel-Einstellungen). SEPA: keine Rückläufer (Rücklastschrift), kein pain.002, keine Prüfung, ob `einzugAm` weit genug in der Zukunft liegt, kein XSD im Repo (nur lokal).
 - Die Rechnungsnummer im Verwendungszweck ist die einzige Zuordnung; Überzahlungen bleiben auf dem Beitrag stehen (`bezahlt_cent > betrag_cent`).
