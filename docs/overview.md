@@ -40,7 +40,7 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). A
 
 - **Eine Postgres-Instanz pro Kunde und pro Testlauf:** Modul-Rollen heißen wie das Modul und gelten instanzweit. → [Kernel DB](../packages/kernel/AGENTS.md#db-srcdb-db)
 - **pgvector und PostGIS** kommen nicht über den Migrator, sondern einmal als Superuser per `sql/superuser.sql`. → [Kernel DB](../packages/kernel/AGENTS.md#db-srcdb-db)
-- **orte braucht PostGIS**, das Standard-Testimage (pgvector) hat keins: DB-Tests überspringen sichtbar, `messen` scheitert für orte. → [N-orte](plan/status/N-orte.md)
+- **orte braucht PostGIS**, die Test-Instanz braucht pgvector und PostGIS (lokal `localhost/mylib-test-pg:16`); ohne PostGIS scheitern DB-Tests und `messen` für orte. → [N-orte](plan/status/N-orte.md)
 - **`npm run messen` löscht `messen_*`-Datenbanken:** nur gegen eine Test-Postgres laufen lassen. → [README](../README.md#aufbau)
 - **Kein Modul importiert ein anderes** (Strukturtest); Austausch nur über Port, Event oder Snapshot. → [Regeln](kernel/manifest.md#regeln)
 - **Saos-Werte bleiben `null`** (Preise, Schwellen, Fristen, Bankformate), nie erfinden. → [Entscheidungen](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)

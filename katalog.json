@@ -267,7 +267,7 @@
     "name": "orte",
     "beschreibung": "Städte, Suche nach Namen und Umkreissuche mit PostGIS.",
     "abhaengigkeiten": [],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
       "ramMb": null,
       "cpuKerne": null,

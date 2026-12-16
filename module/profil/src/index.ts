@@ -139,7 +139,7 @@ export default defineModul({
   status: "live",
   bedarf: { ramMb: 3, cpuKerne: 0, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: [],
-  // orte kommt dazu, wenn es das Modul gibt (PostGIS offen).
+  // orte (live): profil trägt es in nutzt ein, wenn es den Ort braucht.
   nutzt: ["medien"],
   config: ProfilConfig,
   rechte: [MODERIEREN],

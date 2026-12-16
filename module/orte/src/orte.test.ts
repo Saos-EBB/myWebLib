@@ -11,9 +11,9 @@ import { entfernungsStufe } from "./entfernung";
 import { liesCsv } from "./csv";
 
 /*
- * Akzeptanztests N-orte. DB-Teil nur mit PostGIS (Image postgis/postgis, nicht pgvector): ohne Extension in der
- * Instanz springen sie sichtbar mit Grund über (wie der XSD-Test in A4s). Fixture von Hand, Koordinaten gerundet,
- * keine GeoNames-Datei im Repo.
+ * Akzeptanztests N-orte. DB-Teil nur mit KERNEL_TEST_PG (sonst sichtbar übersprungen, wie bei allen Modulen). Die
+ * Instanz muss PostGIS haben (ziel-kernel.md, Testumgebung): fehlt es, schlägt `before` fehl, kein stilles Überspringen.
+ * Fixture von Hand, Koordinaten gerundet, keine GeoNames-Datei im Repo.
  */
 
 const DB = "orte_test";
@@ -100,19 +100,16 @@ describe("orte: Manifest und Struktur", () => {
 });
 
 async function hatPostgis(): Promise<boolean> {
-  if (!TEST_PG) return false;
   return ((await admin("SELECT 1 FROM pg_available_extensions WHERE name = 'postgis'")).rowCount ?? 0) > 0;
 }
 
-describe("orte gegen Postgres mit PostGIS", () => {
+describe("orte gegen Postgres mit PostGIS", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, () => {
   let t: TestDb;
   let k: Kernel;
   let host: Host;
   let basis: string;
   let ordner: string;
   let csv: string;
-  let ok = false;
-  let grund = "";
   let linz = 0;
   const kunde = defineModul({
     name: "kunde", version: "0.1.0", zweck: "Test-Aufrufer des Ports orte.im_umkreis.", braucht: [], nutzt: ["orte"], rechte: [], routen: () => [],
@@ -130,13 +127,10 @@ describe("orte gegen Postgres mit PostGIS", () => {
     return f(e);
   };
   const ortId = async (name: string) => Number((await admin(`SELECT id FROM orte.ort WHERE name = '${name}'`, DB)).rows[0].id);
-  /** Dank `test` mit Grund überspringen, wenn die Instanz kein PostGIS hat. */
-  const db = (name: string, fn: () => Promise<void>) => test(name, async (c) => { if (!ok) return c.skip(grund); await fn(); });
+  const db = (name: string, fn: () => Promise<void>) => test(name, fn);
 
   before(async () => {
-    if (!TEST_PG) { grund = "KERNEL_TEST_PG fehlt"; return; }
-    if (!(await hatPostgis())) { grund = "PostGIS fehlt in der Test-Instanz (Image postgis/postgis statt pgvector)"; return; }
-    ok = true;
+    if (!(await hatPostgis())) throw new Error("Test-Instanz braucht PostGIS, siehe docs/plan/ziel-kernel.md (Testumgebung)");
     ordner = mkdtempSync(join(tmpdir(), "orte-test-"));
     csv = join(ordner, "orte.csv");
     writeFileSync(csv, FIXTURE);
@@ -279,6 +273,18 @@ describe("orte gegen Postgres mit PostGIS", () => {
       { punkt: { ortId: linz }, km: 5, max: 10, extra: 1 },
       { punkt: { ortId: linz, lat: 1, lng: 1 }, km: 5, max: 10 },
     ]) await assert.rejects(umkreis(e), (x: unknown) => x instanceof PortFehler && /eingabe/.test((x as Error).message), JSON.stringify(e));
+  });
+
+  db("Migration bricht in einer DB ohne PostGIS mit klarer Meldung ab", async () => {
+    const ohne = "orte_ohne_gis";
+    await admin(`DROP DATABASE IF EXISTS ${ohne} WITH (FORCE)`);
+    await admin(`CREATE DATABASE ${ohne}`);
+    try {
+      const sql = readFileSync(join(__dirname, "..", "sql", "001.sql"), "utf8");
+      await assert.rejects(admin(sql, ohne), /Extension postgis fehlt/);
+    } finally {
+      await admin(`DROP DATABASE IF EXISTS ${ohne} WITH (FORCE)`);
+    }
   });
 
   db("Modul-Rolle darf nicht löschen; Tabellen nur im Schema orte; FKs mit Index; smoke grün", async () => {

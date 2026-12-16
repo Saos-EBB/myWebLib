@@ -96,7 +96,7 @@ jobs:
       # Handoff k14 Schritt 3: Smoke gegen jede Kernel-tenant.json in clients/* (ohne DB: Config + smoke() der Module)
       - run: bin/smoke-matrix.sh
 
-  # orte braucht PostGIS (superuser.sql); der Job kernel läuft auf pgvector und überspringt die DB-Tests dort
+  # orte braucht PostGIS (superuser.sql); der Job kernel (pgvector) führt orte nicht aus, darum dieser Job auf dem PostGIS-Image
   kernel-orte:
     runs-on: ubuntu-latest
     timeout-minutes: 20

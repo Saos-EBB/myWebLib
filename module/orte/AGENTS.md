@@ -10,6 +10,6 @@ Städte, Suche nach Namen, Umkreissuche mit PostGIS. Spec: `docs/kernel/module/o
 - Routen: `GET /api/orte/suche?q=&land=` (öffentlich, `q` 2–100 Zeichen, escaptes `ILIKE`, 10 Treffer, ohne Koordinaten), `POST /api/orte/import`, `GET /api/orte/stand` (`orte.verwalten`).
 - Port `im_umkreis`: Eingabe `{ punkt: { ortId } | { lat, lng }, km, max }` (strict), Ausgabe nur `ortId, name, entfernung` in Stufen (`src/entfernung.ts`, aus S4). Nie Meter, Kilometer oder Koordinaten ausgeben (Begründung „kein Orakel“). Freigabe-Regeln („Stadt verbergen“) gehören den Aufrufern (profil, matching, board).
 - UI: `ui/bloecke.tsx` (Block `orte.auswahl`, schreibt die `ortId` in ein verstecktes Feld; Logik in `ui/combobox.ts`, ohne Browser testbar), `ui/admin.tsx` (`/admin/orte`), `css/orte.css` nur Tokens (Token-Lint läuft in `npm test`).
-- Tests: `npm test -w module/orte`, mit `KERNEL_TEST_PG` auf einer Instanz mit PostGIS.
+- Tests: `npm test -w module/orte`, mit `KERNEL_TEST_PG` auf einer Instanz mit PostGIS (ohne PostGIS schlägt `before` fehl, kein Überspringen).
 
 Noch nicht: Städte-Datei (GeoNames ist CC BY 4.0, nicht auf der Lizenzliste), Löschen beim Import, weitere Ports, Rate-Limit auf der Suche, `bedarf`.
