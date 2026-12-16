@@ -467,6 +467,30 @@ async function kaufPruefen(ein: z.output<typeof KaufEin>, ctx: Ctx): Promise<z.o
   return { bestellungId: rows[0]?.id ?? null };
 }
 
+// Port `fuer_reklamation` (Vertrag von `reklamation`, docs/kernel/verbindungen.md): die Bestellung zum Token (Kundin) oder zur ID (Admin).
+const ReklEin = z.object({ token: z.string().min(1).max(200) }).strict().or(z.object({ id: Uuid }).strict());
+const ReklAus = z.object({
+  bestellung: z.object({
+    id: Uuid, nutzerId: Uuid.nullable(), status: z.enum(STATUS), waehrung: z.string(), gesamtCent: z.number().int(), erstattetCent: z.number().int(),
+    bezahltAm: z.iso.datetime({ offset: true }).nullable(), versendetAm: z.iso.datetime({ offset: true }).nullable(),
+    name: z.string().nullable(), email: z.string().nullable(), zahlungReferenz: z.string(),
+  }).strict().nullable(),
+}).strict();
+/** Falsches, abgelaufenes, gesperrtes oder unbekanntes Token und gesperrte ID sind `bestellung: null`, kein Fehler. Prüft keine Nutzerrechte. */
+async function fuerReklamation(ein: z.output<typeof ReklEin>, ctx: Ctx): Promise<z.output<typeof ReklAus>> {
+  const id = "token" in ein ? pruefeToken(schluessel(ctx), ein.token) : ein.id;
+  if (!id) return { bestellung: null };
+  const b = (await db(ctx).tx(null, (c) => c.query<{
+    id: string; nutzer_id: string | null; status: (typeof STATUS)[number]; waehrung: string; gesamt_cent: number; erstattet_cent: number;
+    bezahlt_am: Date | null; versendet_am: Date | null; name: string | null; email: string | null;
+  }>(`SELECT id, nutzer_id, status, waehrung, gesamt_cent, erstattet_cent, bezahlt_am, versendet_am, name, email FROM bestellungen WHERE id = $1 AND gesperrt_am IS NULL`, [id]))).rows[0];
+  if (!b) return { bestellung: null };
+  return { bestellung: {
+    id: b.id, nutzerId: b.nutzer_id, status: b.status, waehrung: b.waehrung, gesamtCent: b.gesamt_cent, erstattetCent: b.erstattet_cent,
+    bezahltAm: b.bezahlt_am?.toISOString() ?? null, versendetAm: b.versendet_am?.toISOString() ?? null, name: b.name, email: b.email, zahlungReferenz: `${REFERENZ}${b.id}`,
+  } };
+}
+
 const RABATT_SPALTEN = "id, code, prozent, betrag_cent, mindestwert_cent, max_nutzungen, gueltig_bis, aktiv";
 
 export default defineModul({
@@ -517,7 +541,10 @@ export default defineModul({
       nachfassText: "Hello {name}, your order has not been paid yet. You can complete it with the link.",
     },
   },
-  ports: { kauf_pruefen: { ein: KaufEin, aus: KaufAus, fn: (ein: z.output<typeof KaufEin>, ctx) => kaufPruefen(ein, ctx as Ctx) } },
+  ports: {
+    kauf_pruefen: { ein: KaufEin, aus: KaufAus, fn: (ein: z.output<typeof KaufEin>, ctx) => kaufPruefen(ein, ctx as Ctx) },
+    fuer_reklamation: { ein: ReklEin, aus: ReklAus, fn: (ein: z.output<typeof ReklEin>, ctx) => fuerReklamation(ein, ctx as Ctx) },
+  },
   events: {
     sendet: { "bestellung.aufgegeben": Aufgegeben, "bestellung.bezahlt": Bezahlt, "bestellung.versendet": Versendet, "bestellung.storniert": Storniert },
     hoert: {

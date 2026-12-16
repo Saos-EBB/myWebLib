@@ -1,4 +1,4 @@
-import { ApiFehler, Button, Card, Input, erstelleApi, type Api, type SeiteDef, type SeitenProps } from "@mylib/web";
+import { ApiFehler, Button, Card, Input, erstelleApi, ladeUi, type Api, type SeiteDef, type SeitenProps } from "@mylib/web";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 /**
@@ -299,7 +299,7 @@ export function nehmeToken(suche: string): string | null {
   return t !== null && TOKEN.test(t) ? t : null;
 }
 
-export function StatusSeite({ api = erstelleApi(), start, suche, session, weiter }: Partial<SeitenProps> & { api?: Api; start?: StatusAnsicht; suche?: string; session?: Speicher | null; weiter?: (url: string) => void }) {
+export function StatusSeite({ api = erstelleApi(), start, suche, session, weiter, mitReklamation }: Partial<SeitenProps> & { api?: Api; start?: StatusAnsicht; suche?: string; session?: Speicher | null; weiter?: (url: string) => void; mitReklamation?: boolean }) {
   const ss = session === undefined ? browserSpeicher("sessionStorage") : session;
   const [token] = useState<string | null>(() => {
     const t = nehmeToken(suche ?? aktuelleSuche());
@@ -309,6 +309,14 @@ export function StatusSeite({ api = erstelleApi(), start, suche, session, weiter
   });
   const [b, setB] = useState<StatusAnsicht | null | undefined>(start);
   const [meldung, setMeldung] = useState<string | null>(null);
+  // Der Link „Problem melden“ erscheint nur, wenn das Modul reklamation aktiv ist (sonst führt er ins Leere).
+  const [reklamation, setReklamation] = useState<boolean>(mitReklamation ?? false);
+  useEffect(() => {
+    if (mitReklamation !== undefined) return;
+    const ab = new AbortController();
+    ladeUi(api, ab.signal).then((u) => setReklamation(u.module.some((m) => m.name === "reklamation" && m.seiten)), () => { /* ohne Auskunft kein Link */ });
+    return () => ab.abort();
+  }, [api, mitReklamation]);
   useEffect(() => {
     if (start || !token) return;
     const ab = new AbortController();
@@ -344,6 +352,7 @@ export function StatusSeite({ api = erstelleApi(), start, suche, session, weiter
       {b.lieferadresse && <p className="bestellung-hinweis">Lieferung an: {b.name ? `${b.name}, ` : ""}{b.lieferadresse}</p>}
       {b.sendungsnummer && <p>Sendungsnummer: <strong>{b.sendungsnummer}</strong></p>}
       {b.status === "offen" && <Button onClick={() => void bezahlen()}>Jetzt bezahlen</Button>}
+      {reklamation && (b.status === "bezahlt" || b.status === "versendet") && token && <p><a href={`/reklamation?token=${encodeURIComponent(token)}`}>Problem melden</a></p>}
       {meldung && <p role="alert" className="mylib-feld-fehler">{meldung}</p>}
     </Card>
   );

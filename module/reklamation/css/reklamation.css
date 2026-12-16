@@ -1,0 +1,19 @@
+/* reklamation: Formular zum Bestell-Link und Verwaltung der Fälle. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.reklamation-karte { max-width: var(--max); margin: var(--s5) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.reklamation-karte h1, .reklamation-karte h2 { font-family: var(--font-display); margin: 0 0 var(--s3); }
+.reklamation-karte h1 { font-size: var(--fs-h2); }
+.reklamation-karte form { display: grid; gap: var(--s3); margin-top: var(--s3); }
+.reklamation-karte textarea { width: 100%; padding: var(--s2); border: 1px solid var(--line); border-radius: var(--s1); background: var(--bg); color: var(--text); font: inherit; }
+.reklamation-hinweis { color: var(--text-soft); font-size: var(--fs-small); }
+.reklamation-status { font-weight: 600; }
+.reklamation-text { white-space: pre-line; }
+.reklamation-fotos { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.reklamation-fotos img { max-width: 8rem; border-radius: var(--s1); }
+.reklamation-verlauf { list-style: none; margin: var(--s3) 0; padding: 0; display: grid; gap: var(--s2); }
+.reklamation-verlauf li { padding: var(--s2); border: 1px solid var(--line); border-radius: var(--s1); white-space: pre-line; }
+.reklamation-verlauf li[data-intern] { border-style: dashed; color: var(--text-soft); }
+.reklamation-tabelle { width: 100%; border-collapse: collapse; }
+.reklamation-tabelle th, .reklamation-tabelle td { text-align: left; padding: var(--s2); border-bottom: 1px solid var(--line); vertical-align: middle; }
+.reklamation-tabelle thead th { font-size: var(--fs-small); color: var(--text-soft); }
+.reklamation-filter { display: flex; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s3); }
+.reklamation-blaettern { display: flex; gap: var(--s2); margin-top: var(--s3); }

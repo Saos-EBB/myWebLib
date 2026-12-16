@@ -204,6 +204,16 @@ describe("bestellung: Status-Seite", () => {
     assert.match(h, /Versendet/);
   });
 
+  test("Problem melden: Link zu /reklamation mit demselben Token nur bei bezahlt/versendet und aktivem Modul reklamation", () => {
+    const h = (status: string, mitReklamation?: boolean) => renderToStaticMarkup(<StatusSeite params={{}} api={fake({}).api} start={{ ...b, status }} suche={`?token=${TOKEN}`} mitReklamation={mitReklamation} />);
+    for (const status of ["bezahlt", "versendet"]) {
+      assert.match(h(status, true), new RegExp(`href="/reklamation\\?token=${TOKEN.replace(/\./g, "\\.")}"[^>]*>Problem melden<`));
+      assert.doesNotMatch(h(status, false), /Problem melden/);
+      assert.doesNotMatch(h(status), /Problem melden/, "ohne Wissen über das Modul kein Link");
+    }
+    for (const status of ["offen", "verfallen", "erstattet"]) assert.doesNotMatch(h(status, true), /Problem melden/, status);
+  });
+
   test("ohne Token Meldung; mit Token aus der Sitzung (Rückkehr von der Zahlung) lädt die Seite", () => {
     assert.match(renderToStaticMarkup(<StatusSeite params={{}} api={fake({}).api} suche="" session={null} />), /unvollständig/);
     const s = speicher({ "mylib-bestellung-link": `/bestellung/status?token=${TOKEN}` });

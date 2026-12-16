@@ -678,6 +678,49 @@ describe("bestellung gegen Postgres", { skip }, () => {
     await assert.rejects(kauf({ konto: "keine-uuid" }), PortFehler);
   });
 
+  test("Port fuer_reklamation (Vertrag reklamation): Token oder ID → Bestellung mit Zahlungsreferenz; fremd, manipuliert, abgelaufen, gesperrt → null; Teilerstattung sichtbar; strict", async () => {
+    const hole = (ein: unknown): Promise<{ bestellung: Record<string, unknown> | null }> =>
+      (k.module.find((m) => m.manifest.name === "hoerer")!.kontext as any).ports.bestellung.fuer_reklamation(ein);
+    const a = await bestelle({ email: "rekl@example.at", name: "Rita Rekl" }, { wer: "kundin" });
+    const token = tokenVon(a.link);
+    await eingegangen(a.id, await gesamt(a.id));
+    const r = (await hole({ token })).bestellung!;
+    assert.equal(r.id, a.id);
+    assert.equal(r.nutzerId, KUNDIN);
+    assert.equal(r.status, "bezahlt");
+    assert.equal(r.waehrung, "EUR");
+    assert.equal(r.gesamtCent, 2490);
+    assert.equal(r.erstattetCent, 0);
+    assert.equal(r.versendetAm, null);
+    assert.ok(new Date(r.bezahltAm as string).getTime() > Date.now() - 60_000);
+    assert.equal(r.name, "Rita Rekl");
+    assert.equal(r.email, "rekl@example.at");
+    assert.equal(r.zahlungReferenz, `bestellung:${a.id}`);
+    assert.deepEqual((await hole({ id: a.id })).bestellung, r, "nach ID dasselbe");
+    // Teilerstattung und Versand
+    await hoeren("zahlung.erstattet", { zahlungId: U(7), referenz: `bestellung:${a.id}`, erstattungId: U(6101), betragCent: 500, waehrung: "EUR" });
+    assert.equal((await api(`/api/bestellung/${a.id}/versendet`, "POST", {}, { wer: "verwalter" })).status, 200);
+    const r2 = (await hole({ token })).bestellung!;
+    assert.equal(r2.erstattetCent, 500);
+    assert.equal(r2.status, "versendet");
+    assert.ok(typeof r2.versendetAm === "string");
+    // fremd, manipuliert, abgelaufen, falscher Schlüssel, unbekannte ID
+    const b = await bestelle();
+    const [id, tag, mac] = token.split(".") as [string, string, string];
+    for (const falsch of ["abc", `${b.id}.${tag}.${mac}`, `${id}.${Number(tag) + 99}.${mac}`, baueToken(SECRET, a.id, tagVon(new Date()) - 1), baueToken("z".repeat(40), a.id, tagVon(new Date()) + 5)]) {
+      assert.deepEqual(await hole({ token: falsch }), { bestellung: null }, falsch);
+    }
+    assert.deepEqual(await hole({ id: U(9999) }), { bestellung: null });
+    // gesperrt (DSGVO) zählt für Token und ID nicht
+    await admin(`UPDATE bestellung.bestellungen SET gesperrt_am = now() WHERE id = '${a.id}'`, DB);
+    assert.deepEqual(await hole({ token }), { bestellung: null });
+    assert.deepEqual(await hole({ id: a.id }), { bestellung: null });
+    const PortFehler = (await import("@mylib/kernel")).PortFehler;
+    await assert.rejects(hole({ token, extra: 1 }), PortFehler);
+    await assert.rejects(hole({ token, id: a.id }), PortFehler);
+    await assert.rejects(hole({ id: "keine-uuid" }), PortFehler);
+  });
+
   test("Rechte: Admin-Routen anonym 401, ohne Recht 403; gastCheckout=false: anonym 401, angemeldet legt nutzer_id an", async () => {
     const id = (await bestelle()).id;
     for (const [m, p, body] of [["GET", "/api/bestellung"], ["GET", `/api/bestellung/admin/${id}`], ["POST", `/api/bestellung/${id}/versendet`, {}], ["GET", "/api/bestellung/rabatte"]] as const) {
