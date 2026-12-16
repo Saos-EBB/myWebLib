@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { describe, test } from "node:test";
 import { erstelleHost } from "./http/host";
 import { KernelStartFehler, ladeKernel } from "./kernel";
+import { defineModul } from "./manifest";
+import type { ModulKontext } from "./manifest";
 import { baueTheme, kontrast, kontrastWarnungen } from "./theme";
 
 describe("Theme (k12)", () => {
@@ -59,6 +62,22 @@ describe("Theme (k12)", () => {
       await host.stoppen();
       await k.stoppen();
     }
+  });
+});
+
+describe("ctx.theme (k12)", () => {
+  test("Module sehen die wirksamen Werte nur lesend", async () => {
+    let ctx: ModulKontext | undefined;
+    const m = defineModul({
+      name: "themeprobe", version: "0.1.0", zweck: "Test", braucht: [], config: z.object({}).strict(), rechte: [],
+      routen: (c) => { ctx = c; return []; }, migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
+    });
+    const k = await ladeKernel({ manifeste: [m], tenant: { module: { themeprobe: {} }, theme: { tokens: { accent: "#123456" } } }, log: () => {} });
+    try {
+      assert.equal(ctx!.theme.hell.accent, "#123456");
+      assert.equal(ctx!.theme.dunkel.bg, "#121212");
+      assert.throws(() => { (ctx!.theme as { hell: unknown }).hell = {}; }, TypeError);
+    } finally { await k.stoppen(); }
   });
 });
 

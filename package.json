@@ -13,5 +13,6 @@
     "katalog": "npm run build:packages && npm run build -w module && node bin/katalog.mjs",
     "smoke": "npm run build -w packages/kernel && node packages/kernel/dist/smoke-cli.js"
   },
+  "overrides": { "@puckeditor/core": { "@puckeditor/cli": "0.25.0-canary.8b6e0f33" } },
   "bin": { "mylib": "bin/mylib.mjs" }
 }

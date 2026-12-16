@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import type { ModulKontext } from "@mylib/kernel";
 import { erstelleHost, ladeKernel, modulImporte, pruefeManifest, type Host, type Kernel } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
 import inhalte from "./index";
@@ -154,6 +155,44 @@ describe("inhalte gegen Postgres", { skip: TEST_PG ? false : "KERNEL_TEST_PG feh
     assert.deepEqual(liste.seiten.map((s: { pfad: string }) => s.pfad), ["start"]);
     assert.equal((await fetch(`${url}/api/inhalte/admin/seiten/fehlt`, { headers: { cookie } })).status, 404);
     assert.equal((await (await fetch(`${url}/api/inhalte/admin/seiten/start`, { headers: { cookie } })).json()).beschreibung, "Pizzeria am Platz");
+  });
+
+  const ctx = () => k.module.find((m) => m.manifest.name === "inhalte")!.kontext as ModulKontext<any>;
+  const port = (name: string, ein: unknown) => (inhalte.ports as Record<string, { ein: { parse(x: unknown): unknown }; fn(e: unknown, c: unknown): unknown }>)[name]!.fn((inhalte.ports as any)[name].ein.parse(ein), ctx());
+
+  test("Ports: Schema nur für erlaubte Typen, Prüfung mit denselben Fehlerpfaden wie der PUT, Lesen", async () => {
+    const s = await port("bloecke_schema", {}) as { typen: { typ: string; titel: string; schema: { properties: Record<string, unknown> } }[] };
+    assert.deepEqual(s.typen.map((x) => x.typ), ["inhalte.text", "inhalte.bild", "inhalte.galerie", "inhalte.speisekarte"]);
+    assert.ok(s.typen[0]!.schema.properties.text);
+    const schlecht = [BEISPIEL.text, { typ: "fremd.x", daten: {} }, BEISPIEL.buehne3d, b("inhalte.galerie", { bilder: [] })];
+    const p = await port("bloecke_pruefen", { bloecke: schlecht }) as { ok: boolean; fehler: { pfad: string; meldung: string }[] };
+    assert.equal(p.ok, false);
+    const r = await put("pruefung", { ...seite, bloecke: schlecht });
+    assert.equal(r.status, 400);
+    const details = (await r.json()).fehler.details as { pfad: string }[];
+    assert.deepEqual(p.fehler.map((f) => f.pfad).sort(), details.map((d) => d.pfad.replace(/^bloecke\./, "")).sort());
+    assert.deepEqual(await port("bloecke_pruefen", { bloecke: seite.bloecke }), { ok: true });
+    assert.deepEqual((await port("seiten", {}) as unknown[]).length, 1);
+    assert.equal(await port("seite_lesen", { pfad: "fehlt" }), null);
+    assert.equal(((await port("seite_lesen", { pfad: "start" })) as { titel: string }).titel, "Start");
+  });
+
+  test("hört studio.freigegeben: veröffentlicht, idempotent; ungültige Blöcke → Audit freigabe_abgelehnt ohne throw", async () => {
+    const hoeren = inhalte.events!.hoert!["studio.freigegeben"]!;
+    const ev = { art: "seite", pfad: "ueber-uns", version: 7, titel: "Über uns", beschreibung: "", bloecke: [BEISPIEL.text] };
+    await hoeren(ev, ctx());
+    await hoeren(ev, ctx());
+    const z = (await admin("SELECT version, veroeffentlicht FROM inhalte.seiten WHERE pfad = 'ueber-uns'", DB)).rows;
+    assert.deepEqual(z, [{ version: 1, veroeffentlicht: true }]);
+    await hoeren({ ...ev, titel: "Neu" }, ctx());
+    assert.equal((await admin("SELECT version FROM inhalte.seiten WHERE pfad = 'ueber-uns'", DB)).rows[0].version, 2);
+    const vorher = (await admin("SELECT count(*)::int AS n FROM inhalte.seiten", DB)).rows[0].n;
+    await hoeren({ ...ev, pfad: "boese", bloecke: [{ typ: "fremd.x", daten: {} }] }, ctx());
+    await hoeren({ ...ev, pfad: "boese2", bloecke: [BEISPIEL.buehne3d] }, ctx());
+    await hoeren({ unsinn: true }, ctx());
+    assert.equal((await admin("SELECT count(*)::int AS n FROM inhalte.seiten", DB)).rows[0].n, vorher);
+    const a = await admin("SELECT aktion, ziel FROM kernel.audit WHERE modul = 'inhalte' AND aktion = 'freigabe_abgelehnt' ORDER BY id", DB);
+    assert.deepEqual(a.rows, [{ aktion: "freigabe_abgelehnt", ziel: "boese" }, { aktion: "freigabe_abgelehnt", ziel: "boese2" }, { aktion: "freigabe_abgelehnt", ziel: null }]);
   });
 
   test("Modul-Rolle darf nur ins eigene Schema; smoke grün", async () => {

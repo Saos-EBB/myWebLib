@@ -31,6 +31,8 @@ export interface ModulKontext<C = unknown> {
   readonly einstellungen: Einstellungen<C>;
   /** k07: append-only Audit-Log (kernel.audit). */
   readonly audit: Audit;
+  /** k12: wirksame Theme-Werte (Standard + tenant.json), nur lesend. Das Laufzeit-Theme bleibt beim Kernel. */
+  readonly theme: Readonly<{ hell: Readonly<Record<string, string>>; dunkel: Readonly<Record<string, string>> }>;
   /** k12: eigener Text in der Sprache (Standard: Grundsprache des Mandanten), mit Überschreibung aus tenant.json. Unbekannter Schlüssel wirft. */
   text(schluessel: string, werte?: Readonly<Record<string, string | number>>, sprache?: string): string;
   /** AP: Ports der aktiven Anbieter aus `braucht`/`nutzt`, `ctx.ports.<anbieter>.<name>(ein)`. Nicht aktiver Anbieter: Schlüssel fehlt. */

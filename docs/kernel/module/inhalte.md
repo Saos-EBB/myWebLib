@@ -61,7 +61,9 @@ Sendet:
 - `inhalte.seite_geaendert` → `suche`
 
 Hört:
-- `studio.freigegeben` ← `studio`
+- `studio.freigegeben` ← `studio` (gebaut: prüft die Blöcke wie der PUT, Upsert mit `veroeffentlicht`, idempotent, bei Fehler Audit `freigabe_abgelehnt`)
+
+Ports für `studio` (gebaut): `bloecke_schema`, `bloecke_pruefen`, `seiten`, `seite_lesen`. Beschreibung in `module/inhalte/AGENTS.md`.
 
 ## Jobs und Secrets
 

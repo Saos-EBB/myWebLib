@@ -72,8 +72,7 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s2-product/web/src/studio.ts`
-- neu
+- neu. `skeletons/s2-product/web/src/studio.ts` ist nur die 3D-Studiobeleuchtung (three.js), kein Editor, und wurde nicht übernommen.
 
 Snippets aus Reusable:
 - [`seiten-editor-puck`](https://github.com/Saos-EBB/Reusable/tree/main/frontend/bausteine-widgets/seiten-editor-puck)
@@ -93,6 +92,16 @@ Snippets aus Reusable:
 - Token außerhalb des Rahmens → abgelehnt
 - Fremder Block-Typ → abgelehnt
 
+## Stand (gebaut)
+
+Gebaut nach dem Vorschlag aus Nachr. 43, Umfang durch „Alle 14“ (2026-12-16) freigegeben. Details und Routen: `module/studio/AGENTS.md`.
+
+- Config: `farben` (welche der sechs Farb-Tokens), `layouts` (`<modul>.<name>`), beides Standard leer.
+- `inhalte` bekommt dafür Ports (`bloecke_schema`, `bloecke_pruefen`, `seiten`, `seite_lesen`) und hört `studio.freigegeben`. Der Kernel bekommt `ctx.theme` (lesend) und exportiert `KONTRAST_PAARE`.
+- Zusätzlich zur Spec: `GET /api/studio/seiten`, `/bloecke`, `/versionen`, `/stil`, `PUT /stil` und die öffentlichen `GET /api/studio/theme.css` und `/stil/aktiv`. `entwuerfe` und `versionen` sind getrennt, `versionen` ist nur anfügbar.
+- Nicht in der App eingebunden: `theme.css` nach `kernel.theme.css` laden und `stil/aktiv` als Layout nutzen gehört zur Umstellung (U-s1 bis U-s4).
+
 ## Offen
 
-- Umfang „Was soll der Owner können?“ bestätigen (Nachr. 43 Vorschlag)
+- Aufbewahrung von `entwuerfe` und `versionen` (Vorschlag 12 Monate, Wert von Saos). Bis dahin `bis-loeschung`, kein Aufräum-Job.
+- `bedarf` messen (`npm run messen`), danach `status: live`.

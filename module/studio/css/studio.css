@@ -1,0 +1,17 @@
+/* studio: Admin-Seiten (Seitenliste, Editor-Rahmen, Vorschau, Stil). Nur Tokens, Farben nie fest. */
+.studio-kopf { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--s3); margin-bottom: var(--s3); }
+.studio-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin: var(--s3) 0; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--s1); background: var(--bg); color: var(--text); }
+.studio-leiste a { color: var(--accent); }
+.studio-neu { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); margin-top: var(--s4); }
+.studio-fehler { margin: var(--s3) 0; padding: var(--s3) var(--s4); border: 2px solid var(--text); border-radius: var(--s1); color: var(--text); }
+.studio-vorschau { color: var(--text); background: var(--bg); }
+.studio-seite { max-width: var(--max); margin: 0 auto; padding: var(--s4) var(--gutter); }
+.studio-stil { display: grid; gap: var(--s4); }
+.studio-stil fieldset { border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s3) var(--s4); display: grid; gap: var(--s3); }
+.studio-farbe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.studio-farbe input[type="color"] { min-width: 3rem; min-height: 44px; padding: 0; border: 1px solid var(--line); background: var(--bg); }
+.studio-kontrast { list-style: none; margin: 0; padding: 0; font-size: var(--fs-small); color: var(--text-soft); }
+.studio-kontrast li[data-ok="false"] { color: var(--text); font-weight: 600; }
+.studio-stil-vorschau { display: grid; gap: var(--s2); padding: var(--s4); }
+.studio-stil-vorschau dt { font-size: var(--fs-small); color: var(--text-soft); }
+.studio-stil-vorschau dd { margin: 0; }

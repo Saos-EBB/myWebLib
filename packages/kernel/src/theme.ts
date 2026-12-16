@@ -114,13 +114,13 @@ export function kontrast(a: string, b: string): number {
 /** AA für normalen Text. */
 export const MIN_KONTRAST = 4.5;
 /** Paare Text/Fläche laut webLab/design/tokens.css: Text, Akzent und Glow müssen auf bg lesbar sein, on-accent auf accent. */
-const PAARE: readonly [text: Farbe, flaeche: Farbe][] = [["text", "bg"], ["text-soft", "bg"], ["accent", "bg"], ["glow", "bg"], ["on-accent", "accent"]];
+export const KONTRAST_PAARE: readonly (readonly [text: Farbe, flaeche: Farbe])[] = [["text", "bg"], ["text-soft", "bg"], ["accent", "bg"], ["glow", "bg"], ["on-accent", "accent"]];
 
 /** Warnungen für zu schwache Paare in beiden Looks, leer = alles lesbar. */
 export function kontrastWarnungen(t: Pick<ThemeErgebnis, "hell" | "dunkel">): string[] {
   const aus: string[] = [];
   for (const [look, w] of [["hell", t.hell], ["dunkel", t.dunkel]] as const) {
-    for (const [text, flaeche] of PAARE) {
+    for (const [text, flaeche] of KONTRAST_PAARE) {
       const a = w[text], b = w[flaeche];
       if (!a || !b || !HEX.test(a) || !HEX.test(b)) continue;
       const k = kontrast(a, b);

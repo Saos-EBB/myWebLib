@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { z } from "zod";
 import { defineModul, HttpFehler, type ModulKontext, type Route } from "@mylib/kernel";
-import { BLOCK_TYPEN, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";
+import { BLOCK_SCHEMAS, BLOCK_TYPEN, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";
 import { suchtext } from "./suchtext";
 
 /**
@@ -48,6 +48,32 @@ const SuchEintrag = z.object({
 });
 const SuchAus = z.object({ eintraege: z.array(SuchEintrag).max(500), weiter: z.string().nullable() });
 const SUCH_SEITE = 200;
+
+/** Eine Prüfung für PUT, Port und Freigabe: gleiche Pfade (`0.typ`, `1.daten.bilder`), gleiche Meldungen. */
+export type BlockFehler = { pfad: string; meldung: string };
+export function pruefeBloecke(erlaubt: readonly BlockTyp[], bloecke: unknown): { ok: true; bloecke: Block[] } | { ok: false; fehler: BlockFehler[] } {
+  const r = bloeckeSchema(erlaubt).safeParse(bloecke);
+  if (r.success) return { ok: true, bloecke: r.data };
+  return { ok: false, fehler: r.error.issues.map((i) => ({ pfad: i.path.join("."), meldung: i.message })) };
+}
+
+const BlockFehlerSchema = z.object({ pfad: z.string(), meldung: z.string() });
+const SeiteKurz = z.object({ pfad: z.string(), titel: z.string(), veroeffentlicht: z.boolean(), version: z.number().int() });
+const SeiteVoll = z.object({
+  pfad: z.string(), titel: z.string(), beschreibung: z.string(), bloecke: z.array(z.object({ typ: z.string(), daten: z.unknown() })),
+  veroeffentlicht: z.boolean(), version: z.number().int(), geaendert: z.string(),
+});
+
+/** Anzeigenamen für den Editor (Studio). */
+const TYP_TITEL: Record<BlockTyp, string> = {
+  "inhalte.text": "Text", "inhalte.bild": "Bild", "inhalte.galerie": "Galerie",
+  "inhalte.speisekarte": "Speisekarte", "inhalte.buehne3d": "3D-Bühne", "inhalte.fakten": "Fakten",
+};
+
+/** Hört `studio.freigegeben`: gleiche Prüfung wie der PUT, Upsert mit veröffentlicht, idempotent. */
+const StudioFreigegeben = z.object({
+  art: z.literal("seite"), pfad: z.string(), version: z.number().int(), titel: z.string(), beschreibung: z.string(), bloecke: z.array(z.unknown()),
+});
 
 function pfadAus(params: Readonly<Record<string, string>>): string {
   const p = params.pfad ?? "";
@@ -104,6 +130,40 @@ function routen(ctx: ModulKontext<InhalteConfig>): Route<any, any>[] {
   ];
 }
 
+async function freigabeUebernehmen(daten: unknown, ctx: ModulKontext<InhalteConfig>): Promise<void> {
+  const e = StudioFreigegeben.safeParse(daten);
+  const ziel = e.success ? e.data.pfad : undefined;
+  const abgelehnt = async (grund: string) => {
+    ctx.log("warn", "Freigabe aus studio abgelehnt", { pfad: ziel, grund });
+    await db(ctx).tx(null, (c) => ctx.audit.log(c, { aktion: "freigabe_abgelehnt", ...(ziel && PFAD.test(ziel) ? { ziel } : {}), grund }));
+  };
+  if (!e.success || !PFAD.test(e.data.pfad)) return abgelehnt("Event passt nicht zum Schema");
+  const d = e.data;
+  const titel = z.string().trim().min(1).max(200).safeParse(d.titel);
+  const beschr = z.string().trim().max(300).safeParse(d.beschreibung);
+  const p = pruefeBloecke(ctx.config.bloecke, d.bloecke);
+  if (!titel.success || !beschr.success) return abgelehnt("Titel oder Beschreibung ungültig");
+  if (!p.ok) return abgelehnt(`Blöcke ungültig: ${p.fehler.map((f) => f.pfad).join(", ")}`);
+  await db(ctx).tx(null, async (c) => {
+    // Vergleich in der DB: jsonb ordnet Schlüssel um, ein Textvergleich in JS wäre unzuverlässig.
+    const gleich = await c.query(
+      "SELECT (titel = $2 AND beschreibung = $3 AND bloecke = $4::jsonb AND veroeffentlicht) AS gleich FROM seiten WHERE pfad = $1 FOR UPDATE",
+      [d.pfad, titel.data, beschr.data, JSON.stringify(p.bloecke)],
+    );
+    if (gleich.rows[0]?.gleich === true) return;
+    const r = await c.query(
+      `INSERT INTO seiten (pfad, titel, beschreibung, bloecke, veroeffentlicht) VALUES ($1, $2, $3, $4, true)
+       ON CONFLICT (pfad) DO UPDATE SET titel = EXCLUDED.titel, beschreibung = EXCLUDED.beschreibung,
+         bloecke = EXCLUDED.bloecke, veroeffentlicht = true, version = seiten.version + 1, geaendert = now()
+       RETURNING ${SPALTEN}`,
+      [d.pfad, titel.data, beschr.data, JSON.stringify(p.bloecke)],
+    );
+    const s = zeile(r.rows[0]);
+    await ctx.events.senden(c, "inhalte.seite_geaendert", { pfad: d.pfad, version: s.version, veroeffentlicht: true });
+    await ctx.audit.log(c, { aktion: "seite_gespeichert", ziel: d.pfad, details: { version: s.version, veroeffentlicht: true, quelle: "studio" } });
+  });
+}
+
 export default defineModul({
   name: "inhalte",
   version: "0.1.0",
@@ -117,6 +177,10 @@ export default defineModul({
   routen,
   migrationen: join(__dirname, "..", "sql"),
   ui: { bloecke: "./ui/bloecke" },
+  events: {
+    sendet: { "inhalte.seite_geaendert": SeiteGeaendert },
+    hoert: { "studio.freigegeben": freigabeUebernehmen },
+  },
   ports: {
     suchindex: {
       ein: SuchEin,
@@ -134,8 +198,39 @@ export default defineModul({
         };
       },
     },
+    // Für studio (Editor): Schemas, Prüfung und Ausgangsstand. Rechte prüft der Aufrufer.
+    bloecke_schema: {
+      ein: z.object({}).strict(),
+      aus: z.object({ typen: z.array(z.object({ typ: z.string(), titel: z.string().optional(), schema: z.record(z.string(), z.unknown()) })) }),
+      fn: (_e: unknown, ctx) => ({
+        typen: ctx.config.bloecke.map((typ: BlockTyp) => ({
+          typ, titel: TYP_TITEL[typ],
+          schema: z.toJSONSchema(BLOCK_SCHEMAS[typ], { io: "input", unrepresentable: "any", target: "draft-2020-12" }) as Record<string, unknown>,
+        })),
+      }),
+    },
+    bloecke_pruefen: {
+      ein: z.object({ bloecke: z.unknown() }),
+      aus: z.union([z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), fehler: z.array(BlockFehlerSchema) })]),
+      fn: ({ bloecke }: { bloecke: unknown }, ctx) => {
+        const r = pruefeBloecke(ctx.config.bloecke, bloecke);
+        return r.ok ? { ok: true as const } : { ok: false as const, fehler: r.fehler };
+      },
+    },
+    seiten: {
+      ein: z.object({}).strict(),
+      aus: z.array(SeiteKurz),
+      fn: async (_e: unknown, ctx) => (await db(ctx).tx(null, (c) => c.query("SELECT pfad, titel, veroeffentlicht, version FROM seiten ORDER BY pfad"))).rows,
+    },
+    seite_lesen: {
+      ein: z.object({ pfad: z.string().regex(PFAD) }),
+      aus: SeiteVoll.nullable(),
+      fn: async ({ pfad }: { pfad: string }, ctx) => {
+        const r = await db(ctx).tx(null, (c) => c.query(`SELECT ${SPALTEN} FROM seiten WHERE pfad = $1`, [pfad]));
+        return r.rows[0] ? zeile(r.rows[0]) : null;
+      },
+    },
   },
-  events: { sendet: { "inhalte.seite_geaendert": SeiteGeaendert } },
   // Seiten enthalten keine Personendaten (Handoff): kein export/loeschen nötig.
   daten: "keine",
   smoke: async (ctx) => {

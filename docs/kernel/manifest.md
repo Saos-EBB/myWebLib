@@ -115,6 +115,7 @@ Ein Modul ist aktiv, wenn es als Schlüssel in `module` steht. Der Wert wird geg
 | `ctx.echtzeit` | `an({ nutzer } \| { recht }, event, daten)` per SSE, Event mit eigenem Präfix | k08 (fertig) |
 | `ctx.audit` | `log(client, { aktion, ziel?, grund?, details? })` in der eigenen tx | k07 (fertig) |
 | `ctx.einstellungen` | `lesen()`: Config aus tenant.json + Laufzeit-Änderungen (nur `laufzeit`-Felder) | k09 (fertig) |
+| `ctx.theme` | `{ hell, dunkel }`: wirksame Theme-Werte, nur lesend | k12 (fertig) |
 | `ctx.log` | strukturiertes Log mit Modulname | k01 |
 
 ## Ports (gebaut, AP)

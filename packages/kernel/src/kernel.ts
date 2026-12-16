@@ -236,6 +236,7 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
       const kontext: ModulKontext = {
         name: m.name, ports: portsJeModul.get(m.name)!, config: configs.get(m.name), db, secrets: secrets.get(m.name)!, log: modulLog,
         events: erstelleEvents(m), mail: erstelleMail(m, mailAussehen), echtzeit: erstelleEchtzeit(m, echtzeit), jobs: erstelleJobs(m, () => queue?.boss), audit,
+        theme: Object.freeze({ hell: theme.hell, dunkel: theme.dunkel }),
         einstellungen: einstellungen.fuer(m.name, configs.get(m.name)),
         text: (k, werte, sprache = texte.sprachen[0]!) => {
           const v = texte.woerterbuecher[sprache]?.[`${m.name}.${k}`];

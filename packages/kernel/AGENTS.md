@@ -133,7 +133,8 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - `schriften: [{ familie, datei: "/fonts/x.woff2", gewicht?, stil? }]` → `@font-face` mit `font-display: swap`, nur selbst gehostet.
 - `GET /api/kernel/theme.css` (öffentlich, `Cache-Control: public, max-age=300`, ETag/304), `kernel.theme.css`. Ohne Flackern: per `<link>` im `<head>`, hell/dunkel über `prefers-color-scheme`, `<html data-look>` überschreibt, kein Skript nötig.
 - Host: `new Antwort(status, Buffer, { "Content-Type": … })` sendet rohe Bytes.
-- Kontrast beim Start (WCAG AA 4,5:1, beide Looks, nur Hex): `text`, `text-soft`, `accent`, `glow` auf `bg`, `on-accent` auf `accent`. Zu schwach → `log("warn", "Kontrast zu schwach")` je Paar, Start läuft weiter. `kontrastWarnungen(theme)` für Tests.
+- Kontrast beim Start (WCAG AA 4,5:1, beide Looks, nur Hex): `text`, `text-soft`, `accent`, `glow` auf `bg`, `on-accent` auf `accent`. Zu schwach → `log("warn", "Kontrast zu schwach")` je Paar, Start läuft weiter. `kontrastWarnungen(theme)` für Tests, `KONTRAST_PAARE` (Text/Fläche) für Module, die Farben prüfen.
+- `ctx.theme` `{ hell, dunkel }`: die wirksamen Werte (Standard + Mandant), nur lesend. Für Module, die Farben prüfen (z. B. studio, Kontrast gegen die Basis). Ändern kann es nur der Kernel.
 - Alte S4-`tenant.json` (`theme.default`, `--color-*`) passt nicht: bei der Umstellung (u03) umschreiben.
 
 ## Texte (`src/texte.ts`, Handoff k12)
