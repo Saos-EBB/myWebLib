@@ -10,7 +10,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`web-kit`](module/web-kit.md) | Seite und Inhalt | 1 | – | – | – | – |
 | [`kontakt`](module/kontakt.md) | Seite und Inhalt | 1 | – | – | `kontakt.anfrage_eingegangen`, `kontakt.angebot_angenommen` | – |
 | [`newsletter`](module/newsletter.md) | Seite und Inhalt | 1 | – | – | `newsletter.angemeldet` | – |
-| [`katalog`](module/katalog.md) | Verkaufen | 2 | `medien` | – | `katalog.produkt_geaendert`, `katalog.bestand_niedrig` | `bestellung.aufgegeben` |
+| [`katalog`](module/katalog.md) | Verkaufen | 2 | `medien` | – | `katalog.produkt_geaendert`, `katalog.bestand_niedrig` | `bestellung.aufgegeben`, `medien.hochgeladen`, `medien.geloescht`, `konto.geloescht` |
 | [`bestellung`](module/bestellung.md) | Verkaufen | 3 | `katalog`, `zahlung` | – | `bestellung.aufgegeben`, `bestellung.bezahlt`, `bestellung.versendet`, `bestellung.storniert` | `zahlung.eingegangen`, `zahlung.erstattet` |
 | [`zahlung`](module/zahlung.md) | Verkaufen | 1 | – | – | `zahlung.eingegangen`, `zahlung.fehlgeschlagen`, `zahlung.erstattet`, `zahlung.abo_geaendert` | `reklamation.erstattung_angefordert` |
 | [`rechnungen`](module/rechnungen.md) | Verkaufen | 1 | – | – | `rechnungen.erstellt` | `bestellung.bezahlt`, `auftraege.abgeschlossen` |
@@ -118,7 +118,7 @@ graph LR
 | Event | sendet | hören |
 |---|---|---|
 | `konto.angelegt` | Kernel (k05) | – |
-| `konto.geloescht` | Kernel (k05) | `profil`, `chat`, `matching`, `board`, `orgs`, `support`, `spiele`, `medien` |
+| `konto.geloescht` | Kernel (k05) | `profil`, `chat`, `matching`, `board`, `orgs`, `support`, `spiele`, `medien`, `katalog` |
 | `inhalte.seite_geaendert` | `inhalte` | `suche` |
 | `kontakt.anfrage_eingegangen` | `kontakt` | `automation` |
 | `kontakt.angebot_angenommen` | `kontakt` | – |
@@ -148,7 +148,7 @@ graph LR
 | `moderation.gesperrt` | `moderation` | `chat`, `matching` |
 | `support.antwort` | `support` | `benachrichtigungen` |
 | `spiele.badge_verliehen` | `spiele` | – |
-| `medien.hochgeladen` | `medien` | – |
+| `medien.hochgeladen` | `medien` | `profil`, `katalog` |
 | `llm.missbrauch_verdacht` | `llm` | – |
 | `automation.eingestuft` | `automation` | `auftraege` |
 | `automation.aktion` | `automation` | `mail-eingang`, `kalender` |
@@ -167,10 +167,15 @@ Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet 
 
 - `guthaben.abbuchen`
 - `kalender.verfuegbar`
-- `katalog.preis`
+- `katalog.preis` (gebaut, siehe unten)
 - `llm.einstufen`
 - `moderation.text_pruefen`
 - `orte.im_umkreis` (gebaut: Eingabe `{ punkt: { ortId } | { lat, lng }, km, max }`, Ausgabe `[{ ortId, name, entfernung }]` nur in Stufen)
 - `profil.snapshot`
 - `<quelle>.suchindex` (Quellen für `suche`: Seiten, später Produkte und Beiträge; gebaut für `inhalte`, Vertrag in `module/suche/AGENTS.md`)
 - `zahlung.starten`
+
+### Verträge, die `katalog` festlegt
+
+- Event `bestellung.aufgegeben` (Hörer `katalog`, bucht den Bestand ab): `{ id: uuid, positionen: [{ produktId: uuid, variantenId: uuid | null, menge: int ≥ 1 }] }`, `id` = Bestellung (macht die Zustellung idempotent). `bestellung` muss es genau so senden; weitere Felder werden ignoriert.
+- Port `katalog.preis` (statt `katalog.preis(variantenId)` mit einer Liste, damit der Checkout eine Abfrage macht): Eingabe `{ positionen: [{ produktId, variantenId | null }] }` (1–100, `strict`: ein mitgeschickter Preis ist ein Fehler), Ausgabe `{ waehrung, positionen: [{ produktId, variantenId, sku, titel, variantenLabel, preisCent, steuersatz, bestand, lieferbar }] }`. Eine Position, die nicht kaufbar ist (unbekannt, inaktiv, Variante fehlt oder gehört zu einem anderen Produkt), wirft einen Fehler mit `code: "katalog.nicht_verfuegbar"` und `index`. Solange `waehrung` oder `steuersaetze` in der Config fehlen, wirft der Port.
