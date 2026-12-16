@@ -1,0 +1,11 @@
+/* wissen: Fragen und Dokumente. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.wissen-seite { max-width: var(--max); margin: var(--s5) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); display: grid; gap: var(--s4); }
+.wissen-seite h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0; }
+.wissen-seite form { display: grid; gap: var(--s3); }
+.wissen-seite textarea { width: 100%; font: inherit; }
+.wissen-antwort { white-space: pre-line; }
+.wissen-quellen { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s2); }
+.wissen-quellen li { border-left: 3px solid var(--line); padding-left: var(--s3); }
+.wissen-quellen small, .wissen-hinweis { color: var(--text-soft); font-size: var(--fs-small); }
+.wissen-liste { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s2); }
+.wissen-liste li { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s2) var(--s3); }

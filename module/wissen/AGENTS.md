@@ -1,6 +1,6 @@
 # @mylib/modul-wissen
 
-Fragen über eigene Dokumente (A6). Handoff: `docs/kernel/module/wissen.md`. Status `in-arbeit`, `bedarf` nicht gemessen. `braucht: ["upload"]`; die Datei kommt nur über den Port `upload.lesen`. Keine Spalte `mandant` (Trennung pro Instanz).
+Fragen über eigene Dokumente (A6). Handoff: `docs/kernel/module/wissen.md`. Status `live`; `bedarf.modelle` (bge-m3, qwen2.5vl:7b) nicht gemessen (braucht echtes Ollama, `npm run messen:modelle`). `braucht: ["upload"]`; die Datei kommt nur über den Port `upload.lesen`. Keine Spalte `mandant` (Trennung pro Instanz).
 
 - Config (`tenant.module.wissen`): `formular` (Pflicht), `embedModell` (`bge-m3`), `chatModell` (`qwen2.5vl:7b`), `ollamaUrl` (sonst `OLLAMA_URL`), `chunkZeichen` 800, `ueberlappung` 100 (kleiner als `chunkZeichen`), `topK` 8, `minAehnlichkeit` 0,5, `maxChunks` 2000, `maxTextBytes` 1 MB.
 - Ingest: Text per `POST /api/wissen/dokumente` (Chunks entstehen in der Anfrage, Embeddings im Job `verarbeiten`), PDF per Event `upload.hochgeladen` (Formular aus der Config; Job liest die Datei, `src/pdf.ts` ist eine gekürzte Kopie von `module/belege/src/pdf.ts`). Job idempotent. Embedding mit anderer Dimension als 1024 → `fehler`. `freigabe` ist anfangs false.
@@ -9,3 +9,5 @@ Fragen über eigene Dokumente (A6). Handoff: `docs/kernel/module/wissen.md`. Sta
 - Antwort: kein Treffer → feste Antwort ohne LLM-Aufruf. Sonst `llmStructured` nur mit den Treffern, Text zwischen Markern als Daten; Quellen, die nicht unter den Treffern sind, werden verworfen.
 - pgvector: Typ und Operatoren liegen in `public`; Abfragen setzen `search_path = wissen, public`, Parameter als Textliteral `$n::public.vector`. `sql/superuser.sql` (nur `CREATE EXTENSION`) läuft als Superuser, nicht über den Migrator (siehe `packages/kernel/AGENTS.md`).
 - Tests: `npm test -w module/wissen` mit `KERNEL_TEST_PG` auf Postgres mit pgvector (DB `wissen_test`); Ollama ist ein Fake-Server.
+- Route nur für die UI: `GET /api/wissen/einstellungen` (Recht `wissen.hochladen`) → `{ formular, maxTextBytes }`; das Frontend kennt die Modul-Config nicht und braucht das Upload-Formular für den PDF-Knopf.
+- UI (`ui/seiten.tsx`, Navigation „Wissen“): `/wissen` (Frage, Antwort als Text, Quellen mit Abschnitt `chunkNr + 1`; 429 und `ueberlastet` mit eigenem Text) und `/wissen/dokumente` (Liste mit Status, „Aktualisieren“ statt Polling, Löschen mit Bestätigung nur bei eigenem Dokument oder `wissen.alle`, Text hinzufügen mit `wissen.hochladen`, PDF zusätzlich mit `upload.hochladen` an `POST /api/upload/<formular>`, PDFs bleiben privat). CSS `css/wissen.css`, nur Tokens; `npm test` prüft per Token-Lint. Die Seiten rechnen nichts, Rechte im Frontend sind nur Anzeige.

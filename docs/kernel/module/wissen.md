@@ -1,6 +1,6 @@
 # Modul `wissen`
 
-Gruppe: Arbeit und Automatisierung · Plan A6 · Status in Arbeit
+Gruppe: Arbeit und Automatisierung · Plan A6 · Status live
 
 Fragen über eigene Dokumente: Texte und PDFs werden in Chunks geteilt, lokal eingebettet und gesucht (Vektor plus Volltext). Ein lokales Sprachmodell formuliert die Antwort nur aus den Treffern und nennt die Quellen. Umsetzung und Details: `module/wissen/AGENTS.md`.
 
@@ -15,6 +15,7 @@ Fragen über eigene Dokumente: Texte und PDFs werden in Chunks geteilt, lokal ei
 
 **Routen**
 - POST /api/wissen/dokumente?titel=&freigabe= (`wissen.hochladen`, Körper `text/plain` oder `text/markdown`, höchstens `maxTextBytes`)
+- GET /api/wissen/einstellungen (`wissen.hochladen`, nur für die UI) → `{ formular, maxTextBytes }`
 - GET /api/wissen/dokumente, DELETE /api/wissen/dokumente/:id (`wissen.fragen`; Löschen nur Besitzer oder `wissen.alle`)
 - POST /api/wissen/frage `{ frage }` (`wissen.fragen`, höchstens 30 je Minute und Adresse) → `{ antwort, quellen: [{ dokumentId, titel, chunkNr, auszug }] }`
 
@@ -53,5 +54,5 @@ Hört: `upload.hochgeladen` (nur das Config-Formular) · Sendet: –
 
 - Kein Wiederholen nach drei Fehlschlägen bei Ollama-Ausfall: das Dokument bleibt auf `neu`.
 - Nur PDFs mit Textebene (Scans brauchen ein Bildmodell), keine Office-Formate.
-- `minAehnlichkeit` 0,5 ist ein technischer Standard, nicht gemessen; `bedarf` nicht gemessen.
-- Keine UI.
+- `minAehnlichkeit` 0,5 ist ein technischer Standard, nicht gemessen; `bedarf.modelle` nicht gemessen (braucht echtes Ollama).
+- UI: Seiten `/wissen` und `/wissen/dokumente` (`module/wissen/ui`). Keine Freigabe-Änderung nach dem Anlegen, keine Detailansicht, kein Polling.

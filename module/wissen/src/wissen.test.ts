@@ -109,6 +109,12 @@ describe("wissen ohne DB", () => {
     assert.deepEqual(pruefeManifest(wissen), []);
     assert.ok(wissen.braucht.includes("upload"));
   });
+
+  test("Manifest: live, Seiten und Navigation mit Recht wissen.fragen", () => {
+    assert.equal(wissen.status, "live");
+    assert.equal(wissen.ui.seiten, "./ui/seiten");
+    assert.deepEqual(wissen.ui.navigation, [{ label: "Wissen", pfad: "/wissen", recht: "wissen.fragen" }]);
+  });
 });
 
 describe("wissen gegen Postgres (pgvector)", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }, () => {
@@ -182,6 +188,16 @@ describe("wissen gegen Postgres (pgvector)", { skip: !TEST_PG && "KERNEL_TEST_PG
     const r = await frage(wer, text);
     return { r, j: r.status === 200 ? await r.json() : null };
   };
+
+  describe("Einstellungen für die UI", () => {
+    test("liefert formular und maxTextBytes, nur mit Recht wissen.hochladen", async () => {
+      const r = await fetch(`${basis}/api/wissen/einstellungen`, { headers: kopf("anna") });
+      assert.equal(r.status, 200);
+      assert.deepEqual(await r.json(), { formular: "wissen", maxTextBytes: 5000 });
+      assert.equal((await fetch(`${basis}/api/wissen/einstellungen`)).status, 401);
+      assert.equal((await fetch(`${basis}/api/wissen/einstellungen`, { headers: kopf("chef") })).status, 403);
+    });
+  });
 
   describe("Ingest Text", () => {
     test("text/plain → Job → Dokument fertig, Chunks mit Embedding (1024)", async () => {

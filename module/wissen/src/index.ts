@@ -173,7 +173,7 @@ export default defineModul({
   name: "wissen",
   version: "0.1.0",
   zweck: "Fragen über eigene Dokumente: Texte und PDFs, Vektor- plus Volltextsuche, Antwort eines lokalen Modells mit Quellen.",
-  status: "in-arbeit",
+  status: "live",
   bedarf: {
     ramMb: 9, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-11", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64",
     modelle: [
@@ -185,7 +185,7 @@ export default defineModul({
   config: WissenConfig,
   rechte: ["wissen.hochladen", "wissen.fragen", "wissen.alle"],
   migrationen: join(__dirname, "../sql"),
-  ui: {},
+  ui: { seiten: "./ui/seiten", navigation: [{ label: "Wissen", pfad: "/wissen", recht: "wissen.fragen" }] },
   events: {
     hoert: {
       "upload.hochgeladen": async (daten, ctx) => {
@@ -220,6 +220,11 @@ export default defineModul({
   loeschen: loescheVon,
   smoke: async (ctx) => { await ctx.db?.tx(null, (c) => c.query("SELECT 1 FROM dokument LIMIT 1")); },
   routen: (ctx) => [
+    {
+      // Nur für die UI: sie kennt die Modul-Config nicht und braucht Upload-Formular und Textgrenze.
+      methode: "GET", pfad: "/api/wissen/einstellungen", recht: "wissen.hochladen",
+      handler: async () => ({ formular: ctx.config.formular, maxTextBytes: ctx.config.maxTextBytes }),
+    },
     {
       // Rohkörper: der Text selbst; Titel und Freigabe in der Query.
       methode: "POST", pfad: "/api/wissen/dokumente", recht: "wissen.hochladen", query: DokQuery,
