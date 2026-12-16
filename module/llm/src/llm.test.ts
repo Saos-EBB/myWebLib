@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { erstelleHost, ladeKernel, modulImporte, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
+import { defineModul, erstelleHost, ladeKernel, modulImporte, PortFehler, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
 import llm, { einstufen, ERLAUBTE_MODELLE, rufe, setzeAnbieter, type LlmConfig } from "./index";
 import { cacheSchluessel, einstufPrompt, leseUrteil } from "./einstufen";
@@ -78,6 +78,41 @@ describe("llm: Einstufen", () => {
     await assert.rejects(einstufen(ctx, "Hallo", ["spam", "ok"]), /keine gültige Kategorie/);
     await assert.rejects(einstufen(ctx, "x", ["nur eine"]), /2 bis 26/);
     await assert.rejects(einstufen(ctx, "x", ["a", "a"]), /doppelt/);
+  });
+});
+
+const portNutzer = defineModul({
+  name: "portnutzer", version: "0.1.0", zweck: "Test-Nutzer der llm-Ports.", braucht: [], nutzt: ["llm"], rechte: [], routen: () => [], migrationen: [], ui: {},
+  daten: "keine", smoke: async () => {},
+});
+
+describe("llm: Ports für andere Module", () => {
+  async function ports(config: unknown) {
+    const k = await ladeKernel({ manifeste: [llm, portNutzer], tenant: { module: { llm: config, portnutzer: {} } }, env: {}, log: () => {} });
+    const p = (k.module.find((m) => m.manifest.name === "portnutzer")!.kontext as unknown as { ports: { llm: Record<string, (e: unknown) => Promise<any>> } }).ports.llm;
+    return { k, p };
+  }
+
+  test("einstufen: Label zurück, ohne DB kein Cache; falsche Eingabe → PortFehler", async () => {
+    const { k, p } = await ports({ anbieter: { art: "fake", antworten: { "Kauf jetzt!": "A", "Hallo": "Vielleicht" } } });
+    try {
+      assert.deepEqual(await p.einstufen!({ text: "Kauf jetzt!", labels: ["spam", "ok"] }), { label: "spam", ausCache: false });
+      await assert.rejects(p.einstufen!({ text: "Hallo", labels: ["spam", "ok"] }), /keine gültige Kategorie/);
+      for (const ein of [{ text: "x", labels: ["nur"] }, { text: "", labels: ["a", "b"] }, { text: "x", labels: ["a", "b"], extra: 1 }, { labels: ["a", "b"] }]) {
+        await assert.rejects(p.einstufen!(ein), PortFehler, JSON.stringify(ein));
+      }
+    } finally { await k.stoppen(); }
+  });
+
+  test("erzeugen: Text zurück, Eingabe geprüft", async () => {
+    const { k, p } = await ports({ anbieter: { art: "fake", antworten: { "Schreib kurz": "Guten Tag" } } });
+    try {
+      assert.deepEqual(await p.erzeugen!({ nachrichten: [{ rolle: "system", text: "Höflich" }, { rolle: "nutzer", text: "Schreib kurz" }], maxTokens: 50 }), { text: "Guten Tag" });
+      assert.deepEqual(await p.erzeugen!({ nachrichten: [{ rolle: "nutzer", text: "hallo" }] }), { text: "echo: hallo" });
+      for (const ein of [{ nachrichten: [] }, { nachrichten: [{ rolle: "admin", text: "x" }] }, { nachrichten: [{ rolle: "nutzer", text: "x" }], maxTokens: 0 }]) {
+        await assert.rejects(p.erzeugen!(ein), PortFehler, JSON.stringify(ein));
+      }
+    } finally { await k.stoppen(); }
   });
 });
 

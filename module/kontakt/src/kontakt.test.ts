@@ -2,9 +2,14 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { erstelleHost, ladeKernel, modulImporte, pruefeManifest, type AltchaAufgabe, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
+import { defineModul, erstelleHost, ladeKernel, modulImporte, PortFehler, pruefeManifest, type AltchaAufgabe, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
 import kontakt, { loescheAbgelaufene, type KontaktConfig } from "./index";
+
+const portNutzer = defineModul({
+  name: "portnutzer", version: "0.1.0", zweck: "Test-Nutzer des Ports kontakt.anfrage_lesen.", braucht: [], nutzt: ["kontakt"], rechte: [], routen: () => [], migrationen: [], ui: {},
+  daten: "keine", smoke: async () => {},
+});
 
 const ALTCHA = "k".repeat(40);
 const EMPF = "buero@example.at";
@@ -56,10 +61,10 @@ describe("kontakt gegen Postgres", { skip: TEST_PG ? false : "KERNEL_TEST_PG feh
   let ip = 0;
 
   before(async () => {
-    t = await testDb(DB, ["konto", "dsgvo", "kontakt"]);
+    t = await testDb(DB, ["konto", "dsgvo", "kontakt", "portnutzer"]);
     k = await ladeKernel({
-      manifeste: [kontakt], log: () => {}, db: t.db, queue: false, env: { SETUP_TOKEN: TOKEN, KERNEL_ALTCHA_SCHLUESSEL: ALTCHA },
-      tenant: { module: { konto: { hibp: false, cookieUnsicher: true }, kontakt: { empfaenger: EMPF, telefonPflicht: false } } },
+      manifeste: [kontakt, portNutzer], log: () => {}, db: t.db, queue: false, env: { SETUP_TOKEN: TOKEN, KERNEL_ALTCHA_SCHLUESSEL: ALTCHA },
+      tenant: { module: { konto: { hibp: false, cookieUnsicher: true }, kontakt: { empfaenger: EMPF, telefonPflicht: false }, portnutzer: {} } },
     });
     host = erstelleHost({ router: k.router, altcha: k.altcha, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
@@ -76,10 +81,20 @@ describe("kontakt gegen Postgres", { skip: TEST_PG ? false : "KERNEL_TEST_PG feh
     await t?.abraeumen();
   });
 
+  /** Das Lösen im Testprozess blockiert die Event-Loop (derselbe Prozess hostet); der Lastschutz antwortet danach kurz mit 503. Darum warten und neu holen. */
+  const holeAufgabe = async (xff: string): Promise<AltchaAufgabe> => {
+    for (let i = 0; i < 20; i++) {
+      const r = await fetch(`${url}/api/kernel/altcha`, { headers: { "x-forwarded-for": xff } });
+      if (r.status !== 503) return (await r.json()) as AltchaAufgabe;
+      await new Promise((ok) => setTimeout(ok, 200));
+    }
+    throw new Error("altcha: dauerhaft 503");
+  };
+
   /** Jede Anfrage von einer eigenen Adresse, damit das Rate-Limit nur dort greift, wo es getestet wird. */
   const senden = async (body: unknown, opt: { altcha?: boolean; cookie?: string; ip?: string } = {}) => {
     const h: Record<string, string> = { "content-type": "application/json", "x-forwarded-for": opt.ip ?? `10.0.0.${++ip}` };
-    if (opt.altcha !== false) h["x-altcha"] = loese(await (await fetch(`${url}/api/kernel/altcha`, { headers: { "x-forwarded-for": h["x-forwarded-for"]! } })).json());
+    if (opt.altcha !== false) h["x-altcha"] = loese(await holeAufgabe(h["x-forwarded-for"]!));
     if (opt.cookie) h.cookie = opt.cookie;
     return fetch(`${url}/api/kontakt`, { method: "POST", headers: h, body: JSON.stringify(body) });
   };
@@ -209,6 +224,14 @@ describe("kontakt gegen Postgres", { skip: TEST_PG ? false : "KERNEL_TEST_PG feh
     const r = await fetch(`${url}/api/kontakt/anfragen/${id}/angebot`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: '{"text":"x"}' });
     assert.equal(r.status, 201);
     assert.equal((await admin(`SELECT aktualisiert > now() - interval '1 minute' AS frisch FROM kontakt.anfragen WHERE id = '${id}'`, DB)).rows[0].frisch, true);
+  });
+
+  test("Port anfrage_lesen: nur die Nachricht, unbekannte ID → null, falsche Eingabe → PortFehler", async () => {
+    const lesen = (k.module.find((m) => m.manifest.name === "portnutzer")!.kontext as any).ports.kontakt.anfrage_lesen as (e: unknown) => Promise<unknown>;
+    const { id } = (await admin("SELECT id FROM kontakt.anfragen WHERE nachricht = 'Bitte um Rückruf.' LIMIT 1", DB)).rows[0];
+    assert.deepEqual(await lesen({ id }), { nachricht: "Bitte um Rückruf." });
+    assert.equal(await lesen({ id: "00000000-0000-4000-8000-000000000000" }), null);
+    for (const ein of [{ id: "x" }, {}, { id, mehr: 1 }]) await assert.rejects(lesen(ein), PortFehler, JSON.stringify(ein));
   });
 
   test("Modul-Rolle liest kein fremdes Schema; smoke grün", async () => {

@@ -154,6 +154,17 @@ export default defineModul({
       "kontakt.angebot_angenommen": z.object({ angebot: z.uuid(), anfrage: z.uuid() }).strict(),
     },
   },
+  ports: {
+    // Für automation: Text einer Anfrage, die das Event nur als ID meldet. Prüft keine Nutzerrechte (Aufrufer verantwortlich).
+    anfrage_lesen: {
+      ein: z.object({ id: z.uuid() }).strict(),
+      aus: z.object({ nachricht: z.string() }).strict().nullable(),
+      fn: async ({ id }: { id: string }, ctx) => {
+        const r = await db(ctx as ModulKontext<KontaktConfig>).tx(null, (c) => c.query<{ nachricht: string }>("SELECT nachricht FROM anfragen WHERE id = $1", [id]));
+        return r.rows[0] ? { nachricht: r.rows[0].nachricht } : null;
+      },
+    },
+  },
   jobs: {
     // Täglich nachts (Europe/Vienna).
     "fristen-loeschen": { cron: "23 3 * * *", policy: "singleton", handler: async (_d, ctx) => { await loescheAbgelaufene(ctx as ModulKontext<KontaktConfig>); } },

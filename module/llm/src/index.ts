@@ -8,7 +8,8 @@ import { BUCHSTABEN, cacheSchluessel, einstufPrompt, leseUrteil } from "./einstu
  * Modul `llm`: gemeinsamer Dienst für Modelle (docs/kernel/module/llm.md).
  * Schritt 1: Manifest, Anbieter-Schnittstelle, Fake-Anbieter, Lizenz-Liste, Aufruf-Protokoll (nur Metadaten).
  * Schritt 2: Einstufen per Ein-Buchstaben-Antwort mit Urteils-Cache (nur Hash, 30 Tage).
- * Wo der Modellserver läuft, ist offen: kein Host, keine URL. Andere Module erreichen llm erst, wenn Ports entschieden sind.
+ * Ports `einstufen` und `erzeugen` für andere Module (ctx.ports.llm.*), ohne SSE.
+ * Wo der Modellserver läuft, ist offen: kein Host, keine URL.
  */
 
 /**
@@ -133,6 +134,25 @@ export default defineModul({
   rechte: ["llm.einstellen"],
   migrationen: join(__dirname, "../sql"),
   ui: {},
+  ports: {
+    // Prüfen keine Nutzerrechte: der aufrufende Code ist dafür verantwortlich. EinstufFehler und 503 der Bremse kommen unverändert durch.
+    einstufen: {
+      ein: z.object({ text: z.string().min(1).max(100_000), labels: z.array(z.string().min(1).max(100)).min(2).max(BUCHSTABEN.length) }).strict(),
+      aus: z.object({ label: z.string(), ausCache: z.boolean() }).strict(),
+      fn: ({ text, labels }: { text: string; labels: string[] }, ctx) => einstufen(ctx as Ctx, text, labels),
+    },
+    erzeugen: {
+      ein: z.object({
+        nachrichten: z.array(z.object({ rolle: z.enum(["system", "nutzer", "assistent"]), text: z.string().max(100_000) }).strict()).min(1).max(50),
+        maxTokens: z.number().int().min(1).max(8192).optional(),
+      }).strict(),
+      aus: z.object({ text: z.string() }).strict(),
+      fn: async (a: { nachrichten: { rolle: "system" | "nutzer" | "assistent"; text: string }[]; maxTokens?: number }, ctx) => {
+        const { text } = await rufe(ctx as Ctx, "erzeugen", { nachrichten: a.nachrichten, ...(a.maxTokens !== undefined ? { maxTokens: a.maxTokens } : {}) });
+        return { text };
+      },
+    },
+  },
   jobs: {
     // Protokoll 90 Tage, Urteile 30 Tage.
     aufraeumen: {

@@ -264,7 +264,6 @@ Mails einstufen, Entwürfe, Termine, Aufträge verteilen, Rechnungen. Kein beste
 - `automation.eingestuft` → `auftraege`
 - `automation.aktion` → `mail-eingang`, `kalender`
 - `auftraege.abgeschlossen` → `rechnungen`
-- `mail-eingang.eingegangen` → `automation`
 - `studio.freigegeben` → `inhalte`
 - ohne Hörer in diesem Mandanten: `kalender.termin_angelegt`, `kalender.erinnerung`, `kontakt.angebot_angenommen`, `llm.missbrauch_verdacht`, `auftraege.zugewiesen`, `auftraege.engpass`, `mail-eingang.entwurf_erstellt`, `medien.hochgeladen`, `inhalte.seite_geaendert`, `rechnungen.erstellt`
 - wird gehört, aber niemand sendet hier: `bestellung.bezahlt`
@@ -311,7 +310,6 @@ graph LR
   automation -. aktion .-> mail_eingang
   automation -. aktion .-> kalender
   auftraege -. abgeschlossen .-> rechnungen
-  mail_eingang -. eingegangen .-> automation
   studio -. freigegeben .-> inhalte
   web_kit
 ```
