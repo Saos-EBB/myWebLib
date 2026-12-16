@@ -138,7 +138,7 @@ export default defineModul({
   version: "0.1.0",
   zweck: "Reklamationsfälle zu Bestellungen, Erstattung anstoßen.",
   status: "live",
-  bedarf: { ramMb: 43, cpuKerne: 0, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
+  bedarf: { ramMb: 44, cpuKerne: 0.2, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: ["bestellung"],
   nutzt: ["medien"],
   config: ReklamationConfig,

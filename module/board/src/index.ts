@@ -134,7 +134,7 @@ export default defineModul({
   version: "0.1.0",
   zweck: "Schwarzes Brett: Beiträge und Antworten.",
   status: "live",
-  bedarf: { ramMb: 33, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
+  bedarf: { ramMb: 19, cpuKerne: 0.3, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: ["profil"],
   nutzt: ["moderation", "orte"],
   config: BoardConfig,

@@ -2,7 +2,7 @@
 
 Bibliothek für Kundenseiten, Shops und Webapps: ein kleiner **Kernel** mit **Modulen** (je Kunde per `tenant.json` gewählt) und ein Frontend-Baukasten. Ziel ist, dass jeder Beispielkunde nur noch aus Kernel + Modulen läuft und die alten Skelette gelöscht werden ([Ziel](plan/ziel-kernel.md)).
 
-Stand 2026-12-16, nach Welle 2b: 35 Module, alle `live` (neu: auftraege, mail-eingang, reklamation). Offen: Umstellung der Kunden. Werte in [`katalog.json`](../katalog.json).
+Stand 2026-12-16, nach Welle 4a: 35 Module, alle `live` und gemessen. 8 von 9 Beispielkunden laufen auf dem Kernel (S1: werkraum, pizzeria, verdealbero; S2: halde, kern, zirbn; S4: kiez, campus-match). Offen: maschenwerk (S3, U-s3) und das Löschen der Skelette. Werte in [`katalog.json`](../katalog.json).
 
 ## Loslegen
 
@@ -14,17 +14,18 @@ npm run katalog               # baut packages/ und module/, schreibt katalog.jso
 # Kernel ohne Postgres probestarten (prüft Config, zeigt Module):
 NODE_ENV=development KERNEL_ALTCHA_SCHLUESSEL=$(openssl rand -hex 32) node bin/kernel-start.mjs --tenant docs/kernel/beispiele/halde.json --ohne-db
 KERNEL_TEST_PG=postgres://… npm run messen   # Hardwarebedarf je Modul + Katalog, nur gegen eine Test-Postgres
+node bin/mylib.mjs check pizzeria && node bin/mylib.mjs up pizzeria && node bin/mylib.mjs smoke pizzeria   # Kernel-Kunde mit Static Export
 ```
 
-Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). Alte Stacks S1–S4 (`node bin/mylib.mjs up <slug>`): [einstieg.md](einstieg.md).
+Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). Kunden anlegen und prüfen: [AGENTS.md](../AGENTS.md). Alter S3-Stack (maschenwerk): [einstieg.md](einstieg.md).
 
 ## Aufbau
 
 | Teil | Was | Link |
 |---|---|---|
 | `packages/kernel` | Lädt Module, migriert ihre Schemas, HTTP, Konto, DSGVO, Events/Queue, Mail, Theme, Smoke. | [AGENTS](../packages/kernel/AGENTS.md), [Vertrag](kernel/manifest.md) |
-| `packages/web` | Frontend für alle Mandanten: Vite + React, Router, Atome, Block-Registry, Layouts. | [AGENTS](../packages/web/AGENTS.md), [f02](kernel/frontend/f02-baukasten.md) |
-| `packages/core`, `payment`, `mail`, `betrieb` | Steckbrief-Schema; Stripe/Testkasse; alte Mails (abgelöst); Backup, Monitoring, Updates. | [core](../packages/core/AGENTS.md), [betrieb](../packages/betrieb/AGENTS.md) |
+| `packages/web` | Frontend für alle Mandanten: Router, Atome, Block-Registry, Layouts, Static Export (U-s1), App für Kernel-Kunden `app/` (U-s4). | [AGENTS](../packages/web/AGENTS.md), [f02](kernel/frontend/f02-baukasten.md) |
+| `packages/core`, `payment`, `mail`, `betrieb` | Steckbrief-Schema; Stripe/Testkasse; alte Mails (abgelöst); Backup, Monitoring, Updates, Compose/Caddy für Kernel-Kunden (`betrieb/kernel`). | [core](../packages/core/AGENTS.md), [betrieb](../packages/betrieb/AGENTS.md) |
 | Module: Seiten | inhalte, medien, upload, virenscan, web-kit, studio, suche | [Specs](kernel/module/) |
 | Module: Kontakt | kontakt, newsletter, support, benachrichtigungen, chat, mail-eingang (Postfach per IMAP lesen, einstufen, Antwort nur nach Freigabe) | [mail-eingang](kernel/module/mail-eingang.md) |
 | Module: Geld | zahlung, rechnungen, guthaben, mitglieder, belege | [Specs](kernel/module/) |
@@ -32,9 +33,9 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). A
 | Module: Termine, Arbeit | termine, kalender, auftraege (einstufen über automation, Zuweisung an Personen nach Regeln, ohne KI) | [auftraege](kernel/module/auftraege.md) |
 | Module: Community | profil, moderation, board, matching, orgs, orte, spiele | [Specs](kernel/module/) |
 | Module: KI | llm, wissen, automation (Einstufen über den llm-Port, mit Feedback-Schleife); belege nutzt ebenfalls ein lokales Modell | [wissen](kernel/module/wissen.md), [automation](kernel/module/automation.md) |
-| `skeletons/` | Alte Stacks S2 (Vite + Nest), S3 Shop, S4 Community; werden nach der Umstellung gelöscht. | [u04](kernel/umstellung/u04-s1-aufraeumen.md) |
-| `clients/` | 9 Beispielkunden, nur Daten (`client.json`, `tenant.json`/`site.json`, Szene, Logo). | [Regeln](../AGENTS.md) |
-| `bin/` | `mylib.mjs` (alte Stacks), `kernel-start.mjs`, `messen*.mjs`, `katalog.mjs`, Backup-/Update-Skripte. | [starten](starten.md) |
+| `skeletons/` | Alte Stacks S2, S3 Shop, S4 Community; nur maschenwerk braucht noch einen (S3), gelöscht wird nach der Umstellung. | [u04](kernel/umstellung/u04-s1-aufraeumen.md) |
+| `clients/` | 9 Beispielkunden, nur Daten: Kernel-Kunden `tenant.json`, `inhalte/`, `rechtstexte/`; maschenwerk noch `site.json`. | [Regeln](../AGENTS.md) |
+| `bin/` | `mylib.mjs` (leitet Kernel-Kunden an `mylib-kernel.mjs`), `kernel-start.mjs`, `kernel-export.mjs`, Umzüge `s2-umstellen.mjs`/`umzug-s4.mjs`, `messen*.mjs`, `katalog.mjs`, Backup-/Update-Skripte. | [starten](starten.md) |
 | `webLab/` | Wissen und Helfer zum Kopieren in Seiten (Checkliste, Design, Rechtstexte, Smoke), keine Abhängigkeit. | [README](../webLab/README.md) |
 
 ## ⚠ Besonderheiten
@@ -51,7 +52,11 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). A
 - **mail-eingang:** der Smoke öffnet das Postfach, ohne erreichbaren IMAP-Server ist er rot (im Messlauf 503); Antworten gehen von `KERNEL_MAIL_VON`, ohne Threading. → [N-mail-eingang](plan/status/N-mail-eingang.md), [Messung](plan/messung.md)
 - **Saos-Werte bleiben `null`** (Preise, Schwellen, Fristen, Bankformate), nie erfinden. → [Entscheidungen](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
 - **CI läuft nicht** (Actions-Abrechnung): geprüft wird lokal, Beleg im PR. → [Ziel](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
-- **Kunden laufen teils noch über die Skelette;** `clients/kiez` und `campus-match` laufen seit U-s4 auf dem Kernel (`kernel-start`, App `packages/web/app`, Datenumzug `bin/umzug-s4.mjs`). → [starten](starten.md#s4-kunden-kiez-und-campus-match-auf-dem-kernel-u-s4)
+- **`mylib check|up|smoke` kennt nur Kunden mit Static Export** (Modul `inhalte`); kiez und campus-match brechen dort ab und starten von Hand mit `kernel-start` + `packages/web/app`. → [U-s4](plan/status/U-s4.md#offen), [starten](starten.md#s4-kunden-kiez-und-campus-match-auf-dem-kernel-u-s4)
+- **Zwei App-Einstiege in `packages/web`:** `starteApp` (U-s2) und `app/` (U-s4), `/konto/anmelden` gibt es zweimal; Zusammenführen ist offen. → [U-s4](plan/status/U-s4.md#offen)
+- **S2-Kasse bleibt `nicht_eingerichtet` (409),** bis Saos Steuersätze und Versandarten setzt; `s2-umstellen.mjs daten` überspringt den Katalog ohne `--steuersatz`. → [U-s2](plan/status/U-s2.md#offen--blocker), [starten](starten.md#s2-kunden-auf-dem-kernel-u-s2)
+- **`client.json` der umgestellten Kunden bleibt liegen,** bis Saos das Löschen freigibt; die alte CI-Schleife baut daraus weiter das S2-Skelett, den Static Export baut CI nicht. → [U-s1](plan/status/U-s1.md#offen)
+- **podman:** `MYLIB_DOCKER=podman` (die CLI setzt dann `BUILDAH_FORMAT=docker`, sonst fehlt das HEALTHCHECK). → [U-s1](plan/status/U-s1.md)
 - **`packages/mail` ist abgelöst:** neue Module nutzen `ctx.mail`. → [mail](../packages/mail/AGENTS.md)
 - **Lizenzen:** nur MIT, Apache-2.0, BSD, ISC; Copyleft nur nach Rückfrage. → [Regeln](../AGENTS.md#grundregeln)
 
