@@ -1,0 +1,15 @@
+/* mail-eingang: Admin-Seiten. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.mail-eingang-seite { max-width: var(--max); margin: var(--s5) auto; display: grid; gap: var(--s4); color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.mail-eingang-seite h1, .mail-eingang-seite h2 { font-family: var(--font-display); margin: 0 0 var(--s3); }
+.mail-eingang-seite h1 { font-size: var(--fs-h2); }
+.mail-eingang-tabelle { width: 100%; border-collapse: collapse; margin-bottom: var(--s3); }
+.mail-eingang-tabelle th, .mail-eingang-tabelle td { text-align: left; vertical-align: top; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--line); }
+.mail-eingang-tabelle th { font-size: var(--fs-small); color: var(--text-soft); }
+.mail-eingang-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mail-eingang-hinweis { color: var(--text-soft); font-size: var(--fs-small); }
+.mail-eingang-leiste, .mail-eingang-filter { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: end; margin-bottom: var(--s3); }
+.mail-eingang-labels, .mail-eingang-beispiele { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.mail-eingang-labels li { display: grid; gap: var(--s1); padding-bottom: var(--s2); border-bottom: 1px solid var(--line); }
+.mail-eingang-satz { font-size: var(--fs-small); color: var(--text-soft); }
+.mail-eingang-spalten { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--s4); align-items: start; }
+.mail-eingang-warnung { padding: var(--s2) var(--s3); border: 1px solid var(--line); color: var(--text); }

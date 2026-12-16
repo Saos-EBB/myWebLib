@@ -97,3 +97,14 @@ Snippets aus Reusable:
 ## Offen
 
 - Datenschutz: Kundenmails an LLM nur lokal (Nachr. 20)
+
+## Wie gebaut (Stand N-mail-eingang)
+
+Code: `module/mail-eingang`, Details in dessen `AGENTS.md`, Entwurf und Begründungen in [`docs/plan/status/N-mail-eingang.md`](../../plan/status/N-mail-eingang.md). Abweichungen von der Spec (die Codebase gilt):
+
+- Kein eigenes SMTP und keine `SMTP_*`-Secrets: gesendet wird nur über die Kernel-Outbox (`ctx.mail`, Vorlage `antwort`, Doppelversand-Sperre `antwort-<Entwurf-ID>`). Die Antwort kommt von `KERNEL_MAIL_VON`, ohne `In-Reply-To`/`References`/`Reply-To`.
+- Secrets mit festen Namen `MAIL_EINGANG_IMAP_USER`, `MAIL_EINGANG_IMAP_PASS` (statt `IMAP_*`); Host, Port, Ordner und TLS stehen in der Config.
+- Keine eigene Kategorienliste in der Config: Kategorien legt `automation` fest.
+- Eingestuft wird per Port `automation.ausloesen`, nicht über das Event `mail-eingang.eingegangen` (das trägt nur die ID und hat keinen Hörer).
+- Zusätzlich: Recht `mail-eingang.lesen`, `GET /api/mail-eingang/:id`, `POST /api/mail-eingang/:id/kategorie` (Korrektur → `automation.korrigieren`), `DELETE /api/mail-eingang/:id`, Tabelle `postfach_stand`, Config `aufbewahrungTage` (`null`) und `proLauf` (50), Job `aufraeumen`.
+- Nicht gebaut: IMAP IDLE (nur Polling alle 5 Minuten), HTML-zu-Text und Anhänge, mehrere Postfächer, Ordner verschieben oder als gelesen markieren, Entwurf verwerfen oder neu erzeugen, MX-Prüfung der Absender-Domain, Hörer für `mail-eingang.*`.
