@@ -171,7 +171,7 @@ graph LR
 Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP), `upload.lesen`, `rechnungen.offen_anlegen` (A4r, Nutzer: `mitglieder`), `orte.im_umkreis` (N-orte) sowie `guthaben.abbuchen` und `guthaben.gutschreiben` (Nutzer: `spiele`); bisher in den Handoffs genannt:
 
 - `guthaben.abbuchen` (gebaut, mit `guthaben.gutschreiben`)
-- `kalender.verfuegbar`
+- `kalender.verfuegbar` (gebaut, F-kalender; Nutzer: `auftraege`)
 - `katalog.preis` (gebaut, siehe unten)
 - `llm.einstufen`
 - `moderation.gruende` (gebaut, Nutzer: `board`)

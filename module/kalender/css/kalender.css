@@ -1,0 +1,16 @@
+/* kalender: Agenda, Termin-Formular, Abo. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.kalender-seite, .kalender-termin { max-width: var(--max); margin: var(--s5) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.kalender-kopf { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
+.kalender-kopf h1, .kalender-termin h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0; }
+.kalender-monat { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s3); }
+.kalender-agenda section { margin-bottom: var(--s4); }
+.kalender-agenda h3 { font-size: var(--fs-small); color: var(--text-soft); text-transform: capitalize; margin: 0 0 var(--s1); border-bottom: 1px solid var(--line); padding-bottom: var(--s1); }
+.kalender-agenda ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.kalender-zeit { display: inline-block; min-width: 7rem; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.kalender-ort { color: var(--text-soft); }
+.kalender-termin form { display: grid; gap: var(--s3); }
+.kalender-termin fieldset { border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s2) var(--s3); display: grid; gap: var(--s1); }
+.kalender-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.kalender-abo { margin-top: var(--s5); padding-top: var(--s3); border-top: 1px solid var(--line); display: grid; gap: var(--s2); }
+.kalender-abo h2 { font-size: var(--fs-h3); margin: 0; }
+.kalender-hinweis { color: var(--text-soft); font-size: var(--fs-small); }

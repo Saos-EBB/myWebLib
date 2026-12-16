@@ -109,7 +109,7 @@
     "name": "kalender",
     "beschreibung": "Termine, Erinnerungen, iCal und CalDAV-Sync.",
     "abhaengigkeiten": [],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
       "ramMb": 10,
       "cpuKerne": 0.1,

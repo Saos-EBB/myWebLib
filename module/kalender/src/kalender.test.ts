@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { erstelleHost, ladeKernel, modulImporte, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
+import { z } from "zod";
+import { defineModul, erstelleHost, KernelStartFehler, ladeKernel, modulImporte, PortFehler, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
-import kalender from "./index";
+import kalender, { KalenderConfig, kalenderModul } from "./index";
 import { falte, icalKalender, icalText, icalZeit } from "./ical";
 
 describe("kalender: iCal", () => {
@@ -30,9 +32,16 @@ describe("kalender: iCal", () => {
   });
 });
 
+const portNutzer = defineModul({
+  name: "portnutzer", version: "0.1.0", zweck: "Test-Nutzer des Ports kalender.verfuegbar.", braucht: [], nutzt: ["kalender"], rechte: [], routen: () => [], migrationen: [], ui: {},
+  daten: "keine", smoke: async () => {},
+});
+
 describe("kalender: Manifest", () => {
-  test("gültig, lädt ohne DB, Strukturtest leer", async () => {
+  test("gültig, live, lädt ohne DB und ohne CalDAV-Secrets, Strukturtest leer", async () => {
     assert.deepEqual(pruefeManifest(kalender), []);
+    assert.equal(kalender.status, "live");
+    assert.deepEqual(kalender.secrets ?? [], []);
     await ladeKernel({ manifeste: [kalender], tenant: { module: { kalender: {} } }, env: {}, log: () => {} });
     assert.deepEqual(modulImporte(join(__dirname, "..", "..")), []);
   });
@@ -48,8 +57,8 @@ describe("kalender gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }
   const BERT = "2c8f5c1e-1111-4222-8333-444455556666";
 
   before(async () => {
-    t = await testDb("kalender_test", ["kalender"]);
-    k = await ladeKernel({ manifeste: [kalender], tenant: { module: { kalender: {} } }, env: {}, db: t.db, queue: false, log: () => {} });
+    t = await testDb("kalender_test", ["kalender", "portnutzer"]);
+    k = await ladeKernel({ manifeste: [kalender, portNutzer], tenant: { module: { kalender: {}, portnutzer: {} } }, env: {}, db: t.db, queue: false, log: () => {} });
     ctx = k.module.find((m) => m.manifest.name === "kalender")!.kontext;
     const nutzer: Record<string, { id: string; rechte: ReadonlySet<string> }> = {
       anna: { id: ANNA, rechte: new Set(["kalender.verwalten"]) },
@@ -185,7 +194,227 @@ describe("kalender gegen Postgres", { skip: !TEST_PG && "KERNEL_TEST_PG fehlt" }
     assert.ok(ex.icalAbo);
     await kalender.events!.hoert!["konto.geloescht"]!({ id: ANNA }, ctx);
     await kalender.events!.hoert!["konto.geloescht"]!({ id: ANNA }, ctx);
-    assert.deepEqual(await kalender.export!(ANNA, ctx), { termine: [], icalAbo: null });
+    assert.deepEqual(await kalender.export!(ANNA, ctx), { termine: [], icalAbo: null, caldavKopien: 0 });
     assert.equal(((await kalender.export!(BERT, ctx)) as { termine: unknown[] }).termine.length, 1);
+  });
+
+  test("GET /termine/:id und GET /abo; Liste nennt die Zeitzone", async () => {
+    await ctx.db!.tx(null, (c) => c.query("DELETE FROM termine"));
+    await ctx.db!.tx(null, (c) => c.query("DELETE FROM ical_abos"));
+    const id = (await (await api("anna", "/api/kalender/termine", "POST", { titel: "Einzeln", beginn: "2027-06-01T10:00:00Z", ende: "2027-06-01T11:00:00Z" })).json()).id;
+    const r = await api("anna", `/api/kalender/termine/${id}`);
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).titel, "Einzeln");
+    assert.equal((await api("bert", `/api/kalender/termine/${id}`)).status, 404);
+    assert.equal((await api("anna", "/api/kalender/termine/00000000-0000-4000-8000-000000000000")).status, 404);
+    assert.equal((await api("anna", "/api/kalender/termine/keine-uuid")).status, 404);
+    assert.equal((await api("gast", `/api/kalender/termine/${id}`)).status, 403);
+    assert.equal((await (await api("anna", "/api/kalender/termine?von=2027-01-01T00:00:00Z")).json()).zeitzone, "Europe/Vienna");
+
+    assert.deepEqual(await (await api("anna", "/api/kalender/abo")).json(), { aktiv: false, erstellt: null });
+    const { pfad } = await (await api("anna", "/api/kalender/abo", "POST")).json();
+    const a = await (await api("anna", "/api/kalender/abo")).json();
+    assert.equal(a.aktiv, true);
+    assert.match(a.erstellt, /^\d{4}-/);
+    assert.ok(!JSON.stringify(a).includes(pfad.split("/").pop()), "Token nie wieder");
+    assert.equal((await (await api("bert", "/api/kalender/abo")).json()).aktiv, false);
+    await api("anna", "/api/kalender/abo", "DELETE");
+    assert.equal((await (await api("anna", "/api/kalender/abo")).json()).aktiv, false);
+    assert.equal((await api("gast", "/api/kalender/abo")).status, 403);
+  });
+
+  describe("Port kalender.verfuegbar", () => {
+    const frei = (ein: unknown) => (k.module.find((m) => m.manifest.name === "portnutzer")!.kontext as any).ports.kalender.verfuegbar(ein) as Promise<{ verfuegbar: boolean }>;
+    before(async () => {
+      await ctx.db!.tx(null, (c) => c.query("DELETE FROM termine"));
+      await api("anna", "/api/kalender/termine", "POST", { titel: "Block", beginn: "2027-07-01T10:00:00+02:00", ende: "2027-07-01T11:00:00+02:00" });
+    });
+    test("Überschneidung belegt, angrenzend frei, andere Person frei", async () => {
+      assert.deepEqual(await frei({ person: ANNA, von: "2027-07-01T10:30:00+02:00", bis: "2027-07-01T12:00:00+02:00" }), { verfuegbar: false });
+      assert.deepEqual(await frei({ person: ANNA, von: "2027-07-01T07:00:00Z", bis: "2027-07-01T08:00:00Z" }), { verfuegbar: true }); // endet genau mit dem Beginn
+      assert.deepEqual(await frei({ person: ANNA, von: "2027-07-01T09:00:00Z", bis: "2027-07-01T10:00:00Z" }), { verfuegbar: true }); // beginnt genau mit dem Ende
+      assert.deepEqual(await frei({ person: ANNA, von: "2027-07-01T00:00:00Z", bis: "2027-07-02T00:00:00Z" }), { verfuegbar: false }); // Termin liegt darin
+      assert.deepEqual(await frei({ person: BERT, von: "2027-07-01T00:00:00Z", bis: "2027-07-02T00:00:00Z" }), { verfuegbar: true });
+    });
+    test("ungültige Eingabe → PortFehler", async () => {
+      for (const ein of [
+        { person: ANNA, von: "2027-07-01T10:00:00Z", bis: "2027-07-01T10:00:00Z" },
+        { person: ANNA, von: "2027-07-01T11:00:00Z", bis: "2027-07-01T10:00:00Z" },
+        { person: ANNA, von: "2027-07-01T10:00:00", bis: "2027-07-01T11:00:00" },
+        { person: ANNA, von: "2027-07-01T10:00:00Z", bis: "2027-09-30T10:00:00Z" },
+        { person: "keine-uuid", von: "2027-07-01T10:00:00Z", bis: "2027-07-01T11:00:00Z" },
+        null,
+      ]) await assert.rejects(() => frei(ein), (e: unknown) => e instanceof PortFehler, JSON.stringify(ein));
+    });
+    test("Port nur für Module mit nutzt: kalender sichtbar", () => {
+      assert.equal((k.module.find((m) => m.manifest.name === "kalender")!.kontext as any).ports.kalender, undefined);
+    });
+  });
+
+  test("Aufräumen: Termin mit Ende vor 366 Tagen weg (samt Erinnerungen), vor 364 Tagen bleibt", async () => {
+    await ctx.db!.tx(null, (c) => c.query("DELETE FROM termine"));
+    const tage = (n: number) => new Date(Date.now() - n * 86400_000).toISOString();
+    const alt = (await (await api("anna", "/api/kalender/termine", "POST", { titel: "Alt", beginn: tage(367), ende: tage(366), erinnerungen: [{ minuten: 5 }] })).json()).id;
+    const neu = (await (await api("anna", "/api/kalender/termine", "POST", { titel: "Neu", beginn: tage(365), ende: tage(364) })).json()).id;
+    await kalender.jobs!.aufraeumen!.handler({}, ctx);
+    await kalender.jobs!.aufraeumen!.handler({}, ctx);
+    const { rows } = await admin("SELECT id FROM kalender.termine", "kalender_test");
+    assert.deepEqual(rows.map((r: any) => r.id), [neu]);
+    assert.deepEqual(await faellig(alt), []);
+  });
+
+  describe("CalDAV gegen einen Fake-Server", () => {
+    interface Anfrage { methode: string; pfad: string; auth: string | undefined; body: string }
+    let server: Server;
+    let url: string;
+    let gesehen: Anfrage[] = [];
+    let antwort = (_a: Anfrage): number => 201;
+    const AUTH = "Basic " + Buffer.from("kal:geheim").toString("base64");
+    const logs: string[] = [];
+    const sync = kalenderModul({ env: { CALDAV_BENUTZER: "kal", CALDAV_PASSWORT: "geheim" } }).jobs!["caldav-sync"]!.handler;
+    const ctxMit = (benutzer: string[]): ModulKontext<any> => ({ ...ctx, config: { ...ctx.config, caldav: { url, benutzer } }, log: ((...a: unknown[]) => { logs.push(JSON.stringify(a)); }) as any });
+    const lauf = async (benutzer: string[] = [ANNA]) => { gesehen = []; await sync({}, ctxMit(benutzer)); return gesehen; };
+    const objekte = async () => (await admin("SELECT termin_id, besitzer, href FROM kalender.caldav_objekte ORDER BY href", "kalender_test")).rows as { termin_id: string; besitzer: string; href: string }[];
+
+    before(async () => {
+      server = createServer((req, res) => {
+        const teile: Buffer[] = [];
+        req.on("data", (d) => teile.push(d));
+        req.on("end", () => {
+          const a = { methode: req.method!, pfad: req.url!, auth: req.headers.authorization, body: Buffer.concat(teile).toString() };
+          gesehen.push(a);
+          res.statusCode = a.auth === AUTH ? antwort(a) : 401;
+          res.end();
+        });
+      });
+      await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+      url = `http://127.0.0.1:${(server.address() as { port: number }).port}/cal/kalender/`;
+      await ctx.db!.tx(null, (c) => c.query("DELETE FROM termine"));
+    });
+    after(async () => { await new Promise((r) => server.close(r)); });
+
+    test("neuer Termin → ein PUT mit Basic-Auth, UID und UTC-Zeiten; zweiter Lauf ohne Änderung nichts", async () => {
+      const id = (await (await api("anna", "/api/kalender/termine", "POST", { titel: "Geheimtitel", beginn: "2027-08-01T10:00:00+02:00", ende: "2027-08-01T11:00:00+02:00" })).json()).id;
+      const a = await lauf();
+      assert.equal(a.length, 1);
+      assert.equal(a[0]!.methode, "PUT");
+      assert.equal(a[0]!.pfad, `/cal/kalender/${id}.ics`);
+      assert.equal(a[0]!.auth, AUTH);
+      assert.match(a[0]!.body, new RegExp(`UID:${id}@kalender\\.mylib\\r\\nDTSTAMP:\\d{8}T\\d{6}Z\\r\\nDTSTART:20270801T080000Z\\r\\nDTEND:20270801T090000Z\\r\\nSUMMARY:Geheimtitel`));
+      assert.equal((await objekte()).length, 1);
+      assert.deepEqual(await lauf(), []);
+    });
+
+    test("geänderter Termin → erneut PUT; gelöschter → DELETE und Zeile weg; DELETE mit 404 → Zeile weg", async () => {
+      const id = (await objekte())[0]!.termin_id;
+      await api("anna", `/api/kalender/termine/${id}`, "PUT", { titel: "Neu", beginn: "2027-08-01T12:00:00+02:00", ende: "2027-08-01T13:00:00+02:00" });
+      let a = await lauf();
+      assert.deepEqual(a.map((x) => [x.methode, x.pfad]), [["PUT", `/cal/kalender/${id}.ics`]]);
+      assert.match(a[0]!.body, /SUMMARY:Neu/);
+      assert.deepEqual(await lauf(), []);
+      await api("anna", `/api/kalender/termine/${id}`, "DELETE");
+      a = await lauf();
+      assert.deepEqual(a.map((x) => [x.methode, x.pfad]), [["DELETE", `/cal/kalender/${id}.ics`]]);
+      assert.deepEqual(await objekte(), []);
+      assert.deepEqual(await lauf(), []);
+
+      const id2 = (await (await api("anna", "/api/kalender/termine", "POST", { titel: "Zwei", beginn: "2027-08-02T10:00:00Z", ende: "2027-08-02T11:00:00Z" })).json()).id;
+      await lauf();
+      await api("anna", `/api/kalender/termine/${id2}`, "DELETE");
+      antwort = (x) => (x.methode === "DELETE" ? 404 : 201);
+      try { a = await lauf(); } finally { antwort = () => 201; }
+      assert.equal(a[0]!.methode, "DELETE");
+      assert.deepEqual(await objekte(), []);
+    });
+
+    test("Termin eines nicht konfigurierten Nutzers → nichts; Nutzer entfernt → seine Kopien DELETE", async () => {
+      await api("bert", "/api/kalender/termine", "POST", { titel: "Bert", beginn: "2027-09-01T10:00:00Z", ende: "2027-09-01T11:00:00Z" });
+      assert.deepEqual(await lauf(), []);
+      const id = (await (await api("anna", "/api/kalender/termine", "POST", { titel: "Anna", beginn: "2027-09-02T10:00:00Z", ende: "2027-09-02T11:00:00Z" })).json()).id;
+      assert.equal((await lauf()).length, 1);
+      const a = await lauf([BERT]);
+      assert.deepEqual(a.map((x) => [x.methode, x.pfad]).sort(), [["DELETE", `/cal/kalender/${id}.ics`], ["PUT", `/cal/kalender/${(await admin("SELECT id FROM kalender.termine WHERE besitzer = '" + BERT + "'", "kalender_test")).rows[0]!.id}.ics`]].sort());
+      assert.deepEqual((await objekte()).map((o) => o.besitzer), [BERT]);
+      await ctx.db!.tx(null, (c) => c.query("DELETE FROM termine"));
+      await lauf([ANNA]);
+      assert.deepEqual(await objekte(), []);
+    });
+
+    test("Server antwortet 500 → Zeile unverändert, nächster Lauf sendet; Log ohne Titel", async () => {
+      await api("anna", "/api/kalender/termine", "POST", { titel: "Streng Geheim", ort: "Privatadresse 1", beginn: "2027-10-01T10:00:00Z", ende: "2027-10-01T11:00:00Z" });
+      logs.length = 0;
+      antwort = () => 500;
+      try { assert.equal((await lauf()).length, 1); } finally { antwort = () => 201; }
+      assert.deepEqual(await objekte(), []);
+      assert.ok(logs.some((l) => l.includes("kalender: CalDAV 500")), logs.join("\n"));
+      for (const l of logs) for (const w of ["Streng", "Privatadresse", "geheim", "127.0.0.1"]) assert.ok(!l.includes(w), `${w} im Log`);
+      assert.equal((await lauf()).length, 1);
+      assert.equal((await objekte()).length, 1);
+    });
+
+    test("falsche Zugangsdaten → 401 wird protokolliert, nichts gebucht", async () => {
+      await ctx.db!.tx(null, (c) => c.query("DELETE FROM caldav_objekte"));
+      logs.length = 0;
+      gesehen = [];
+      await kalenderModul({ env: { CALDAV_BENUTZER: "kal", CALDAV_PASSWORT: "falsch" } }).jobs!["caldav-sync"]!.handler({}, ctxMit([ANNA]));
+      assert.ok(logs.some((l) => l.includes("kalender: CalDAV 401")));
+      assert.deepEqual(await objekte(), []);
+    });
+
+    test("ohne caldav in der Config tut der Job nichts", async () => {
+      gesehen = [];
+      await sync({}, ctx);
+      assert.deepEqual(gesehen, []);
+    });
+
+    test("konto.geloescht → Termine weg, nächster Lauf löscht die Kopien; Export zählt Kopien", async () => {
+      await lauf();
+      const vorher = (await objekte()).length;
+      assert.ok(vorher >= 1);
+      assert.equal(((await kalender.export!(ANNA, ctx)) as { caldavKopien: number }).caldavKopien, vorher);
+      await kalender.events!.hoert!["konto.geloescht"]!({ id: ANNA }, ctx);
+      assert.equal((await objekte()).length, vorher, "Kopien bleiben stehen, bis der Server sie gelöscht hat");
+      const a = await lauf();
+      assert.deepEqual(a.map((x) => x.methode), Array(vorher).fill("DELETE"));
+      assert.deepEqual(await objekte(), []);
+    });
+  });
+});
+
+describe("kalender: CalDAV-Config", () => {
+  const caldav = { url: "https://dav.example.org/cal/", benutzer: ["9c8f5c1e-1111-4222-8333-444455556666"] };
+  const lade = (config: unknown, env: Record<string, string>) => ladeKernel({ manifeste: [kalenderModul({ env })], tenant: { module: { kalender: config } }, env, log: () => {} });
+
+  test("caldav gesetzt ohne CALDAV_PASSWORT → Kernel startet nicht, Meldung nennt den Namen", async () => {
+    await assert.rejects(lade({ caldav }, { CALDAV_BENUTZER: "kal" }), (e: unknown) => e instanceof KernelStartFehler && /CALDAV_PASSWORT/.test(e.message));
+    await assert.rejects(lade({ caldav }, { CALDAV_PASSWORT: "p" }), /CALDAV_BENUTZER/);
+  });
+
+  test("Meldung enthält nie den Wert", async () => {
+    await assert.rejects(lade({ caldav }, { CALDAV_BENUTZER: "nutzer-xyz" }), (e: unknown) => e instanceof Error && !e.message.includes("nutzer-xyz"));
+  });
+
+  test("mit beiden Secrets startet der Kernel", async () => {
+    const k = await lade({ caldav }, { CALDAV_BENUTZER: "kal", CALDAV_PASSWORT: "p" });
+    await k.stoppen();
+  });
+
+  test("ohne caldav braucht es keine Secrets", async () => {
+    const k = await lade({}, {});
+    await k.stoppen();
+  });
+
+  test("Config: http nur für localhost, keine Zugangsdaten in der URL, leere/zu lange Nutzerliste, fremde Felder", () => {
+    const ok = (c: unknown) => KalenderConfig.safeParse({ caldav: c }).success;
+    assert.equal(ok(caldav), true);
+    assert.equal(ok({ ...caldav, url: "http://127.0.0.1:5232/x/" }), true);
+    assert.equal(ok({ ...caldav, url: "http://localhost/x/" }), true);
+    assert.equal(ok({ ...caldav, url: "http://example.org/cal/" }), false);
+    assert.equal(ok({ ...caldav, url: "https://u:p@example.org/cal/" }), false);
+    assert.equal(ok({ ...caldav, url: "ftp://example.org/" }), false);
+    assert.equal(ok({ ...caldav, benutzer: [] }), false);
+    assert.equal(ok({ ...caldav, benutzer: ["keine-uuid"] }), false);
+    assert.equal(ok({ ...caldav, passwort: "x" }), false);
+    assert.equal(ok(null), true);
   });
 });
