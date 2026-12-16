@@ -27,7 +27,7 @@ export default defineModul({
   zweck: "Spielerei: Beef, Teeth, Badges.",
   status: "live",
   // Bedarf noch nicht gemessen (npm run messen), alle Werte null.
-  bedarf: { ramMb: 12, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
+  bedarf: { ramMb: 12, cpuKerne: 0, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: ["profil", "guthaben"],
   nutzt: [],
   config: SpieleConfig,

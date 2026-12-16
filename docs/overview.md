@@ -2,7 +2,7 @@
 
 Bibliothek für Kundenseiten, Shops und Webapps: ein kleiner **Kernel** mit **Modulen** (je Kunde per `tenant.json` gewählt) und ein Frontend-Baukasten. Ziel ist, dass jeder Beispielkunde nur noch aus Kernel + Modulen läuft und die alten Skelette gelöscht werden ([Ziel](plan/ziel-kernel.md)).
 
-Stand 2026-12-16, nach Welle 1: 29 Module, davon 27 `live`, 2 `in-arbeit` (board, orte). Werte in [`katalog.json`](../katalog.json).
+Stand 2026-12-16, nach Welle 1b: 32 Module, alle `live` (neu: automation, bestellung, bewertungen; orte und board jetzt `live`). Offen: auftraege, mail-eingang, reklamation, Umstellung der Kunden. Werte in [`katalog.json`](../katalog.json).
 
 ## Loslegen
 
@@ -27,10 +27,10 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). A
 | `packages/core`, `payment`, `mail`, `betrieb` | Steckbrief-Schema; Stripe/Testkasse; alte Mails (abgelöst); Backup, Monitoring, Updates. | [core](../packages/core/AGENTS.md), [betrieb](../packages/betrieb/AGENTS.md) |
 | Module: Seiten | inhalte, medien, upload, virenscan, web-kit, studio, suche | [Specs](kernel/module/) |
 | Module: Kontakt | kontakt, newsletter, support, benachrichtigungen, chat | [Specs](kernel/module/) |
-| Module: Geld | zahlung, rechnungen, guthaben, katalog, mitglieder, belege | [Specs](kernel/module/) |
+| Module: Geld | zahlung, rechnungen, guthaben, katalog, bestellung, bewertungen, mitglieder, belege | [Specs](kernel/module/) |
 | Module: Termine | termine, kalender (beide `live`) | [Specs](kernel/module/) |
 | Module: Community | profil, moderation, board, matching, orgs, orte, spiele | [Specs](kernel/module/) |
-| Module: KI | llm, wissen (belege nutzt ebenfalls ein lokales Modell) | [wissen](kernel/module/wissen.md) |
+| Module: KI | llm, wissen, automation (Einstufen über den llm-Port; belege nutzt ebenfalls ein lokales Modell) | [wissen](kernel/module/wissen.md), [automation](kernel/module/automation.md) |
 | `skeletons/` | Alte Stacks S2 (Vite + Nest), S3 Shop, S4 Community; werden nach der Umstellung gelöscht. | [u04](kernel/umstellung/u04-s1-aufraeumen.md) |
 | `clients/` | 9 Beispielkunden, nur Daten (`client.json`, `tenant.json`/`site.json`, Szene, Logo). | [Regeln](../AGENTS.md) |
 | `bin/` | `mylib.mjs` (alte Stacks), `kernel-start.mjs`, `messen*.mjs`, `katalog.mjs`, Backup-/Update-Skripte. | [starten](starten.md) |
@@ -40,8 +40,9 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). A
 
 - **Eine Postgres-Instanz pro Kunde und pro Testlauf:** Modul-Rollen heißen wie das Modul und gelten instanzweit. → [Kernel DB](../packages/kernel/AGENTS.md#db-srcdb-db)
 - **pgvector und PostGIS** kommen nicht über den Migrator, sondern einmal als Superuser per `sql/superuser.sql`. → [Kernel DB](../packages/kernel/AGENTS.md#db-srcdb-db)
-- **orte braucht PostGIS**, die Test-Instanz braucht pgvector und PostGIS (lokal `localhost/mylib-test-pg:16`); ohne PostGIS scheitern DB-Tests und `messen` für orte. → [N-orte](plan/status/N-orte.md)
-- **`npm run messen` löscht `messen_*`-Datenbanken:** nur gegen eine Test-Postgres laufen lassen. → [README](../README.md#aufbau)
+- **orte braucht PostGIS** (GPL, freigegebene Ausnahme nur als DB-Extension), die Test-Instanz braucht pgvector und PostGIS (lokal `localhost/mylib-test-pg:16`); ohne PostGIS scheitern DB-Tests und `messen` für orte. → [Testumgebung](plan/ziel-kernel.md#testumgebung)
+- **`npm run messen` löscht `messen_*`-Datenbanken:** nur gegen eine Test-Postgres laufen lassen. Module mit Pflicht-Config oder Secret brauchen einen Messwert in `KONFIG`/`SECRETS` in `bin/messen.mjs`, und jedes Manifest braucht ein `bedarf`-Objekt, sonst brechen `messen` und `katalog` ab. → [README](../README.md#aufbau)
+- **Events tragen nur IDs:** wer Text braucht, holt ihn per Port (automation: `automation.ausloesen` statt Hörer auf mail-eingang, sonst Zyklus). → [automation](kernel/module/automation.md)
 - **Kein Modul importiert ein anderes** (Strukturtest); Austausch nur über Port, Event oder Snapshot. → [Regeln](kernel/manifest.md#regeln)
 - **Saos-Werte bleiben `null`** (Preise, Schwellen, Fristen, Bankformate), nie erfinden. → [Entscheidungen](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
 - **CI läuft nicht** (Actions-Abrechnung): geprüft wird lokal, Beleg im PR. → [Ziel](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)

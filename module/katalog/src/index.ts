@@ -595,7 +595,7 @@ export default defineModul({
   zweck: "Produkte, Varianten, Bilder, Preise und CSV-Import.",
   status: "live",
   // Noch nicht gemessen (null): `npm run messen` trägt die Werte ein.
-  bedarf: { ramMb: 14, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
+  bedarf: { ramMb: 14, cpuKerne: 0.4, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: ["medien"],
   nutzt: [],
   config: KatalogConfig,

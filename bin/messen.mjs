@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { zuwachsRamMb, zuwachsCpuKerne, maschinenName, ersetzeBedarf } from "./messen-lib.mjs";
 
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -78,7 +79,12 @@ const KONFIG = (fk, dir) => ({
   termine: { slotMinuten: 30, ressourcen: [{ id: "r1", name: "Raum 1", oeffnung: ["DTSTART;TZID=Europe/Vienna:20270301T090000\nRRULE:FREQ=DAILY\nDURATION:PT8H"] }] },
   virenscan: { socket: fk.socket, meldenAn: "messung@example.invalid" },
   zahlung: { anbieter: "fake" },
+  // Nur Pflichtfelder fürs Starten, Messwerte, keine Kundenwerte (Saos-Werte bleiben null).
+  automation: { kategorien: [{ name: "messung_a" }, { name: "messung_b" }] },
+  bestellung: { gastCheckout: true },
 });
+/** Pflicht-Secrets der Module, nur für den Messlauf (zufällig je Lauf). */
+const SECRETS = { BESTELLUNG_LINK_SCHLUESSEL: randomBytes(32).toString("hex") };
 
 // ---- Last ----
 const agent = new Agent({ keepAlive: true, maxSockets: SZENARIO.gleichzeitig });
@@ -115,7 +121,7 @@ async function lauf(name, fk, dir) {
   const module = name ? kette(name) : [];
   const t = await testDb(`messen_${(name ?? "basis").replace(/-/g, "_")}`, module.map((m) => m.replace(/-/g, "_")));
   const kind = fork(join(wurzel, "bin", "messen-kind.mjs"), [], {
-    cwd: dir, env: { ...process.env, NODE_ENV: "development", MESSEN_KIND: JSON.stringify({ module, db: t.db, config: KONFIG(fk, dir), env: { OLLAMA_URL: fk.ollamaUrl} }) },
+    cwd: dir, env: { ...process.env, NODE_ENV: "development", MESSEN_KIND: JSON.stringify({ module, db: t.db, config: KONFIG(fk, dir), env: { OLLAMA_URL: fk.ollamaUrl, ...SECRETS } }) },
     stdio: ["ignore", "ignore", "inherit", "ipc"],
   });
   const naechste = (art, fristMs = 120_000) => new Promise((ok, nein) => {

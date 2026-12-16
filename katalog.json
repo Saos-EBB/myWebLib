@@ -1,5 +1,22 @@
 [
   {
+    "id": "automation",
+    "name": "automation",
+    "beschreibung": "Motor für Auslöser → Einstufen → Erzeugen → Aktion, mit Feedback-Schleife (Korrektur = Label, Bench entscheidet).",
+    "abhaengigkeiten": [
+      "llm"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 12,
+      "cpuKerne": 0,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
     "id": "belege",
     "name": "belege",
     "beschreibung": "Rechnungsdaten aus Belegen: E-Rechnung (ZUGFeRD/XRechnung) und PDF-Text per lokalem Modell, Plausi, Prüfliste, CSV-Export.",
@@ -8,7 +25,7 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 54,
+      "ramMb": 55,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
@@ -32,8 +49,44 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 12,
-      "cpuKerne": 0.1,
+      "ramMb": 5,
+      "cpuKerne": 0,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "bestellung",
+    "name": "bestellung",
+    "beschreibung": "Warenkorb, Checkout (Gast und Konto), Rabattcodes, Bestellstatus, Versand.",
+    "abhaengigkeiten": [
+      "katalog",
+      "zahlung"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 25,
+      "cpuKerne": 0,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "bewertungen",
+    "name": "bewertungen",
+    "beschreibung": "Produktbewertungen mit Freigabe.",
+    "abhaengigkeiten": [
+      "katalog",
+      "bestellung"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 37,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -47,10 +100,10 @@
     "abhaengigkeiten": [
       "profil"
     ],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
-      "ramMb": 11,
-      "cpuKerne": 0.1,
+      "ramMb": 14,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -66,8 +119,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 21,
-      "cpuKerne": 0.1,
+      "ramMb": 24,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -82,7 +135,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 11,
-      "cpuKerne": 0.1,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -111,8 +164,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 10,
-      "cpuKerne": 0.1,
+      "ramMb": 11,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -129,7 +182,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 14,
-      "cpuKerne": 0.1,
+      "cpuKerne": 0.4,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -143,8 +196,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 10,
-      "cpuKerne": 0.1,
+      "ramMb": 17,
+      "cpuKerne": 0.4,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -158,8 +211,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 1,
-      "cpuKerne": 0.1,
+      "ramMb": 4,
+      "cpuKerne": 0.4,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -175,7 +228,7 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 19,
+      "ramMb": 23,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
@@ -190,7 +243,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 12,
+      "ramMb": 13,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
@@ -222,8 +275,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 4,
-      "cpuKerne": 0.1,
+      "ramMb": 6,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -237,8 +290,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 5,
-      "cpuKerne": 0.1,
+      "ramMb": 8,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -255,7 +308,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 4,
-      "cpuKerne": 0.1,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -269,12 +322,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": null,
-      "cpuKerne": null,
-      "diskMb": null,
+      "ramMb": 4,
+      "cpuKerne": 0,
+      "diskMb": 1,
       "gpu": false,
-      "gemessenAm": null,
-      "messMaschine": null
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -284,7 +337,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 3,
+      "ramMb": 2,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
@@ -299,8 +352,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 21,
-      "cpuKerne": 0.1,
+      "ramMb": 22,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -318,7 +371,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 12,
-      "cpuKerne": 0.1,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -335,7 +388,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 24,
-      "cpuKerne": 0.1,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -364,8 +417,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 3,
-      "cpuKerne": 0.1,
+      "ramMb": 4,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -394,8 +447,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 18,
-      "cpuKerne": 0.1,
+      "ramMb": 16,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -424,8 +477,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 2,
-      "cpuKerne": 0,
+      "ramMb": 1,
+      "cpuKerne": 0.2,
       "diskMb": 0,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -472,7 +525,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 20,
+      "ramMb": 25,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
