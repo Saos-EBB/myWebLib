@@ -447,6 +447,26 @@ const rabattAnsicht = (r: { id: string; code: string; prozent: number | null; be
   id: r.id, code: r.code, prozent: r.prozent, betragCent: r.betrag_cent, mindestwertCent: r.mindestwert_cent, maxNutzungen: r.max_nutzungen,
   gueltigBis: r.gueltig_bis ? r.gueltig_bis.toISOString() : null, aktiv: r.aktiv, ...(r.genutzt === undefined ? {} : { genutzt: Number(r.genutzt) }),
 });
+// Port `kauf_pruefen` (Vertrag von `bewertungen`, docs/kernel/verbindungen.md): hat dieser Käufer das Produkt gekauft und bezahlt?
+const KaufEin = z.object({
+  produktId: Uuid,
+  kaeufer: z.union([z.object({ konto: Uuid }).strict(), z.object({ token: z.string().min(1).max(200) }).strict()]),
+}).strict();
+const KaufAus = z.object({ bestellungId: Uuid.nullable() }).strict();
+/** Gekauft = bezahlt oder versendet (auch teilweise erstattet), nicht verfallen, nicht ganz erstattet, nicht gesperrt (S3 `SHOP_BOUGHT_STATUSES`). */
+async function kaufPruefen(ein: z.output<typeof KaufEin>, ctx: Ctx): Promise<z.output<typeof KaufAus>> {
+  const nachToken = "token" in ein.kaeufer;
+  // Unbekanntes, falsches oder abgelaufenes Token ist kein Fehler, sondern „kein Kauf“.
+  const wer = "token" in ein.kaeufer ? pruefeToken(schluessel(ctx), ein.kaeufer.token) : ein.kaeufer.konto;
+  if (!wer) return { bestellungId: null };
+  const { rows } = await db(ctx).tx(null, (c) => c.query<{ id: string }>(
+    `SELECT b.id FROM bestellungen b
+      WHERE ${nachToken ? "b.id" : "b.nutzer_id"} = $1 AND b.status IN ('bezahlt', 'versendet') AND b.gesperrt_am IS NULL
+        AND EXISTS (SELECT 1 FROM positionen p WHERE p.bestellung_id = b.id AND p.produkt_id = $2)
+      ORDER BY b.erstellt DESC, b.id DESC LIMIT 1`, [wer, ein.produktId]));
+  return { bestellungId: rows[0]?.id ?? null };
+}
+
 const RABATT_SPALTEN = "id, code, prozent, betrag_cent, mindestwert_cent, max_nutzungen, gueltig_bis, aktiv";
 
 export default defineModul({
@@ -497,6 +517,7 @@ export default defineModul({
       nachfassText: "Hello {name}, your order has not been paid yet. You can complete it with the link.",
     },
   },
+  ports: { kauf_pruefen: { ein: KaufEin, aus: KaufAus, fn: (ein: z.output<typeof KaufEin>, ctx) => kaufPruefen(ein, ctx as Ctx) } },
   events: {
     sendet: { "bestellung.aufgegeben": Aufgegeben, "bestellung.bezahlt": Bezahlt, "bestellung.versendet": Versendet, "bestellung.storniert": Storniert },
     hoert: {

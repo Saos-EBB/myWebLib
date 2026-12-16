@@ -1,0 +1,11 @@
+/* bewertungen: Block, Seite, Freigabe. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.bewertungen, .bewertungen-seite { max-width: var(--max); margin: var(--s4) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); display: grid; gap: var(--s3); }
+.bewertungen h2, .bewertungen-admin h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0; }
+.bewertungen-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.bewertungen-sterne { color: var(--accent); letter-spacing: var(--s1); }
+.bewertungen-meta, .bewertungen-hinweis { color: var(--text-soft); font-size: var(--fs-small); margin: 0; }
+.bewertungen-text { white-space: pre-line; margin: 0; }
+.bewertungen-formular { display: grid; gap: var(--s3); }
+.bewertungen-formular fieldset { border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s2) var(--s3); }
+.bewertungen-formular [role="radiogroup"] { display: flex; gap: var(--s3); }
+.bewertungen-aktionen { display: flex; gap: var(--s2); align-items: end; flex-wrap: wrap; margin-top: var(--s2); }

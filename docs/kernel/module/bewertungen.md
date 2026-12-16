@@ -6,7 +6,7 @@ Produktbewertungen mit Freigabe.
 
 ## Abhängigkeiten
 
-- braucht: `katalog`
+- braucht: `katalog`, `bestellung` (Käuferprüfung über den Port `bestellung.kauf_pruefen`, Vertrag in [verbindungen.md](../verbindungen.md))
 - nutzt, wenn aktiv: `moderation`
 - wird gebraucht von: –
 - Kernel-Dienste: `ctx.db`, `ctx.events`, `ctx.audit`
@@ -18,7 +18,7 @@ export default defineModul({
   name: 'bewertungen',
   version: '0.1.0',
   zweck: 'Produktbewertungen mit Freigabe.',
-  braucht: ['katalog'],
+  braucht: ['katalog', 'bestellung'],
   nutzt: ['moderation'],
   config: z.object({ /* Freigabe vor Anzeige an/aus */ }),
   rechte: ['bewertungen.freigeben'],
@@ -38,16 +38,19 @@ export default defineModul({
 ## Bringt mit
 
 **Routen**
-- GET /api/bewertungen/:produktId (öffentlich)
-- POST /api/bewertungen (Bestell-Token oder Konto)
+- GET /api/bewertungen/:produktId (öffentlich, nur freigegebene; mit Sitzung zusätzlich `meine`)
+- POST /api/bewertungen (Bestell-Token oder Konto; erneut bewerten überschreibt)
+- POST /api/bewertungen/eigene/loeschen (eigene Bewertung, Konto oder Bestell-Token)
+- GET /api/bewertungen/admin (offene oder freie, Recht `bewertungen.freigeben`)
 - POST /api/bewertungen/:id/freigeben
+- DELETE /api/bewertungen/:id?grund= (ablehnen oder entfernen, Recht `bewertungen.freigeben`)
 
 **Tabellen** (Schema `bewertungen`)
 - bewertungen
 
-**UI:** Bewertungs-Block auf Produktseite, Admin: Freigabe
+**UI:** Block `bewertungen.produkt` (für Seiten aus `inhalte`/`studio` und Kunden-Seiten in `packages/web`), Seite `/bewertungen/:produktId`, Admin `/admin/bewertungen`. Die SSR-Produktseite von `katalog` hat keinen Einhängepunkt (siehe Status-Datei, Offen)
 
-**Config (zod):** Freigabe vor Anzeige an/aus
+**Config (zod):** `freigabeVorAnzeige` (Standard `true`, Laufzeit-Feld), `bewertungenProStunde` (Standard 30)
 
 ## Personendaten
 
@@ -58,10 +61,10 @@ export default defineModul({
 ## Events
 
 Sendet:
-- `bewertungen.eingegangen` → `moderation`
+- `bewertungen.eingegangen { id, produktId, sterne, status }` (kein Text, kein Name, keine Käufer-ID). Kein Hörer: `moderation` hört es nicht (eine Meldung braucht einen Melder), die Freigabe passiert in `bewertungen`.
 
 Hört:
-–
+- `konto.geloescht` (löscht die Bewertungen des Kontos)
 
 ## Jobs und Secrets
 

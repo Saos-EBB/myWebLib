@@ -118,7 +118,7 @@ Weicht von der Skizze oben ab oder ergänzt sie (Details: `module/bestellung/AGE
 - Zusätzliches Secret `BESTELLUNG_LINK_SCHLUESSEL` (HMAC für den Bestell-Link, signiert und ablaufend, ohne Token in der DB). Der Link ist eine mehrfach nutzbare Ansicht, kein Einmal-Token.
 - Routen: statt `GET /api/bestellung/:token` ein `POST /api/bestellung/ansehen { token }` (der Kernel schreibt den Pfad bei Fehlern ins Log). Dazu `POST /vorschau`, `POST /bezahlen`, `GET /admin/:id` und die Rabatt-Verwaltung `GET|POST /rabatte`, `PUT /rabatte/:id`.
 - `bestellung.aufgegeben` wird beim Zahlungseingang gesendet, nicht beim Checkout (`katalog` bucht den Bestand und bucht bei `storniert` nicht zurück). Zwischen Checkout und Zahlung gibt es keine Reservierung.
-- Port `zahlung.starten` kommt aus `zahlung` (Vorschritt, Eingabe mit `waehrung`). `bestellung` hat selbst keine Ports.
+- Port `zahlung.starten` kommt aus `zahlung` (Vorschritt, Eingabe mit `waehrung`). `bestellung` bietet den Port `kauf_pruefen` an (nachgetragen mit N-bewertungen, Vertrag in [verbindungen.md](../verbindungen.md)).
 - Zusätzliche Tabellen `uebergaenge` (Statusautomat in der DB) und `erstattungen`; Status `verfallen` und `erstattet` zusätzlich zu den Event-Namen.
 - Nicht gebaut: S3-Risikoprüfung (`shop-risk`) und Reservierung mit späterer Annahme, Kontosperre und Fälle (`reklamation`), Status „zugestellt“, Admin-Storno mit Erstattung (läuft über `POST /api/zahlung/:id/erstatten`), „Meine Bestellungen“, serverseitiger Warenkorb, Pfand, Lieferländer, Gratisbestellungen (Gesamt 0), Altcha, Löschjob nach der Aufbewahrungsfrist, PR-Schritt 5 (Ersatz der S2-Gastkasse und des S3-Checkouts gehört zu U-s2/U-s3).
 

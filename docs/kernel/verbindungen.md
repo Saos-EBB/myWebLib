@@ -15,7 +15,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`zahlung`](module/zahlung.md) | Verkaufen | 1 | – | – | `zahlung.eingegangen`, `zahlung.fehlgeschlagen`, `zahlung.erstattet`, `zahlung.abo_geaendert` | `reklamation.erstattung_angefordert` |
 | [`rechnungen`](module/rechnungen.md) | Verkaufen | 1 | – | – | `rechnungen.erstellt` | `bestellung.bezahlt`, `auftraege.abgeschlossen` |
 | [`reklamation`](module/reklamation.md) | Verkaufen | 4 | `bestellung` | `medien` | `reklamation.eroeffnet`, `reklamation.erstattung_angefordert` | `zahlung.erstattet` |
-| [`bewertungen`](module/bewertungen.md) | Verkaufen | 3 | `katalog` | `moderation` | `bewertungen.eingegangen` | – |
+| [`bewertungen`](module/bewertungen.md) | Verkaufen | 3 | `katalog`, `bestellung` | `moderation` | `bewertungen.eingegangen` | – |
 | [`guthaben`](module/guthaben.md) | Verkaufen | 1 | – | `zahlung` | `guthaben.gebucht` | `zahlung.eingegangen` |
 | [`profil`](module/profil.md) | Community | 1 | – | `medien`, `orte` | `profil.geaendert` | `konto.geloescht` |
 | [`chat`](module/chat.md) | Community | 2 | `profil` | `moderation`, `medien` | `chat.nachricht_gesendet`, `chat.gemeldet` | `konto.geloescht`, `moderation.gesperrt`, `moderation.entsperrt`, `profil.geaendert`, `medien.hochgeladen`, `medien.geloescht` |
@@ -23,7 +23,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`matching`](module/matching.md) | Community | 2 | `profil` | `orte` | `matching.treffer` | `konto.geloescht`, `moderation.gesperrt`, `moderation.entsperrt`, `profil.geaendert` |
 | [`board`](module/board.md) | Community | 2 | `profil` | `moderation`, `orte` | `board.antwort`, `board.gemeldet` | `konto.geloescht`, `profil.geaendert`, `moderation.gesperrt`, `moderation.entsperrt` |
 | [`orgs`](module/orgs.md) | Community | 1 | `profil` | – | `orgs.mitglied_hinzugefuegt` | `konto.geloescht`, `profil.geaendert` |
-| [`moderation`](module/moderation.md) | Community | 1 | – | – | `moderation.gesperrt` | `chat.gemeldet`, `board.gemeldet`, `bewertungen.eingegangen` |
+| [`moderation`](module/moderation.md) | Community | 1 | – | – | `moderation.gesperrt` | `chat.gemeldet`, `board.gemeldet` |
 | [`support`](module/support.md) | Community | 1 | – | – | `support.antwort` | `konto.geloescht` |
 | [`orte`](module/orte.md) | Community | 1 | – | – | – | – |
 | [`spiele`](module/spiele.md) | Community | 2 | `profil`, `guthaben` | – | `spiele.badge_verliehen`, `spiele.beef_angefragt`, `spiele.beef_angenommen`, `spiele.beef_beendet` | `konto.geloescht`, `profil.geaendert` |
@@ -91,6 +91,7 @@ graph LR
   bestellung --> reklamation
   medien -.-> reklamation
   katalog --> bewertungen
+  bestellung --> bewertungen
   moderation -.-> bewertungen
   zahlung -.-> guthaben
   medien -.-> profil
@@ -137,7 +138,7 @@ graph LR
 | `rechnungen.erstellt` | `rechnungen` | – |
 | `reklamation.eroeffnet` | `reklamation` | – |
 | `reklamation.erstattung_angefordert` | `reklamation` | `zahlung` |
-| `bewertungen.eingegangen` | `bewertungen` | `moderation` |
+| `bewertungen.eingegangen` | `bewertungen` | – (Freigabe läuft in `bewertungen` selbst, eine Meldung braucht einen Melder) |
 | `guthaben.gebucht` | `guthaben` | – |
 | `profil.geaendert` | `profil` | `chat`, `orgs`, `spiele`, `matching` |
 | `chat.nachricht_gesendet` | `chat` | `benachrichtigungen` |
@@ -173,9 +174,10 @@ Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet 
 - `guthaben.abbuchen` (gebaut, mit `guthaben.gutschreiben`)
 - `kalender.verfuegbar` (gebaut, F-kalender; Nutzer: `auftraege`)
 - `katalog.preis` (gebaut, siehe unten)
+- `bestellung.kauf_pruefen` (gebaut, Vertrag von `bewertungen`, siehe unten; Nutzer: `bewertungen`)
 - `llm.einstufen` (gebaut, mit `llm.erzeugen`; Nutzer: `automation`)
 - `moderation.gruende` (gebaut, Nutzer: `board`)
-- `moderation.text_pruefen`
+- `moderation.text_pruefen` (gebaut, Nutzer: `bewertungen`; Wortliste `null` = nie ein Treffer)
 - `orte.im_umkreis` (gebaut: Eingabe `{ punkt: { ortId } | { lat, lng }, km, max }`, Ausgabe `[{ ortId, name, entfernung }]` nur in Stufen)
 - `profil.snapshot`
 - `<quelle>.suchindex` (Quellen für `suche`: Seiten, später Produkte und Beiträge; gebaut für `inhalte`, Vertrag in `module/suche/AGENTS.md`)
@@ -186,3 +188,9 @@ Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet 
 - Event `bestellung.aufgegeben` (Hörer `katalog`, bucht den Bestand ab): `{ id: uuid, positionen: [{ produktId: uuid, variantenId: uuid | null, menge: int ≥ 1 }] }`, `id` = Bestellung (macht die Zustellung idempotent). `bestellung` muss es genau so senden; weitere Felder werden ignoriert. Gebaut (N-bestellung): `bestellung` sendet es beim Zahlungseingang (nicht beim Checkout), weil `katalog` bei `storniert` nicht zurückbucht.
 - Event `bestellung.bezahlt` (Hörer `rechnungen`): Vertrag `BestellungBezahlt` aus `module/rechnungen`; gebaut: Rabatt anteilig auf die Positionen verteilt (Position mit nicht teilbarem Anteil in zwei Zeilen), Versand als eigene Position `Versand: <Name>` mit dem Steuersatz der Versandart, `datum` = Zahlungstag in Wiener Zeit, `Σ Zeilen = gesamt_cent`.
 - Port `katalog.preis` (statt `katalog.preis(variantenId)` mit einer Liste, damit der Checkout eine Abfrage macht): Eingabe `{ positionen: [{ produktId, variantenId | null }] }` (1–100, `strict`: ein mitgeschickter Preis ist ein Fehler), Ausgabe `{ waehrung, positionen: [{ produktId, variantenId, sku, titel, variantenLabel, preisCent, steuersatz, bestand, lieferbar }] }`. Eine Position, die nicht kaufbar ist (unbekannt, inaktiv, Variante fehlt oder gehört zu einem anderen Produkt), wirft einen Fehler mit `code: "katalog.nicht_verfuegbar"` und `index`. Solange `waehrung` oder `steuersaetze` in der Config fehlen, wirft der Port.
+
+### Verträge, die `bewertungen` festlegt
+
+- Port `bestellung.kauf_pruefen` (gebaut in `module/bestellung`). Eingabe `{ produktId: uuid, kaeufer: { konto: uuid } | { token: string } }` (`strict`, `token` = Gast-Link-Token von `bestellung`, 1–200 Zeichen), Ausgabe `{ bestellungId: uuid | null }`: die jüngste Bestellung des Käufers mit diesem Produkt, die bezahlt und nicht ganz storniert oder erstattet ist (S3 `SHOP_BOUGHT_STATUSES`: `approved`, `fulfilled`, `partially_refunded`; in `bestellung`: Status `bezahlt` oder `versendet`, auch teilweise erstattet, nicht gesperrt), sonst `null`. Ein unbekanntes, falsches oder abgelaufenes Token ist `null`, kein Fehler. Der Port prüft keine Nutzerrechte; `bewertungen` gibt für `konto` nur die ID der eigenen Sitzung weiter.
+- Das Event `bestellung.aufgegeben` taugt dafür nicht (kein Käufer, kein Token; ein Gast-Token gehört nicht in ein Event), darum ein Port statt eines Snapshots.
+- Port `moderation.text_pruefen` (`{ text ≤ 5000 }` → `{ treffer: boolean }`, gebaut in `moderation`): `bewertungen` ruft ihn nur, wenn `moderation` aktiv ist und ein Text da ist.

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { Antwort, defineModul, HttpFehler, type ModulKontext } from "@mylib/kernel";
 import type { PoolClient } from "pg";
+import { wortTreffer } from "./wortfilter";
 
 /**
  * Modul `moderation` (Handoff docs/kernel/module/moderation.md): Meldungen (Schritt 1), Sperren und Auto-Sperre (Schritt 2).
@@ -19,6 +20,8 @@ export const ModerationConfig = z.object({
   /** Höchstens so viele Meldungen pro Person in 24 Stunden. */
   meldungenProTag: z.number().int().positive().default(20),
   /** Ab so vielen verschiedenen Meldern mit offener Meldung automatisch auf Zeit sperren. Ohne Angabe aus. */
+  /** Wörter für `text_pruefen`. `null` = kein Filter (die Liste legt Saos fest, es gibt keine eingebaute). */
+  wortliste: z.array(z.string().trim().min(2).max(40)).max(5000).nullable().default(null),
   autoSperre: z.object({ schwelle: z.number().int().min(2), stunden: z.number().int().positive().default(72) }).strict().optional(),
 }).strict();
 export type ModerationConfig = z.output<typeof ModerationConfig>;
@@ -123,6 +126,8 @@ export default defineModul({
   // Für Module, die melden lassen (board): Gründe holen und wissen, dass moderation aktiv ist. Prüft keine Rechte.
   ports: {
     gruende: { ein: z.object({}).strict(), aus: z.object({ gruende: z.array(z.string()) }).strict(), fn: (_e, ctx) => ({ gruende: ctx.config.gruende }) },
+    // Für Module mit Nutzertext (bewertungen): Treffer ja/nein, nie welches Wort. Ohne `wortliste` nie ein Treffer.
+    text_pruefen: { ein: z.object({ text: z.string().max(5000) }).strict(), aus: z.object({ treffer: z.boolean() }).strict(), fn: (e, ctx) => ({ treffer: wortTreffer(e.text, ctx.config.wortliste) }) },
   },
   jobs: {
     "alte-meldungen-loeschen": {

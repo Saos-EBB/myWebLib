@@ -643,6 +643,40 @@ describe("bestellung gegen Postgres", { skip }, () => {
     assert.equal((await api(`/api/bestellung/${tokenVon(b.link)}`)).status, 404);
   });
 
+  test("Port kauf_pruefen (Vertrag bewertungen): bezahlt mit Position → jüngste ID; unbezahlt, ganz erstattet, gesperrt, fremdes Produkt, unbekanntes Token → null; Zusatzfeld → PortFehler", async () => {
+    const kauf = (kaeufer: unknown, produktId = P(1), extra: Record<string, unknown> = {}): Promise<{ bestellungId: string | null }> =>
+      (k.module.find((m) => m.manifest.name === "hoerer")!.kontext as any).ports.bestellung.kauf_pruefen({ produktId, kaeufer, ...extra });
+    const gast = await bestelle();
+    const token = tokenVon(gast.link);
+    assert.deepEqual(await kauf({ token }), { bestellungId: null }, "unbezahlt");
+    await eingegangen(gast.id, await gesamt(gast.id));
+    assert.deepEqual(await kauf({ token }), { bestellungId: gast.id });
+    assert.deepEqual(await kauf({ token }, P(2)), { bestellungId: null }, "fremdes Produkt");
+    for (const falsch of ["abc", baueToken("z".repeat(40), gast.id, tagVon(new Date()) + 5), baueToken(SECRET, gast.id, tagVon(new Date()) - 1)]) {
+      assert.deepEqual(await kauf({ token: falsch }), { bestellungId: null });
+    }
+    // Konto: die jüngste bezahlte Bestellung; offene zählt nicht
+    const alt = await bestelle({}, { wer: "kundin" });
+    await eingegangen(alt.id, await gesamt(alt.id));
+    const neu = await bestelle({}, { wer: "kundin" });
+    await eingegangen(neu.id, await gesamt(neu.id));
+    await bestelle({}, { wer: "kundin" });
+    assert.deepEqual(await kauf({ konto: KUNDIN }), { bestellungId: neu.id });
+    assert.deepEqual(await kauf({ konto: ANDERE }), { bestellungId: null });
+    // ganz erstattet zählt nicht, versendet schon
+    await hoeren("zahlung.erstattet", { zahlungId: U(7), referenz: `bestellung:${neu.id}`, erstattungId: U(6001), betragCent: await gesamt(neu.id), waehrung: "EUR" });
+    assert.deepEqual(await kauf({ konto: KUNDIN }), { bestellungId: alt.id });
+    assert.equal((await api(`/api/bestellung/${alt.id}/versendet`, "POST", {}, { wer: "verwalter" })).status, 200);
+    assert.deepEqual(await kauf({ konto: KUNDIN }), { bestellungId: alt.id });
+    // gesperrt (DSGVO) zählt nicht
+    await admin(`UPDATE bestellung.bestellungen SET gesperrt_am = now() WHERE id = '${gast.id}'`, DB);
+    assert.deepEqual(await kauf({ token }), { bestellungId: null });
+    const PortFehler = (await import("@mylib/kernel")).PortFehler;
+    await assert.rejects(kauf({ token }, P(1), { extra: 1 }), PortFehler);
+    await assert.rejects(kauf({ konto: KUNDIN, token }), PortFehler);
+    await assert.rejects(kauf({ konto: "keine-uuid" }), PortFehler);
+  });
+
   test("Rechte: Admin-Routen anonym 401, ohne Recht 403; gastCheckout=false: anonym 401, angemeldet legt nutzer_id an", async () => {
     const id = (await bestelle()).id;
     for (const [m, p, body] of [["GET", "/api/bestellung"], ["GET", `/api/bestellung/admin/${id}`], ["POST", `/api/bestellung/${id}/versendet`, {}], ["GET", "/api/bestellung/rabatte"]] as const) {
