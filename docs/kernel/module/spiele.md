@@ -1,5 +1,7 @@
 # Modul `spiele`
 
+**Stand: gebaut (`module/spiele`, Plan [N-spiele](../../plan/status/N-spiele.md)).** Der Abschnitt „Manifest (Entwurf)“ unten ist der ursprüngliche Entwurf; was gebaut ist, steht in `module/spiele/AGENTS.md`. Abweichungen vom Entwurf: Rechte `spiele.moderieren`; Events zusätzlich `spiele.beef_angefragt`, `spiele.beef_angenommen`, `spiele.beef_beendet`; Hörer zusätzlich `profil.geaendert` (Anzeigename-Snapshot); Jobs `beef-fristen` und `einsatz-abgleich` (Jobnamen nur `a-z0-9-`); Tabellen `profile`, `beefs`, `beef_stimmen`, `beef_kommentare`, `beef_spiele`, `badges`, `zaehne`, `ketten`, `exil`, `auszahlungen`; Ports `guthaben.abbuchen`/`guthaben.gutschreiben` (neu in `guthaben`). Geldwerte (`einsatz`, `aufteilung`, `kommentarBonus`) sind `null`, `wetten` ist aus (rechtlich offen).
+
 Gruppe: Community · Bauwelle 2 · Beleg: Nachr. 41 (#21): „der Rest ist Spielerei und kommt nach spiele“
 
 Spielerei: Beef, Teeth, Badges.
@@ -9,7 +11,7 @@ Spielerei: Beef, Teeth, Badges.
 - braucht: `profil`, `guthaben`
 - nutzt, wenn aktiv: –
 - wird gebraucht von: –
-- Kernel-Dienste: `ctx.db`, `ctx.events`, `ctx.audit`
+- Kernel-Dienste: `ctx.db`, `ctx.events`, `ctx.audit`, `ctx.ports.guthaben`, `ctx.echtzeit`, `ctx.einstellungen`
 
 ## Manifest (Entwurf)
 
@@ -67,7 +69,7 @@ Hört:
 
 ## Jobs und Secrets
 
-- Jobs: –
+- Jobs: `beef-fristen` (jede Minute), `einsatz-abgleich` (alle 5 Minuten)
 - Secrets: –
 
 ## Quelle heute

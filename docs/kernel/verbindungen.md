@@ -26,7 +26,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`moderation`](module/moderation.md) | Community | 1 | – | – | `moderation.gesperrt` | `chat.gemeldet`, `board.gemeldet`, `bewertungen.eingegangen` |
 | [`support`](module/support.md) | Community | 1 | – | – | `support.antwort` | `konto.geloescht` |
 | [`orte`](module/orte.md) | Community | 1 | – | – | – | – |
-| [`spiele`](module/spiele.md) | Community | 2 | `profil`, `guthaben` | – | `spiele.badge_verliehen` | `konto.geloescht` |
+| [`spiele`](module/spiele.md) | Community | 2 | `profil`, `guthaben` | – | `spiele.badge_verliehen`, `spiele.beef_angefragt`, `spiele.beef_angenommen`, `spiele.beef_beendet` | `konto.geloescht`, `profil.geaendert` |
 | [`medien`](module/medien.md) | Arbeit und Automatisierung | 1 | – | – | `medien.hochgeladen` | `konto.geloescht` |
 | [`llm`](module/llm.md) | Arbeit und Automatisierung | 1 | – | – | `llm.missbrauch_verdacht` | – |
 | [`automation`](module/automation.md) | Arbeit und Automatisierung | 2 | `llm` | – | `automation.eingestuft`, `automation.aktion` | `mail-eingang.eingegangen`, `kontakt.anfrage_eingegangen` |
@@ -138,7 +138,7 @@ graph LR
 | `reklamation.erstattung_angefordert` | `reklamation` | `zahlung` |
 | `bewertungen.eingegangen` | `bewertungen` | `moderation` |
 | `guthaben.gebucht` | `guthaben` | – |
-| `profil.geaendert` | `profil` | `chat`, `orgs` |
+| `profil.geaendert` | `profil` | `chat`, `orgs`, `spiele` |
 | `chat.nachricht_gesendet` | `chat` | `benachrichtigungen` |
 | `chat.gemeldet` | `chat` | `moderation` |
 | `matching.treffer` | `matching` | `benachrichtigungen` |
@@ -148,6 +148,9 @@ graph LR
 | `moderation.gesperrt` | `moderation` | `chat`, `matching` |
 | `support.antwort` | `support` | `benachrichtigungen` |
 | `spiele.badge_verliehen` | `spiele` | – |
+| `spiele.beef_angefragt` | `spiele` | – |
+| `spiele.beef_angenommen` | `spiele` | – |
+| `spiele.beef_beendet` | `spiele` | – |
 | `medien.hochgeladen` | `medien` | `profil`, `katalog`, `chat` |
 | `llm.missbrauch_verdacht` | `llm` | – |
 | `automation.eingestuft` | `automation` | `auftraege` |
@@ -163,9 +166,9 @@ graph LR
 
 ## Ports (synchron)
 
-Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP), `upload.lesen`, `rechnungen.offen_anlegen` (A4r, Nutzer: `mitglieder`) und `orte.im_umkreis` (N-orte); bisher in den Handoffs genannt:
+Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP), `upload.lesen`, `rechnungen.offen_anlegen` (A4r, Nutzer: `mitglieder`), `orte.im_umkreis` (N-orte) sowie `guthaben.abbuchen` und `guthaben.gutschreiben` (Nutzer: `spiele`); bisher in den Handoffs genannt:
 
-- `guthaben.abbuchen`
+- `guthaben.abbuchen` (gebaut, mit `guthaben.gutschreiben`)
 - `kalender.verfuegbar`
 - `katalog.preis` (gebaut, siehe unten)
 - `llm.einstufen`

@@ -78,10 +78,39 @@ export async function buche(ctx: Ctx, eingabe: Buchung, c?: PoolClient): Promise
   return c ? lauf(c) : db(ctx).tx(null, lauf);
 }
 
-/** Bucht `betrag` (positiv) ab. Wird zum Port `guthaben.abbuchen`, sobald Ports entschieden sind. */
+/** Bucht `betrag` (positiv) ab. Auch als Port `guthaben.abbuchen` (Ergebnis statt Exception). */
 export async function abbuchen(ctx: Ctx, userId: string, betrag: number, referenz: string, c?: PoolClient): Promise<Gebucht> {
   if (!Number.isInteger(betrag) || betrag <= 0) throw new Error("betrag muss eine positive ganze Zahl sein");
   return buche(ctx, { userId, betrag: -betrag, art: "abbuchung", referenz }, c);
+}
+
+/** Port-Eingabe von `abbuchen` und `gutschreiben`: Betrag immer positiv, die Richtung gibt der Port vor. */
+const PortEin = z.object({
+  userId: z.uuid(),
+  betrag: z.number().int().positive().max(1_000_000_000),
+  /** Idempotenzschlüssel; Module nehmen ihren Namen als Präfix, z. B. `spiele:beef:<id>:eroeffnen:<user>`. */
+  referenz: z.string().min(1).max(200),
+  grund: z.string().max(500).optional(),
+}).strict();
+const PortAus = z.union([
+  z.object({ ok: z.literal(true), buchungId: z.uuid(), stand: z.number().int(), neu: z.boolean() }),
+  z.object({ ok: z.literal(false), fehler: z.enum(["nicht_genug", "referenz_belegt", "gesperrt"]) }),
+]);
+
+/** Port: bucht und meldet Fehler als Ergebnis. Eine gesperrte Person (Art. 17) bekommt keine neue Buchung; Wiederholung mit gleicher Referenz liefert die vorhandene. */
+async function portBuchen(ctx: Ctx, ein: z.output<typeof PortEin>, art: "gutschrift" | "abbuchung") {
+  try {
+    const sperre = await db(ctx).tx(null, async (c) => {
+      if ((await c.query("SELECT 1 FROM buchungen WHERE referenz = $1", [ein.referenz])).rowCount) return false;
+      return !!(await c.query("SELECT 1 FROM sperren WHERE user_id = $1", [ein.userId])).rowCount;
+    });
+    if (sperre) return { ok: false as const, fehler: "gesperrt" as const };
+    const g = await buche(ctx, { userId: ein.userId, betrag: art === "abbuchung" ? -ein.betrag : ein.betrag, art, referenz: ein.referenz, grund: ein.grund });
+    return { ok: true as const, buchungId: g.buchungId, stand: g.stand, neu: g.neu };
+  } catch (e) {
+    if (e instanceof GuthabenFehler) return { ok: false as const, fehler: e.code };
+    throw e;
+  }
 }
 
 export async function stand(ctx: Ctx, userId: string, c?: PoolClient): Promise<number> {
@@ -144,6 +173,11 @@ export default defineModul({
   ],
   migrationen: join(__dirname, "..", "sql"),
   ui: {},
+  ports: {
+    // Buchen für andere Module (spiele …). Fehler sind Ergebnis, nicht Exception; gleiche Referenz = dieselbe Buchung.
+    abbuchen: { ein: PortEin, aus: PortAus, fn: (ein: z.output<typeof PortEin>, ctx: Ctx) => portBuchen(ctx, ein, "abbuchung") },
+    gutschreiben: { ein: PortEin, aus: PortAus, fn: (ein: z.output<typeof PortEin>, ctx: Ctx) => portBuchen(ctx, ein, "gutschrift") },
+  },
   events: {
     sendet: {
       "guthaben.gebucht": z.object({ buchungId: z.uuid(), userId: z.uuid(), betrag: z.number().int(), stand: z.number().int(), art: z.string(), referenz: z.string() }).strict(),

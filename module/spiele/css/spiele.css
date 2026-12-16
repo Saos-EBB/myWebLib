@@ -1,0 +1,19 @@
+/* spiele: Arena, Beef-Detail, Spielflächen, Trophäen. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.spiele-arena, .spiele-detail, .spiele-trophaeen, .spiele-freigabe { max-width: var(--max); margin: var(--s5) auto; display: grid; gap: var(--s4); color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.spiele-arena h1, .spiele-detail h1, .spiele-trophaeen h1, .spiele-freigabe h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0; }
+.spiele-block h2, .spiele-neu h2, .spiele-spiel h2, .spiele-wette h2 { margin: 0 0 var(--s2); }
+.spiele-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.spiele-zeile { display: grid; gap: var(--s1); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--s1); }
+.spiele-zeile a { color: var(--accent); }
+.spiele-tldr { font-style: italic; }
+.spiele-meta, .spiele-hinweis { color: var(--text-soft); font-size: var(--fs-small); }
+.spiele-aktionen, .spiele-knoepfe { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.spiele-neu form, .spiele-wette form { display: grid; gap: var(--s3); margin-bottom: var(--s3); }
+.spiele-neu select { padding: var(--s2); }
+.spiele-wette fieldset { border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s2) var(--s3); display: grid; gap: var(--s1); }
+.spiele-brett { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s1); max-width: 18rem; }
+.spiele-feld { aspect-ratio: 1; font-size: var(--fs-h2); font-family: var(--font-display); background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--s1); cursor: pointer; }
+.spiele-feld:disabled { cursor: default; }
+.spiele-feld:focus-visible { outline: 2px solid var(--accent); outline-offset: var(--s1); }
+.spiele-tipps { display: grid; gap: var(--s1); padding-left: var(--s4); }
+.spiele-reaktion p { font-size: var(--fs-h2); font-family: var(--font-display); }

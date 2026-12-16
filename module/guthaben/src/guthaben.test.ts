@@ -87,6 +87,31 @@ describe("guthaben gegen Postgres", { skip }, () => {
     assert.equal(r.rows[0].n, 0);
   });
 
+  test("Ports abbuchen/gutschreiben: Ergebnis statt Exception, gleiche Referenz = eine Buchung", async () => {
+    const ports = guthaben.ports!;
+    const ruf = async (name: string, ein: unknown) => {
+      const e = ports[name]!.ein.parse(ein);
+      return ports[name]!.aus.parse(await ports[name]!.fn(e, ctx));
+    };
+    const P = "00000000-0000-4000-8000-00000000d004";
+    assert.deepEqual(await ruf("abbuchen", { userId: P, betrag: 5, referenz: "spiele:t:1" }), { ok: false, fehler: "nicht_genug" });
+    const g = await ruf("gutschreiben", { userId: P, betrag: 50, referenz: "spiele:t:2", grund: "Test" }) as any;
+    assert.deepEqual([g.ok, g.stand, g.neu], [true, 50, true]);
+    const a1 = await ruf("abbuchen", { userId: P, betrag: 20, referenz: "spiele:t:3" }) as any;
+    const a2 = await ruf("abbuchen", { userId: P, betrag: 20, referenz: "spiele:t:3" }) as any;
+    assert.deepEqual([a1.ok, a1.stand, a1.neu, a2.ok, a2.stand, a2.neu, a2.buchungId], [true, 30, true, true, 30, false, a1.buchungId]);
+    assert.deepEqual(await ruf("abbuchen", { userId: ANNA, betrag: 20, referenz: "spiele:t:3" }), { ok: false, fehler: "referenz_belegt" });
+    assert.equal(await stand(ctx, P), 30);
+    const n = await admin(`SELECT count(*)::int AS n FROM guthaben.buchungen WHERE referenz LIKE 'spiele:t:%'`, DB);
+    assert.equal(n.rows[0].n, 2);
+    assert.throws(() => ports.abbuchen!.ein.parse({ userId: P, betrag: 0, referenz: "x" }));
+    assert.throws(() => ports.abbuchen!.ein.parse({ userId: P, betrag: -3, referenz: "x" }));
+    // gesperrte Person (Art. 17): keine Buchung mehr
+    await guthaben.loeschen!(P, ctx as any);
+    assert.deepEqual(await ruf("abbuchen", { userId: P, betrag: 1, referenz: "spiele:t:4" }), { ok: false, fehler: "gesperrt" });
+    assert.deepEqual(await ruf("gutschreiben", { userId: P, betrag: 1, referenz: "spiele:t:5" }), { ok: false, fehler: "gesperrt" });
+  });
+
   test("50 parallele Abbuchungen auf 20: genau 20 gelingen, Stand 0, Ledger stimmt", async () => {
     await buche(ctx, { userId: BEN, betrag: 20, art: "gutschrift", referenz: "b-start" });
     const rs = await Promise.allSettled(Array.from({ length: 50 }, (_, i) => abbuchen(ctx, BEN, 1, `par-${i}`)));
