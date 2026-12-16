@@ -25,7 +25,7 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 55,
+      "ramMb": 63,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
@@ -67,7 +67,7 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 25,
+      "ramMb": 40,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
@@ -85,7 +85,7 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 37,
+      "ramMb": 42,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
@@ -119,8 +119,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 24,
-      "cpuKerne": 0,
+      "ramMb": 32,
+      "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -134,8 +134,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 11,
-      "cpuKerne": 0,
+      "ramMb": 14,
+      "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -164,7 +164,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 11,
+      "ramMb": 15,
       "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
@@ -181,8 +181,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 14,
-      "cpuKerne": 0.4,
+      "ramMb": 13,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -196,8 +196,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 17,
-      "cpuKerne": 0.4,
+      "ramMb": 15,
+      "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -212,7 +212,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 4,
-      "cpuKerne": 0.4,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -228,8 +228,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 23,
-      "cpuKerne": 0.1,
+      "ramMb": 31,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -243,8 +243,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 13,
-      "cpuKerne": 0,
+      "ramMb": 12,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -260,7 +260,7 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 17,
+      "ramMb": 26,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
@@ -275,8 +275,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 6,
-      "cpuKerne": 0,
+      "ramMb": 11,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -290,8 +290,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 8,
-      "cpuKerne": 0,
+      "ramMb": 12,
+      "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -307,8 +307,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 4,
-      "cpuKerne": 0,
+      "ramMb": 5,
+      "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -337,7 +337,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 2,
+      "ramMb": 1,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
@@ -352,8 +352,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 22,
-      "cpuKerne": 0,
+      "ramMb": 37,
+      "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -370,8 +370,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 12,
-      "cpuKerne": 0,
+      "ramMb": 16,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -388,7 +388,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 24,
-      "cpuKerne": 0,
+      "cpuKerne": 0.3,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -417,8 +417,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 4,
-      "cpuKerne": 0,
+      "ramMb": 6,
+      "cpuKerne": 0.5,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -433,7 +433,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 5,
-      "cpuKerne": 0,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -478,7 +478,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 1,
-      "cpuKerne": 0.2,
+      "cpuKerne": 0.1,
       "diskMb": 0,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -525,7 +525,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 25,
+      "ramMb": 23,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,

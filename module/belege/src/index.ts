@@ -177,7 +177,7 @@ export default defineModul({
   zweck: "Rechnungsdaten aus Belegen: E-Rechnung (ZUGFeRD/XRechnung) und PDF-Text per lokalem Modell, Plausi, Prüfliste, CSV-Export.",
   status: "live",
   bedarf: {
-    ramMb: 55, cpuKerne: 0, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64",
+    ramMb: 63, cpuKerne: 0, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64",
     modelle: [
       { modell: "qwen2.5vl:7b", ramMb: null, vramMb: null, gemessenAm: null, messMaschine: null },
     ],

@@ -667,6 +667,7 @@ describe("bestellung gegen Postgres", { skip }, () => {
     await hoeren("zahlung.erstattet", { zahlungId: U(7), referenz: `bestellung:${neu.id}`, erstattungId: U(6001), betragCent: await gesamt(neu.id), waehrung: "EUR" });
     assert.deepEqual(await kauf({ konto: KUNDIN }), { bestellungId: alt.id });
     assert.equal((await api(`/api/bestellung/${alt.id}/versendet`, "POST", {}, { wer: "verwalter" })).status, 200);
+    await warte(() => versendet.some((e) => e.id === alt.id)); // Event hier abwarten, sonst landet es in einem späteren Test
     assert.deepEqual(await kauf({ konto: KUNDIN }), { bestellungId: alt.id });
     // gesperrt (DSGVO) zählt nicht
     await admin(`UPDATE bestellung.bestellungen SET gesperrt_am = now() WHERE id = '${gast.id}'`, DB);
@@ -755,13 +756,12 @@ describe("bestellung gegen Postgres", { skip }, () => {
     const { id } = await bestelle();
     await eingegangen(id, await gesamt(id));
     await admin(`UPDATE bestellung.bestellungen SET email = 'keine-adresse' WHERE id = '${id}'`, DB);
-    const v0 = versendet.length;
     const r = await api(`/api/bestellung/${id}/versendet`, "POST", { sendungsnummer: "X1" }, { wer: "verwalter" });
     assert.equal(r.status, 500);
     assert.equal(await status(id), "bezahlt");
     assert.equal(await zahl(`SELECT count(*)::int AS n FROM kernel.outbox WHERE name = 'bestellung.versendet' AND daten->>'id' = '${id}'`), 0);
     assert.equal(await zahl(`SELECT count(*)::int AS n FROM kernel.audit WHERE modul = 'bestellung' AND aktion = 'versendet' AND ziel = '${id}'`), 0);
     await ruhe();
-    assert.equal(versendet.length, v0);
+    assert.deepEqual(versendet.filter((e) => e.id === id), [], "kein versendet-Event für diese Bestellung");
   });
 });

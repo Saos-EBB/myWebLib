@@ -2,7 +2,7 @@
 
 Produktbewertungen mit Freigabe. Handoff: `docs/kernel/module/bewertungen.md`, Status: `docs/plan/status/N-bewertungen.md`.
 
-Stand: Manifest, Tabelle, Routen, Freigabe, Wortfilter, `export`/`loeschen`, Block, Seite und Admin gebaut. Der Port `bestellung.kauf_pruefen` ist in `module/bestellung` gebaut und dort getestet; im Test von `bewertungen` ersetzt ein Fake-Modul `bestellung` den Port mit demselben Schema. `status: "live"`, `bedarf` gemessen 2026-12-16 (docs/plan/messung.md).
+Stand: Manifest, Tabelle, Routen, Freigabe, Wortfilter, `export`/`loeschen`, Block, Seite und Admin gebaut. Der Port `bestellung.kauf_pruefen` ist in `module/bestellung` gebaut und dort getestet; im Test von `bewertungen` ersetzt ein Fake-Modul `bestellung` den Port mit demselben Schema. `status: "live"`, `bedarf` gemessen 2026-12-16 (docs/plan/messung.md, Abschnitt nach Welle 2).
 
 - Herkunft: `skeletons/s3-shop/backend/src/modules/core/shop` (Sterne 1 bis 5, Text höchstens 1000, eine Bewertung je Käufer und Artikel, Drosselung 30/h). Keyset-Cursor nach Reusable `keyset-pagination-opaker-cursor`. Neu gegenüber S3: Freigabe, Gast mit Bestell-Token, Löschen.
 - Braucht `katalog` (Startreihenfolge, Produkt-IDs sind katalog-IDs; kein Aufruf) und `bestellung` (Port `kauf_pruefen`, Vertrag in `docs/kernel/verbindungen.md`). Nutzt `moderation.text_pruefen`, wenn aktiv.
