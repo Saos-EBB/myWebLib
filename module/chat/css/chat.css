@@ -1,0 +1,24 @@
+/* chat: Liste und Unterhaltung. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.chat-seite { max-width: var(--max); margin: var(--s5) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.chat-seite h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0 0 var(--s3); }
+.chat-hinweis { color: var(--text-soft); font-size: var(--fs-small); }
+.chat-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.chat-eintrag { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--s1); color: inherit; text-decoration: none; }
+.chat-eintrag:hover, .chat-eintrag:focus-visible { background: var(--surface); }
+.chat-bild { width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; flex: none; }
+.chat-bild--leer { background: var(--line); display: inline-block; }
+.chat-text { display: grid; flex: 1; min-width: 0; }
+.chat-vorschau { color: var(--text-soft); font-size: var(--fs-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-zeit, .chat-meta { color: var(--text-soft); font-size: var(--fs-small); }
+.chat-verlauf { list-style: none; margin: 0 0 var(--s3); padding: var(--s2); display: grid; gap: var(--s2); max-height: 60vh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--s1); }
+.chat-nachricht { max-width: 80%; justify-self: start; padding: var(--s2) var(--s3); border-radius: var(--s1); background: var(--surface); }
+.chat-nachricht--eigene { justify-self: end; background: var(--line); }
+.chat-nachricht--sendet { opacity: 0.6; }
+.chat-nachricht--fehler { border: 1px solid var(--line); }
+.chat-inhalt, .chat-geloescht { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-anhang { display: block; max-width: 100%; border-radius: var(--s1); }
+.chat-aktion { margin-left: var(--s2); background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.chat-eingabe { display: grid; gap: var(--s2); }
+.chat-eingabe textarea, .chat-melden textarea, .chat-melden select { width: 100%; font: inherit; }
+.chat-melden { display: grid; gap: var(--s2); }
+.chat-nur-screenreader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

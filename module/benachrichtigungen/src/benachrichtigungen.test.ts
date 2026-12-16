@@ -55,11 +55,18 @@ describe("benachrichtigungen gegen Postgres", { skip }, () => {
     events: { sendet: { "support.antwort": z.object({ ticketId: z.uuid(), userId: z.uuid() }) } },
   });
 
+  // Ersatz für chat: sendet chat.nachricht_gesendet wie das echte Modul (gleiches Schema).
+  const chat = defineModul({
+    name: "chat", version: "0.1.0", zweck: "Test-Sender.", braucht: [], rechte: [], routen: () => [],
+    migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
+    events: { sendet: { "chat.nachricht_gesendet": z.object({ unterhaltungId: z.uuid(), nachrichtId: z.uuid(), absenderId: z.uuid(), empfaengerId: z.uuid() }) } },
+  });
+
   before(async () => {
-    t = await testDb(DB, ["konto", "benachrichtigungen", "support"]);
+    t = await testDb(DB, ["konto", "benachrichtigungen", "support", "chat"]);
     k = await ladeKernel({
-      manifeste: [benachrichtigungen, support], log: () => {}, db: t.db,
-      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, benachrichtigungen: {}, support: {} } },
+      manifeste: [benachrichtigungen, support, chat], log: () => {}, db: t.db,
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, benachrichtigungen: {}, support: {}, chat: {} } },
     });
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
@@ -152,6 +159,30 @@ describe("benachrichtigungen gegen Postgres", { skip }, () => {
     const m = k.module.find((x) => x.manifest.name === "benachrichtigungen")!;
     await m.manifest.events!.hoert!["support.antwort"]!({ ticketId: T2, userId: ben.id }, { ...m.kontext, config: { events: [] } } as never);
     assert.equal(await zahl(`SELECT count(*)::int AS n FROM benachrichtigungen.benachrichtigungen WHERE user_id = '${ben.id}'`), 0);
+  });
+
+  test("chat.nachricht_gesendet: je Empfänger eine Zeile, Bezug Unterhaltung, zwei Nachrichten = eine ungelesene", async () => {
+    const dora = await konto("dora@example.at");
+    const U1 = "00000000-0000-4000-8000-0000000000a1";
+    const U2 = "00000000-0000-4000-8000-0000000000a2";
+    const c = k.module.find((x) => x.manifest.name === "chat")!;
+    const sende = async (unterhaltungId: string, nachrichtId: string) => {
+      await c.kontext.db!.tx(null, (cl) => c.kontext.events.senden(cl, "chat.nachricht_gesendet", { unterhaltungId, nachrichtId, absenderId: anna.id, empfaengerId: dora.id }));
+      await k.queue!.verteilen();
+    };
+    const n = () => zahl(`SELECT count(*)::int AS n FROM benachrichtigungen.benachrichtigungen WHERE user_id = '${dora.id}' AND typ = 'chat.nachricht_gesendet'`);
+    await sende(U1, "00000000-0000-4000-8000-0000000000b1");
+    await warte(async () => await n() === 1);
+    await sende(U1, "00000000-0000-4000-8000-0000000000b2");
+    await sende(U2, "00000000-0000-4000-8000-0000000000b3");
+    await warte(async () => await n() === 2);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(await n(), 2, "U1 bleibt eine Zeile");
+    const l = await (await holen("/api/benachrichtigungen", dora.cookie)).json();
+    assert.deepEqual(l.benachrichtigungen.map((b: { bezug: string }) => b.bezug).sort(), [U1, U2]);
+    assert.ok(!JSON.stringify(l).includes("inhalt"), "kein Nachrichtentext");
+    const m = k.module.find((x) => x.manifest.name === "benachrichtigungen")!;
+    await m.manifest.loeschen!(dora.id, m.kontext);
   });
 
   test("Export, Aufräum-Job, Löschen, konto.geloescht, Smoke, FK-Index", async () => {

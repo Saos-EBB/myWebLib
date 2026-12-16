@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { defineModul, erstelleHost, fkOhneIndex, ladeKernel, pruefeManifest, type Host, type Kernel } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
+import { z } from "zod";
 import moderation from "./index";
 
 describe("moderation ohne DB", () => {
@@ -34,11 +35,18 @@ describe("moderation gegen Postgres", { skip }, () => {
     } },
   });
 
+  // Ersatz für chat: sendet chat.gemeldet wie das echte Modul (gleiches Schema).
+  const chat = defineModul({
+    name: "chat", version: "0.1.0", zweck: "Test-Sender.", braucht: [], rechte: [], routen: () => [],
+    migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
+    events: { sendet: { "chat.gemeldet": z.object({ nachrichtId: z.uuid(), unterhaltungId: z.uuid(), melderId: z.uuid(), gemeldetId: z.uuid(), grund: z.string(), text: z.string() }) } },
+  });
+
   before(async () => {
-    t = await testDb(DB, ["konto", "moderation", "hoerer"]);
+    t = await testDb(DB, ["konto", "moderation", "hoerer", "chat"]);
     k = await ladeKernel({
-      manifeste: [moderation, hoerer], log: () => {}, db: t.db,
-      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, moderation: { meldungenProTag: 3, autoSperre: { schwelle: 2 } }, hoerer: {} } },
+      manifeste: [moderation, hoerer, chat], log: () => {}, db: t.db,
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, moderation: { meldungenProTag: 3, autoSperre: { schwelle: 2 } }, hoerer: {}, chat: {} } },
     });
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
@@ -152,6 +160,40 @@ describe("moderation gegen Postgres", { skip }, () => {
     assert.equal(audit[2].akteur, mod.id);
     assert.equal(audit[2].grund, "wiederholt Spam");
     assert.equal(audit[3].grund, "Einspruch");
+  });
+
+  test("chat.gemeldet legt eine Meldung quelle=chat an, doppelt zugestellt = eine Zeile, Tagesgrenze greift", async () => {
+    const dora = await konto("dora@example.at");
+    const erik = await konto("erik@example.at");
+    const U = "00000000-0000-4000-8000-0000000000a1";
+    const nachricht = (i: number) => `00000000-0000-4000-8000-0000000000b${i}`;
+    const c = k.module.find((x) => x.manifest.name === "chat")!;
+    const melde = async (melderId: string, gemeldetId: string, nachrichtId: string) => {
+      await c.kontext.db!.tx(null, (cl) => c.kontext.events.senden(cl, "chat.gemeldet", { nachrichtId, unterhaltungId: U, melderId, gemeldetId, grund: "belaestigung", text: "Notiz der Meldenden" }));
+      await k.queue!.verteilen();
+    };
+    const warte = async (bis: () => Promise<boolean>) => {
+      for (let i = 0; i < 150 && !(await bis()); i++) await new Promise((r) => setTimeout(r, 100));
+      assert.ok(await bis(), "Zeitüberschreitung");
+    };
+    const zeilen = () => zahl(`SELECT count(*)::int AS n FROM moderation.meldungen WHERE melder_id = '${dora.id}' AND quelle = 'chat'`);
+    await melde(dora.id, erik.id, nachricht(1));
+    await warte(async () => await zeilen() === 1);
+    await melde(dora.id, erik.id, nachricht(1));
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(await zeilen(), 1, "doppelt zugestellt");
+    const z1 = (await admin(`SELECT inhalt_id, grund, text, gemeldet_id FROM moderation.meldungen WHERE melder_id = '${dora.id}'`, DB)).rows[0];
+    assert.deepEqual(z1, { inhalt_id: nachricht(1), grund: "belaestigung", text: "Notiz der Meldenden", gemeldet_id: erik.id });
+    // meldungenProTag = 3: die vierte Meldung innerhalb von 24 Stunden wird verworfen, nicht wiederholt.
+    for (const i of [2, 3]) await melde(dora.id, erik.id, nachricht(i));
+    await warte(async () => await zeilen() === 3);
+    await melde(dora.id, erik.id, nachricht(4));
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(await zeilen(), 3, "Tagesgrenze");
+    // Nachzügler (die doppelte und die verworfene Zustellung) abwarten, bevor aufgeräumt wird.
+    await k.queue!.verteilen();
+    await new Promise((r) => setTimeout(r, 2000));
+    await admin(`DELETE FROM moderation.meldungen WHERE melder_id = '${dora.id}'`, DB);
   });
 
   test("Export ohne Melder, Löschen, konto.geloescht, Aufräum-Job, Smoke, FK-Index", async () => {

@@ -18,7 +18,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`bewertungen`](module/bewertungen.md) | Verkaufen | 3 | `katalog` | `moderation` | `bewertungen.eingegangen` | – |
 | [`guthaben`](module/guthaben.md) | Verkaufen | 1 | – | `zahlung` | `guthaben.gebucht` | `zahlung.eingegangen` |
 | [`profil`](module/profil.md) | Community | 1 | – | `medien`, `orte` | `profil.geaendert` | `konto.geloescht` |
-| [`chat`](module/chat.md) | Community | 2 | `profil` | `moderation`, `medien` | `chat.nachricht_gesendet`, `chat.gemeldet` | `konto.geloescht`, `moderation.gesperrt` |
+| [`chat`](module/chat.md) | Community | 2 | `profil` | `moderation`, `medien` | `chat.nachricht_gesendet`, `chat.gemeldet` | `konto.geloescht`, `moderation.gesperrt`, `moderation.entsperrt`, `profil.geaendert`, `medien.hochgeladen`, `medien.geloescht` |
 | [`benachrichtigungen`](module/benachrichtigungen.md) | Community | 1 | – | – | – | `chat.nachricht_gesendet`, `matching.treffer`, `support.antwort`, `board.antwort` |
 | [`matching`](module/matching.md) | Community | 2 | `profil` | `orte` | `matching.treffer` | `konto.geloescht`, `moderation.gesperrt` |
 | [`board`](module/board.md) | Community | 2 | `profil` | `moderation`, `orte` | `board.antwort`, `board.gemeldet` | `konto.geloescht` |
@@ -138,7 +138,7 @@ graph LR
 | `reklamation.erstattung_angefordert` | `reklamation` | `zahlung` |
 | `bewertungen.eingegangen` | `bewertungen` | `moderation` |
 | `guthaben.gebucht` | `guthaben` | – |
-| `profil.geaendert` | `profil` | – |
+| `profil.geaendert` | `profil` | `chat` |
 | `chat.nachricht_gesendet` | `chat` | `benachrichtigungen` |
 | `chat.gemeldet` | `chat` | `moderation` |
 | `matching.treffer` | `matching` | `benachrichtigungen` |
@@ -148,7 +148,7 @@ graph LR
 | `moderation.gesperrt` | `moderation` | `chat`, `matching` |
 | `support.antwort` | `support` | `benachrichtigungen` |
 | `spiele.badge_verliehen` | `spiele` | – |
-| `medien.hochgeladen` | `medien` | `profil`, `katalog` |
+| `medien.hochgeladen` | `medien` | `profil`, `katalog`, `chat` |
 | `llm.missbrauch_verdacht` | `llm` | – |
 | `automation.eingestuft` | `automation` | `auftraege` |
 | `automation.aktion` | `automation` | `mail-eingang`, `kalender` |

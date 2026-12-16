@@ -93,6 +93,12 @@ Snippets aus Reusable:
 - Nicht-Teilnehmer liest nichts
 - Gesperrter Nutzer kann nicht senden
 
+## Gebaut (Abweichungen von diesem Entwurf)
+
+Siehe `module/chat/AGENTS.md`. Kurz: statt socket.io und `WS /api/chat/socket` gilt Senden per `POST` und Empfangen per Kernel-SSE (der Host hat keinen `upgrade`-Haken); zusätzliche Routen (Anlegen, Senden, Löschen, Melden, Moderieren, Verlassen); zusätzliche Tabellen `sperren`, `personen`, `bilder` (Snapshots aus Events); zusätzliche Hörer `moderation.entsperrt`, `profil.geaendert`, `medien.hochgeladen/geloescht`.
+
 ## Offen
 
-–
+- Saos: reicht SSE + POST statt socket.io? Tipp-Anzeige und Lesebestätigungen bräuchten einen `upgrade`-Haken im Kernel-Host und socket.io (MIT) im Modul.
+- Saos: Sollen Moderatoren Kontext um eine gemeldete Nachricht sehen? Heute nein, nur die gemeldete Nachricht.
+- `gruppen.maxTeilnehmer` hat keinen Standard, der Mandant setzt ihn.

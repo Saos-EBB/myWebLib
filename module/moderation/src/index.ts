@@ -60,6 +60,35 @@ async function sperren(ctx: ModulKontext<ModerationConfig>, c: PoolClient, userI
   return s;
 }
 
+interface NeueMeldung { melderId: string; gemeldetId: string; quelle: string | null; inhaltId: string | null; grund: string; text: string }
+
+/**
+ * Meldung anlegen (Route und Hörer chat.gemeldet): Tagesgrenze je Melder, doppelt offen = keine zweite Zeile,
+ * danach Auto-Sperre. Läuft in der tx `c` des Aufrufers. "grenze": zu viele in 24 Stunden, nichts angelegt.
+ */
+async function melden(ctx: ModulKontext<ModerationConfig>, c: PoolClient, m: NeueMeldung): Promise<"neu" | "doppelt" | "grenze"> {
+  // Sperrt parallele Meldungen derselben Person, damit die Tagesgrenze hält.
+  await c.query("SELECT pg_advisory_xact_lock(hashtextextended('moderation.meldung:' || $1, 0))", [m.melderId]);
+  const n = await c.query<{ n: number }>("SELECT count(*)::int AS n FROM meldungen WHERE melder_id = $1 AND erstellt > now() - interval '24 hours'", [m.melderId]);
+  if (n.rows[0]!.n >= ctx.config.meldungenProTag) return "grenze";
+  const r = await c.query<{ id: string }>(
+    `INSERT INTO meldungen (melder_id, gemeldet_id, quelle, inhalt_id, grund, text) VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT DO NOTHING RETURNING id`,
+    [m.melderId, m.gemeldetId, m.quelle, m.inhaltId, m.grund, m.text]);
+  // Auto-Sperre nur auf Zeit: Meldungen lassen sich mit Zweitkonten sammeln, endgültig entscheidet ein Mensch.
+  const auto = ctx.config.autoSperre;
+  if (r.rowCount === 1 && auto) {
+    await sperrLock(c, m.gemeldetId);
+    const s = await c.query<{ melder: number; aktiv: boolean }>(
+      `SELECT (SELECT count(DISTINCT melder_id)::int FROM meldungen WHERE gemeldet_id = $1 AND status = 'offen') AS melder,
+              EXISTS (SELECT 1 FROM sperren WHERE user_id = $1 AND ${AKTIV}) AS aktiv`, [m.gemeldetId]);
+    if (!s.rows[0]!.aktiv && s.rows[0]!.melder >= auto.schwelle) {
+      await sperren(ctx, c, m.gemeldetId, null, `Automatisch: ${s.rows[0]!.melder} verschiedene Personen haben gemeldet`, auto.stunden);
+    }
+  }
+  return r.rowCount === 1 ? "neu" : "doppelt";
+}
+
 export default defineModul({
   name: "moderation",
   version: "0.1.0",
@@ -76,6 +105,12 @@ export default defineModul({
     hoert: {
       // Idempotent: ein zweites Mal löscht nichts mehr.
       "konto.geloescht": async (d, ctx) => { await entfernen(ctx, z.object({ id: z.uuid() }).parse(d).id); },
+      // Meldung aus dem Chat: gleiche Logik wie die Route (Tagesgrenze, doppelt = eine Zeile, Auto-Sperre). Über der Grenze
+      // wird die Meldung verworfen statt zu werfen (ein Wiederholen hülfe nicht). `inhalt_id` ist die Nachricht, `text` die Notiz der Meldenden.
+      "chat.gemeldet": async (d, ctx) => {
+        const g = z.object({ nachrichtId: z.uuid(), melderId: z.uuid(), gemeldetId: z.uuid(), grund: z.string().regex(GRUND), text: z.string().max(2000) }).parse(d);
+        await db(ctx).tx(g.melderId, (c) => melden(ctx, c, { melderId: g.melderId, gemeldetId: g.gemeldetId, quelle: "chat", inhaltId: g.nachrichtId, grund: g.grund, text: g.text }));
+      },
     },
   },
   jobs: {
@@ -118,27 +153,10 @@ export default defineModul({
         if (!ctx.config.gruende.includes(body.grund)) throw new HttpFehler("ungueltig", "Unbekannter Grund");
         if (body.gemeldetId === nutzer.id) throw new HttpFehler("ungueltig", "Sich selbst melden geht nicht");
         return db(ctx).tx(nutzer.id, async (c) => {
-          // Sperrt parallele Meldungen derselben Person, damit die Tagesgrenze hält.
-          await c.query("SELECT pg_advisory_xact_lock(hashtextextended('moderation.meldung:' || $1, 0))", [nutzer.id]);
-          const n = await c.query<{ n: number }>("SELECT count(*)::int AS n FROM meldungen WHERE melder_id = $1 AND erstellt > now() - interval '24 hours'", [nutzer.id]);
-          if (n.rows[0]!.n >= ctx.config.meldungenProTag) throw new HttpFehler("zu_viele", "Zu viele Meldungen, bitte später wieder");
-          const r = await c.query<{ id: string }>(
-            `INSERT INTO meldungen (melder_id, gemeldet_id, quelle, inhalt_id, grund, text) VALUES ($1, $2, $3, $4, $5, $6)
-             ON CONFLICT DO NOTHING RETURNING id`,
-            [nutzer.id, body.gemeldetId, body.quelle ?? null, body.inhaltId ?? null, body.grund, body.text]);
-          // Auto-Sperre nur auf Zeit: Meldungen lassen sich mit Zweitkonten sammeln, endgültig entscheidet ein Mensch.
-          const auto = ctx.config.autoSperre;
-          if (r.rowCount === 1 && auto) {
-            await sperrLock(c, body.gemeldetId);
-            const s = await c.query<{ melder: number; aktiv: boolean }>(
-              `SELECT (SELECT count(DISTINCT melder_id)::int FROM meldungen WHERE gemeldet_id = $1 AND status = 'offen') AS melder,
-                      EXISTS (SELECT 1 FROM sperren WHERE user_id = $1 AND ${AKTIV}) AS aktiv`, [body.gemeldetId]);
-            if (!s.rows[0]!.aktiv && s.rows[0]!.melder >= auto.schwelle) {
-              await sperren(ctx, c, body.gemeldetId, null, `Automatisch: ${s.rows[0]!.melder} verschiedene Personen haben gemeldet`, auto.stunden);
-            }
-          }
+          const e = await melden(ctx, c, { melderId: nutzer.id, gemeldetId: body.gemeldetId, quelle: body.quelle ?? null, inhaltId: body.inhaltId ?? null, grund: body.grund, text: body.text });
+          if (e === "grenze") throw new HttpFehler("zu_viele", "Zu viele Meldungen, bitte später wieder");
           // Doppelt gemeldet: gleiche Antwort, keine zweite Zeile. Ob gesperrt wurde, erfährt der Melder nicht.
-          return new Antwort(202, { gemeldet: true, neu: r.rowCount === 1 });
+          return new Antwort(202, { gemeldet: true, neu: e === "neu" });
         });
       },
     },

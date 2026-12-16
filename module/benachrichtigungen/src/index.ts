@@ -13,6 +13,11 @@ import type { PoolClient } from "pg";
 /** Events, auf die das Modul hört, mit ihrem Schema: nur solche, deren Sender es schon gibt. */
 const QUELLEN = {
   "support.antwort": { schema: z.object({ ticketId: z.uuid(), userId: z.uuid() }), an: (d: { userId: string; ticketId: string }) => ({ userId: d.userId, bezug: d.ticketId, daten: { ticketId: d.ticketId } }) },
+  // Bezug = Unterhaltung: viele Nachrichten derselben Unterhaltung bleiben eine ungelesene Zeile. Ohne Inhalt (das Event hat keinen).
+  "chat.nachricht_gesendet": {
+    schema: z.object({ unterhaltungId: z.uuid(), absenderId: z.uuid(), empfaengerId: z.uuid() }),
+    an: (d: { unterhaltungId: string; absenderId: string; empfaengerId: string }) => ({ userId: d.empfaengerId, bezug: d.unterhaltungId, daten: { unterhaltungId: d.unterhaltungId, absenderId: d.absenderId } }),
+  },
 } as const;
 type Quelle = keyof typeof QUELLEN;
 const NAMEN = Object.keys(QUELLEN) as Quelle[];
@@ -37,7 +42,8 @@ function hoerer(name: Quelle) {
   return async (d: unknown, ctx: ModulKontext<BenachrichtigungenConfig>) => {
     if (!ctx.config.events.includes(name)) return;
     const q = QUELLEN[name];
-    const { userId, bezug, daten } = q.an(q.schema.parse(d));
+    // Die Schemas der Quellen unterscheiden sich; jede `an` bekommt genau ihr eigenes Ergebnis.
+    const { userId, bezug, daten } = (q.an as (d: unknown) => { userId: string; bezug: string; daten: object })(q.schema.parse(d));
     const neu = await db(ctx).tx(null, async (c) => {
       const r = await c.query(
         `INSERT INTO benachrichtigungen (user_id, typ, bezug, daten) VALUES ($1, $2, $3, $4::jsonb)
