@@ -1,0 +1,15 @@
+/* orte: Ortsauswahl und Admin-Seite. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.orte-auswahl { position: relative; display: grid; gap: var(--s1); font-family: var(--font-body); font-size: var(--fs-body); color: var(--text); }
+.orte-auswahl input[role="combobox"] { padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--s1); background: var(--bg); color: var(--text); font: inherit; }
+.orte-auswahl ul[role="listbox"] { position: absolute; inset-inline: 0; top: 100%; z-index: 10; margin: 0; padding: 0; list-style: none; max-height: 16rem; overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--s1); }
+.orte-auswahl ul[role="listbox"][hidden] { display: none; }
+.orte-auswahl li[role="option"] { padding: var(--s2) var(--s3); cursor: pointer; }
+.orte-auswahl li[aria-selected="true"] { background: var(--line); }
+.orte-land { color: var(--text-soft); font-size: var(--fs-small); }
+
+.orte-admin { max-width: var(--max); display: grid; gap: var(--s3); color: var(--text); font-family: var(--font-body); }
+.orte-admin dl { display: flex; flex-wrap: wrap; gap: var(--s4); margin: 0; }
+.orte-admin dt { font-size: var(--fs-small); color: var(--text-soft); }
+.orte-admin dd { margin: 0; font-variant-numeric: tabular-nums; }
+.orte-hinweis { color: var(--text-soft); font-size: var(--fs-small); }
+.orte-fehler { color: var(--text); font-weight: 600; }

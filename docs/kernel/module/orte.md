@@ -87,6 +87,13 @@ Snippets aus Reusable:
 - Tabellen nur im eigenen Schema, kein Import aus anderen Modulen (Strukturtest k02)
 - Umkreis liefert gerasterte Entfernung, nicht exakt
 
-## Offen
+## Wie gebaut (Stand N-orte)
 
-- CREATE EXTENSION braucht Rechte über dem Modul-Schema: im Kernel-Init statt in der Modul-Migration?
+- Manifest `status: "in-arbeit"`, Recht `orte.verwalten`, `daten: "keine"` (kein `export`/`loeschen`), Config `laender` (Standard `null` = alle, Namen wie in der Quelle, z. B. `Austria`) und `datenquelle` (Pfad zu einer CSV `name,country,region,population,lat,lng,is_capital`, Standard `null`).
+- `CREATE EXTENSION postgis` steht in `sql/superuser.sql` (Superuser, einmalig, wie bei `wissen`; Entscheidung 2026-12-11). `sql/001.sql` bricht ohne PostGIS mit klarer Meldung ab. Tabelle `ort` (Einzahl): `id` (Identity), `name`, `land`, `region`, `einwohner`, `lat`, `lng`, `hauptstadt`, `punkt geography(Point,4326)`, `UNIQUE (land, name, lat, lng)`, GiST-Index. Die Modul-Rolle darf nicht löschen: ein Ort bleibt, auch wenn er aus der Quelle verschwindet, damit gespeicherte `ortId` gültig bleiben.
+- `GET /api/orte/suche?q=&land=` (öffentlich): `q` 2 bis 100 Zeichen, `ILIKE` mit escapten `%`, `_`, `\`, größte Stadt zuerst, höchstens 10, Antwort `[{ id, name, land, region }]` ohne Koordinaten. Ohne `land` gilt `laender` der Config.
+- `POST /api/orte/import` und `GET /api/orte/stand` (beide `orte.verwalten`): Import liest `datenquelle`, prüft jede Zeile, filtert nach `laender`, Upsert in einer Transaktion, Antwort `{ neu, aktualisiert, uebersprungen, fehler: [{ zeile, grund }] }` (höchstens 50, ohne Zeileninhalt), Audit `import` mit Zahlen. Ohne Datenquelle 409 „keine Datenquelle eingestellt“. Eine Routenklasse `export` ist nicht gesetzt (der Start-Host hat kein Schott dafür).
+- Port `orte.im_umkreis({ punkt: { ortId } | { lat, lng }, km 1–20000, max 1–10000 })` → `[{ ortId, name, entfernung }]`, sortiert nach Entfernung, Stufen `<5`, `<10`, `<25`, `<50`, `>50` (aus S4 `distance-bucket.ts`), nie Meter oder Koordinaten. Unbekannte `ortId` → `[]`.
+- UI: Block `orte.auswahl` (Combobox nach WAI-ARIA, versteckter `<input name>` mit der `ortId`) und Admin-Seite `/admin/orte`.
+- Die Datei mit Städten liegt nicht im Repo (GeoNames ist CC BY 4.0, nicht auf der Lizenzliste). Der Betrieb legt die CSV hin und stellt `datenquelle` ein.
+- Die DB-Tests brauchen eine Instanz mit PostGIS (`postgis/postgis`, Digest wie CI-Job `s4`); auf dem pgvector-Image springen sie sichtbar über.

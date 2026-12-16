@@ -163,14 +163,14 @@ graph LR
 
 ## Ports (synchron)
 
-Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP), `upload.lesen` und `rechnungen.offen_anlegen` (A4r, Nutzer: `mitglieder`); bisher in den Handoffs genannt:
+Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP), `upload.lesen`, `rechnungen.offen_anlegen` (A4r, Nutzer: `mitglieder`) und `orte.im_umkreis` (N-orte); bisher in den Handoffs genannt:
 
 - `guthaben.abbuchen`
 - `kalender.verfuegbar`
 - `katalog.preis`
 - `llm.einstufen`
 - `moderation.text_pruefen`
-- `orte.im_umkreis`
+- `orte.im_umkreis` (gebaut: Eingabe `{ punkt: { ortId } | { lat, lng }, km, max }`, Ausgabe `[{ ortId, name, entfernung }]` nur in Stufen)
 - `profil.snapshot`
 - `<quelle>.suchindex` (Quellen für `suche`: Seiten, später Produkte und Beiträge; gebaut für `inhalte`, Vertrag in `module/suche/AGENTS.md`)
 - `zahlung.starten`
