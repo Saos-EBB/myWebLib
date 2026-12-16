@@ -1,0 +1,6 @@
+/* upload: Upload-Seite und Dateiliste der Verwaltung. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.upload-seite, .upload-admin { max-width: var(--max); margin: var(--s5) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.upload-seite h1, .upload-admin h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0 0 var(--s3); }
+.upload-seite form { display: grid; gap: var(--s3); margin-bottom: var(--s4); }
+.upload-liste { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s1); }
+.upload-hinweis { color: var(--text-soft); font-size: var(--fs-small); }

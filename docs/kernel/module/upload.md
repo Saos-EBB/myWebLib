@@ -16,6 +16,9 @@ Formular-Uploads mit Limits, Endungs-Allowlist, Magic Bytes, Neukodieren von Bil
 **Routen**
 - POST /api/upload/:formular (upload.hochladen)
 - GET /api/upload/dateien/:id (angemeldet, Besitzer oder upload.lesen)
+- GET /api/upload/dateien (upload.lesen; Query `formular`, `vor`, `limit`; Metadaten für die Verwaltung)
+
+**UI:** Seite `/upload/:formular` (upload.hochladen), Admin `/admin/upload` „Dateien“ (upload.lesen).
 
 **Tabellen** (Schema `upload`): dateien (id, formular, originalname, typ, groesse, sha256, besitzer, erstellt, scan)
 
@@ -54,4 +57,4 @@ Nur wenn `virenscan` im Manifest des Kunden aktiv ist; sonst ist `scan` NULL und
 
 ## Offen
 
-UI, `bedarf` messen.
+Nichts. (Weggelassen: Liste der eigenen Dateien, Einzel-Löschen, Nachscan alter Dateien, Fortschrittsbalken, Upload als Block; Details `docs/plan/status/F-upload.md`.)

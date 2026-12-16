@@ -34,6 +34,13 @@ type Ctx = ModulKontext<UploadConfig>;
 
 const ID = z.uuid();
 
+/** Query der Dateiliste (Namen und Grenzen wie `AuditFilter` im Kernel); `vor` ist die `id` der letzten Zeile der Vorseite. */
+const ListeFilter = z.object({
+  formular: z.string().regex(/^[a-z0-9][a-z0-9-]{0,40}$/).optional(),
+  vor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+}).strict();
+
 interface Zeile {
   readonly id: string;
   readonly formular: string;
@@ -149,16 +156,16 @@ async function abgelehnt(ctx: Ctx, nutzerId: string, formular: string, grund: st
 
 export default defineModul({
   name: "upload",
-  version: "0.1.0",
+  version: "0.2.0",
   zweck: "Formular-Uploads mit Limits, Magic-Byte-Prüfung, Neukodieren von Bildern und geschütztem Download.",
-  status: "in-arbeit",
+  status: "live",
   bedarf: { ramMb: 8, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-11", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64" },
   braucht: [],
   nutzt: ["virenscan"],
   config: UploadConfig,
   rechte: ["upload.hochladen", "upload.lesen"],
   migrationen: join(__dirname, "../sql"),
-  ui: {},
+  ui: { seiten: "./ui/seiten", admin: "./ui/admin" },
   events: {
     sendet: {
       // Datei ist gespeichert, eingetragen und auslieferbar (mit gebuchtem Virenscan: erst nach `sauber`). Hörer (A5) hängen sich hier an.
@@ -271,7 +278,26 @@ export default defineModul({
             await speicher(ctx).loeschen(fertig.map((d) => d.id));
             throw e;
           }
-          return new Antwort(201, { dateien: fertig.map((d) => ({ id: d.id, name: d.name, typ: d.typ, groesse: d.bytes.length })) });
+          return new Antwort(201, { dateien: fertig.map((d) => ({ id: d.id, name: d.name, typ: d.typ, groesse: d.bytes.length, scan: mitScan ? "ungeprueft" : null })) });
+        },
+      },
+      {
+        // Für die Verwaltung: Metadaten, nie Bytes. Zeigt auch ungeprüfte und infizierte Dateien (Status), geliefert werden die nur nicht.
+        methode: "GET", pfad: "/api/upload/dateien", recht: "upload.lesen", query: ListeFilter,
+        handler: async ({ query }) => {
+          const f = query as z.output<typeof ListeFilter>;
+          const bed: string[] = [];
+          const w: unknown[] = [];
+          if (f.formular) { w.push(f.formular); bed.push(`formular = $${w.length}`); }
+          if (f.vor) { w.push(f.vor); bed.push(`(erstellt, id) < (SELECT erstellt, id FROM dateien WHERE id = $${w.length})`); }
+          w.push(f.limit + 1);
+          const { rows } = await db(ctx).tx(null, (c) => c.query<Zeile>(
+            `SELECT id, formular, originalname, typ, groesse, besitzer, erstellt, scan FROM dateien ${bed.length ? `WHERE ${bed.join(" AND ")}` : ""} ORDER BY erstellt DESC, id DESC LIMIT $${w.length}`, w));
+          const seite = rows.slice(0, f.limit);
+          return {
+            dateien: seite.map((r) => ({ id: r.id, formular: r.formular, name: r.originalname, typ: r.typ, groesse: r.groesse, besitzer: r.besitzer, erstellt: r.erstellt, scan: r.scan })),
+            weiter: rows.length > f.limit ? seite[seite.length - 1]!.id : null,
+          };
         },
       },
       {
