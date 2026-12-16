@@ -1,0 +1,228 @@
+{
+  "titel": "Kern 14 · Laptop zum Selbstreparieren",
+  "beschreibung": "Kern 14 ist ein 14-Zoll-Laptop, den du selbst öffnen darfst. Konfigurierbar ab 1.290 €, Ersatzteile 10 Jahre lieferbar.",
+  "bloecke": [
+    {
+      "typ": "inhalte.buehne3d",
+      "anker": "story",
+      "daten": {
+        "szene": "kern",
+        "label": "3D-Explosionsansicht des Laptops Kern 14",
+        "schritte": [
+          {
+            "ueberzeile": "14-Zoll-Laptop · zum Selbstreparieren",
+            "titel": "Aufschrauben ausdrücklich erlaubt.",
+            "text": "Kern 14 ist ein Laptop, den du selbst öffnen darfst. Scroll weiter, dann nehmen wir ihn Teil für Teil auseinander.",
+            "hinweis": "Ersatzteile 10 Jahre lang lieferbar",
+            "bloecke": [
+              {
+                "typ": "bestellung.kaufen",
+                "daten": {
+                  "produkt": "kern14",
+                  "knopf": "Bestellen",
+                  "sprung": {
+                    "label": "Konfigurieren",
+                    "schritt": 7
+                  },
+                  "optionen": []
+                }
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Teil 1 von 6 · Display",
+            "titel": "Matt, scharf und mit 120 Hz.",
+            "text": "14,2 Zoll mit 2880 × 1800 Pixeln. Die matte Oberfläche spiegelt im Zug nicht, und 500 Nits reichen auch auf dem Balkon.",
+            "fakten": [
+              {
+                "label": "Pixel",
+                "wert": "2880 × 1800"
+              },
+              {
+                "label": "Bildrate",
+                "wert": "120 Hz"
+              },
+              {
+                "label": "Helligkeit",
+                "wert": "500 nits"
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Teil 2 von 6 · Tastatur",
+            "titel": "Tippt sich wie eine richtige Tastatur.",
+            "text": "1,5 mm Hub und Beleuchtung in drei Stufen. Wenn eine Taste bricht, tauschst du das ganze Deck mit fünf Schrauben.",
+            "fakten": [
+              {
+                "label": "Tastenhub",
+                "wert": "1,5 mm"
+              },
+              {
+                "label": "Schrauben",
+                "wert": "5"
+              },
+              {
+                "label": "oder US",
+                "wert": "QWERTZ"
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Teil 3 von 6 · Akku",
+            "titel": "Gesteckt, nicht geklebt.",
+            "text": "72 Wh reichen für einen Arbeitstag. Lässt der Akku nach ein paar Jahren nach, ziehst du den Stecker und setzt einen neuen ein.",
+            "fakten": [
+              {
+                "label": "Kapazität",
+                "wert": "72 Wh"
+              },
+              {
+                "label": "Zellen",
+                "wert": "6"
+              },
+              {
+                "label": "Schrauben",
+                "wert": "4"
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Teil 4 von 6 · Chip",
+            "titel": "Zwölf Kerne, die nicht ins Schwitzen kommen.",
+            "text": "Der Chip sitzt mitten auf dem Mainboard, direkt unter der Heatpipe aus Kupfer. Den Arbeitsspeicher gibt es mit 16 oder 32 GB.",
+            "fakten": [
+              {
+                "label": "Kerne",
+                "wert": "12"
+              },
+              {
+                "label": "RAM",
+                "wert": "32 GB"
+              },
+              {
+                "label": "Dauerleistung",
+                "wert": "28 W"
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Teil 5 von 6 · Kühlung",
+            "titel": "Zwei Lüfter, kaum zu hören.",
+            "text": "Unter Last 22 dB(A), etwa so laut wie Flüstern. Die Lüfter kommen ohne Werkzeug raus, zum Putzen reicht ein Pinsel.",
+            "fakten": [
+              {
+                "label": "Lüfter",
+                "wert": "2"
+              },
+              {
+                "label": "unter Last",
+                "wert": "22 dB(A)"
+              },
+              {
+                "label": "Werkzeug",
+                "wert": "0"
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Teil 6 von 6 · SSD",
+            "titel": "Mehr Platz? Eine Schraube.",
+            "text": "Die SSD ist ein normales M.2-Modul. Du kaufst einfach eine größere und schraubst sie selbst ein.",
+            "fakten": [
+              {
+                "label": "Format",
+                "wert": "M.2 2280"
+              },
+              {
+                "label": "maximal",
+                "wert": "4 TB"
+              },
+              {
+                "label": "Schraube",
+                "wert": "1"
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Konfigurieren",
+            "titel": "Deiner, wie du ihn brauchst.",
+            "hinweis": "Versandkostenfrei · 30 Tage Rückgabe",
+            "bloecke": [
+              {
+                "typ": "bestellung.kaufen",
+                "daten": {
+                  "produkt": "kern14",
+                  "knopf": "Bestellen",
+                  "optionen": [
+                    "ram",
+                    "keyboard",
+                    "ssd"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Ersatzteile",
+            "titel": "Zehn Jahre Ersatzteile.",
+            "text": "Jedes Teil von dieser Seite gibt es einzeln, mit bebilderter Anleitung.",
+            "bloecke": [
+              {
+                "typ": "bestellung.zubehoer",
+                "daten": {
+                  "produkte": [
+                    "akku",
+                    "tastatur-deck",
+                    "luefter",
+                    "display"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.fakten",
+      "anker": "details",
+      "daten": {
+        "titel": "Alles auf einen Blick",
+        "eintraege": [
+          {
+            "label": "Display",
+            "wert": "14,2″ · 120 Hz"
+          },
+          {
+            "label": "Chip",
+            "wert": "12 Kerne"
+          },
+          {
+            "label": "Arbeitsspeicher",
+            "wert": "16 oder 32 GB"
+          },
+          {
+            "label": "Akku",
+            "wert": "72 Wh"
+          },
+          {
+            "label": "Gewicht",
+            "wert": "1,38 kg"
+          },
+          {
+            "label": "Anschlüsse",
+            "wert": "2 × USB-C, USB-A, HDMI"
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Aufschrauben erlaubt.",
+        "text": "Garantie bleibt, auch wenn du selbst repariert hast."
+      }
+    }
+  ],
+  "veroeffentlicht": true
+}

@@ -162,7 +162,7 @@
   {
     "id": "inhalte",
     "name": "inhalte",
-    "beschreibung": "Seiten aus Blöcken: Text, Bild, Galerie, Speisekarte, 3D-Bühne.",
+    "beschreibung": "Seiten aus Blöcken: Text, Bild, Galerie, Speisekarte, Fotobühne, 3D-Bühne.",
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {

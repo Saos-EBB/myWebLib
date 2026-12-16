@@ -30,12 +30,17 @@ services:
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
+    volumes:
+      - mediendata:/repo/daten
     environment:
       KERNEL_MIGRATOR_URL: postgres://mylib_migrator:${KERNEL_MIGRATOR_PW}@db:5432/${DB_NAME:-kernel}
       KERNEL_MODUL_URL: postgres://db:5432/${DB_NAME:-kernel}
       KERNEL_URL: postgres://mylib_kernel:${KERNEL_PW}@db:5432/${DB_NAME:-kernel}
       KERNEL_DB_MODULE_SECRET: ${KERNEL_DB_MODULE_SECRET:?KERNEL_DB_MODULE_SECRET fehlt}
       KERNEL_ORIGINS: ${PUBLIC_URL:-}
+      # production schaltet die Testkasse (zahlung "fake") ab; lokal setzt `mylib env` KERNEL_NODE_ENV=development, wenn die tenant.json sie nutzt
+      NODE_ENV: ${KERNEL_NODE_ENV:-production}
+      BESTELLUNG_LINK_SCHLUESSEL: ${BESTELLUNG_LINK_SCHLUESSEL:-}
       SETUP_TOKEN: ${SETUP_TOKEN:?SETUP_TOKEN fehlt}
       KERNEL_ALTCHA_SCHLUESSEL: ${KERNEL_ALTCHA_SCHLUESSEL:?KERNEL_ALTCHA_SCHLUESSEL fehlt}
       KERNEL_SMTP_HOST: ${KERNEL_SMTP_HOST:-}
@@ -59,3 +64,4 @@ services:
 
 volumes:
   dbdata:
+  mediendata:

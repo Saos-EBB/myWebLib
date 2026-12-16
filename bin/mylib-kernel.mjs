@@ -21,7 +21,7 @@ export function istKernelKunde(dir) {
 export class CliFehler extends Error {}
 
 /** Zeilen der .env. `art` = auslieferung, `port` = WEB_PORT. */
-export function envZeilen({ slug, art, port, sicherheitsMail = process.env.MYLIB_SECURITY_EMAIL ?? "" }) {
+export function envZeilen({ slug, art, port, sicherheitsMail = process.env.MYLIB_SECURITY_EMAIL ?? "", fake = false }) {
   const basis = [
     `COMPOSE_PROJECT_NAME=${slug}`, `CLIENT=clients/${slug}`, `WEB_PORT=${port}`, `PUBLIC_URL=http://localhost:${port}`,
     "# Betrieb (mylib deploy): SITE_ADDRESS=<Domain>, PUBLIC_URL=https://<Domain>",
@@ -33,6 +33,9 @@ export function envZeilen({ slug, art, port, sicherheitsMail = process.env.MYLIB
     `DB_NAME=${slug.replace(/-/g, "_")}`, `DB_PASSWORD=${hex(16)}`, `KERNEL_MIGRATOR_PW=${hex(16)}`, `KERNEL_PW=${hex(16)}`, `KERNEL_DB_MODULE_SECRET=${hex(32)}`,
     // POST /api/konto/setup verlangt diesen Token (Header x-setup-token), sonst könnte jeder vor `mylib admin` Owner werden
     `SETUP_TOKEN=${hex(32)}`, `KERNEL_ALTCHA_SCHLUESSEL=${hex(32)}`, `ADMIN_PASSWORD=${hex(12)}`,
+    // Schlüssel für die Bestell-Links (Modul bestellung); schadet ohne das Modul nicht
+    `BESTELLUNG_LINK_SCHLUESSEL=${hex(32)}`,
+    ...(fake ? ["# Testkasse (tenant.json zahlung.anbieter fake) läuft nur mit development. Betrieb: Zeile löschen und anbieter stripe setzen (mylib deploy prüft das).", "KERNEL_NODE_ENV=development"] : []),
     "# Mail: leer lassen = Trockenlauf (lokal mit compose.mail-dev.yml: KERNEL_SMTP_HOST=mailpit, KERNEL_SMTP_PORT=1025); online SMTP-Zugang der Kundendomain",
     `KERNEL_SMTP_HOST=`, `KERNEL_SMTP_PORT=`, `KERNEL_SMTP_USER=`, `KERNEL_SMTP_PASS=`, `KERNEL_SMTP_FROM=`, `MAILPIT_PORT=${Number(port) + 2000}`,
     `SECURITY_EMAIL=${sicherheitsMail}`,
@@ -102,11 +105,11 @@ export function kernelCli({ cmd, slug, rest, root, clientsRoot }) {
           if (r.status !== 0) console.warn("Achtung: Lockfile konnte nicht aktualisiert werden, bitte im Repo-Root `npm install --package-lock-only --ignore-scripts` ausführen");
         }
       }
-      schreibeEnv(envZeilen({ slug, art: art(), port: p }));
+      schreibeEnv(envZeilen({ slug, art: art(), port: p, fake: tenant().module?.zahlung?.anbieter === "fake" }));
       console.log(`Angelegt: clients/${slug} (Vorlage ${von}, auslieferung ${art()}). package-lock.json mit committen. Als Nächstes: tenant.json (Marke, Theme, Rahmen), inhalte/*.json, rechtstexte/*.json, public/ ersetzen, mylib check ${slug}, mylib up ${slug}`);
       return 0;
     }
-    case "env": schreibeEnv(envZeilen({ slug, art: art(), port: port() })); console.log(`.env angelegt: clients/${slug}/.env`); return 0;
+    case "env": schreibeEnv(envZeilen({ slug, art: art(), port: port(), fake: tenant().module?.zahlung?.anbieter === "fake" })); console.log(`.env angelegt: clients/${slug}/.env`); return 0;
     case "check": {
       const r = spawnSync("node", [join(root, "bin", "kernel-export.mjs"), "--tenant", join(dir, "tenant.json"), "--nur-pruefen"], { stdio: "inherit", env: process.env });
       return status(r);
@@ -129,6 +132,7 @@ export function kernelCli({ cmd, slug, rest, root, clientsRoot }) {
       ];
       if (art() === "kernel") {
         fehler.push(
+          tenant().module?.zahlung?.anbieter === "fake" || e.KERNEL_NODE_ENV === "development" ? "zahlung.anbieter in der tenant.json auf stripe stellen (erfolgUrl, abbruchUrl, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET in der .env) und KERNEL_NODE_ENV entfernen: die Testkasse gehört nicht in den Betrieb" : "",
           !e.KERNEL_SMTP_HOST || !e.KERNEL_SMTP_FROM ? "KERNEL_SMTP_HOST (SMTP-Postfach der Kundendomain, dazu KERNEL_SMTP_USER/KERNEL_SMTP_PASS) und KERNEL_SMTP_FROM" : "",
           !/^[^@\s]+@[^@\s]+$/.test(e.SECURITY_EMAIL ?? "") ? "SECURITY_EMAIL = deine Adresse für Sicherheitsmeldungen (mylib env füllt sie aus MYLIB_SECURITY_EMAIL vor)" : "",
         );

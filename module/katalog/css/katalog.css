@@ -8,7 +8,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--
 .katalog-karte h2 { font-size: var(--fs-body); margin: var(--s2) 0 0; }
 .katalog-karte img, .katalog-bilder img { display: block; width: 100%; height: auto; border-radius: var(--s1); }
 .katalog-bilder { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--s3); margin-bottom: var(--s3); }
-.katalog-kategorie, .katalog-hinweis { color: var(--text-soft); font-size: var(--fs-small); margin: 0; }
+.katalog-kategorie, .katalog-hinweis, .katalog-pfand { color: var(--text-soft); font-size: var(--fs-small); margin: 0; }
 .katalog-preis { font-weight: 600; margin: var(--s1) 0; }
 .katalog-varianten { padding-left: var(--s4); }
 /* Verwaltung */

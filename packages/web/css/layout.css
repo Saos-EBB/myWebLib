@@ -14,3 +14,5 @@
 .mylib-fuss a:hover { color: var(--text); }
 /* Seitengrund aus den Tokens (der Kernel liefert nur die Variablen) */
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-body); }
+.mylib-anmelden { max-width: 28rem; margin: var(--s5) auto; padding: 0 var(--gutter); color: var(--text); font-family: var(--font-body); }
+.mylib-anmelden form { display: grid; gap: var(--s3); }

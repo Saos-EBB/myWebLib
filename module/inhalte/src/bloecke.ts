@@ -91,6 +91,13 @@ export const FaktenBlock = z.object({
   eintraege: z.array(Fakt).min(1).max(40),
 }).strict();
 
+/**
+ * Block eines anderen Moduls (z. B. `bestellung.kaufen`). Hier nur die Hülle: den Inhalt prüft das Modul über seinen Port
+ * `bloecke_pruefen`, und der Typ muss in der Config unter `fremdeBloecke` stehen (src/index.ts).
+ */
+export const FREMDER_TYP = /^[a-z][a-z0-9-]{0,30}\.[a-z][a-z0-9_-]{0,30}$/;
+export const FremderBlock = z.object({ typ: z.string().regex(FREMDER_TYP, "Typ <modul>.<name>"), daten: z.unknown() }).strict();
+
 /** Ein Schritt der Scroll-Story. hinweis/liste/fakten entsprechen den S2-Blöcken note/list/facts im Schritt. */
 const Schritt = z.object({
   ueberzeile: kurz.optional(),
@@ -99,6 +106,8 @@ const Schritt = z.object({
   hinweis: kurz.optional(),
   liste: z.array(kurz).min(1).max(20).optional(),
   fakten: z.array(Fakt).min(1).max(20).optional(),
+  /** Blöcke anderer Module in diesem Schritt (z. B. Kaufen-Knopf), höchstens 5. */
+  bloecke: z.array(FremderBlock).max(5).optional(),
 }).strict();
 
 /** Scroll-Story vor einer 3D-Szene (S2 story.ts). Die Szene selbst ist Code des Mandanten, hier nur ihr Name. */
@@ -143,8 +152,10 @@ const Huelle = z.object({ typ: z.string(), daten: z.unknown(), anker: z.string()
  * Prüft `{ typ, daten }` gegen das Schema des Typs. Unbekannter oder nicht erlaubter Typ = Fehler mit Pfad `typ`,
  * Fehler in den Daten mit Pfad `daten.…`. Eigene Prüfung statt z.discriminatedUnion, damit die Fehler beim Typ bleiben.
  */
-export function bloeckeSchema(erlaubt: readonly BlockTyp[] = BLOCK_TYPEN) {
+export function bloeckeSchema(erlaubt: readonly BlockTyp[] = BLOCK_TYPEN, fremde: readonly string[] = []) {
   const block = Huelle.transform((v, ctx): Block => {
+    // Fremder Typ: nur die Hülle hier, die Daten prüft das andere Modul (async, `pruefeFremde` in index.ts).
+    if (fremde.includes(v.typ)) return { typ: v.typ, daten: v.daten, ...(v.anker ? { anker: v.anker } : {}) } as unknown as Block;
     if (!(erlaubt as readonly string[]).includes(v.typ)) {
       ctx.addIssue({ code: "custom", path: ["typ"], message: `Block-Typ ${JSON.stringify(v.typ)} unbekannt oder nicht erlaubt (erlaubt: ${erlaubt.join(", ")})` });
       return z.NEVER;

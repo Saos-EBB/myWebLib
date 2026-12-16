@@ -13,6 +13,19 @@ export interface Szene {
   readonly camera: { aspect: number; updateProjectionMatrix(): void };
   update(fortschritt: number, sekunden: number, dt: number): void;
   afterRender?(): void;
+  /** Option der Seite gewählt (z. B. Farbe): `key` und `value` wie im Katalog, `color` nur bei Optionen mit Farbe. */
+  setOption?(key: string, value: string, color?: string): void;
+}
+
+/** Wahl einer Option, wie sie die Seite meldet (`mylib:option`, Detail am Ereignis; Ablage `window.__mylibOptionen`). */
+export interface OptionsWahl { readonly schluessel: string; readonly wert: string; readonly farbe?: string }
+
+/** Prüft ein Ereignis-Detail; alles andere wird ignoriert (die Daten kommen aus dem Browser der Seite, nicht vom Server). */
+export function optionsWahl(d: unknown): OptionsWahl | null {
+  if (!d || typeof d !== "object") return null;
+  const { schluessel, wert, farbe } = d as Record<string, unknown>;
+  if (typeof schluessel !== "string" || typeof wert !== "string" || schluessel.length > 40 || wert.length > 40) return null;
+  return { schluessel, wert, ...(typeof farbe === "string" && /^#[0-9a-fA-F]{6}$/.test(farbe) ? { farbe } : {}) };
 }
 export type SzenenBauer = (canvas: HTMLCanvasElement) => Szene;
 
@@ -67,6 +80,12 @@ export function starteBuehne(wurzel: HTMLElement, baueSzene: SzenenBauer): () =>
   io.observe(canvas);
   groesse();
 
+  // Optionen der Seite (Kaufen-Block): schon gewählte Werte übernehmen, danach jede neue Wahl
+  const wahl = (d: unknown) => { const w = optionsWahl(d); if (w) szene?.setOption?.(w.schluessel, w.wert, w.farbe); };
+  for (const d of Object.values((window as { __mylibOptionen?: Record<string, unknown> }).__mylibOptionen ?? {})) wahl(d);
+  const beiOption = (e: Event) => wahl((e as CustomEvent).detail);
+  window.addEventListener("mylib:option", beiOption);
+
   let aktiv = -1;
   let letzte = performance.now();
   let lauf = 0;
@@ -88,5 +107,5 @@ export function starteBuehne(wurzel: HTMLElement, baueSzene: SzenenBauer): () =>
     lauf = requestAnimationFrame(bild);
   };
   lauf = requestAnimationFrame(bild);
-  return () => { cancelAnimationFrame(lauf); ro.disconnect(); io.disconnect(); };
+  return () => { cancelAnimationFrame(lauf); ro.disconnect(); io.disconnect(); window.removeEventListener("mylib:option", beiOption); };
 }

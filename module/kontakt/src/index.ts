@@ -147,7 +147,11 @@ export default defineModul({
   rechte: ["kontakt.lesen", "kontakt.beantworten"],
   routen,
   migrationen: join(__dirname, "..", "sql"),
-  ui: {},
+  ui: {
+    bloecke: "./ui/bloecke",
+    admin: "./ui/admin",
+    navigation: [{ label: "Anfragen", pfad: "/admin/kontakt", recht: "kontakt.lesen" }],
+  },
   events: {
     sendet: {
       "kontakt.anfrage_eingegangen": z.object({ id: z.uuid() }).strict(),

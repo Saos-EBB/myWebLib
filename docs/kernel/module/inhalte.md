@@ -101,3 +101,10 @@ Snippets aus Reusable:
 ## Offen
 
 –
+
+## Ergänzung U-s2: öffentliches Lesen, fremde Blöcke, Menü
+
+- `GET /api/inhalte/seiten/:pfad` (öffentlich, 120/min): nur veröffentlichte Seiten `{ pfad, titel, beschreibung, bloecke, version, rahmen? }` (`rahmen` aus der Config: Logo, Menü, Fußzeile), unveröffentlicht und unbekannt sind dieselbe 404.
+- Config `fremdeBloecke: ["<modul>.<name>"]` (Standard `[]`): solche Blöcke dürfen oben in der Liste und in `inhalte.buehne3d` je Schritt unter `bloecke` (0–5) stehen. Beim `PUT`, bei `bloecke_pruefen` und bei `studio.freigegeben` gilt: Typ in `fremdeBloecke`, Modul aktiv (`nutzt`), und der Port `bloecke_pruefen` des Moduls antwortet `ok` (Fehlerpfade `bloecke.<i>.daten.…`, im Schritt `…daten.schritte.<s>.bloecke.<j>.…`). Modul nicht aktiv: Fehler am Feld `typ`. Das Frontend rendert sie über die Block-Registry im Kontext, `inhalte` importiert kein Modul.
+- Sprungziele: Block-Hülle `anker` (Bühne `story`, Fakten `details`), Schritt `#<anker>-<n>`; das Menü steht in `rahmen.navigation` (U-s1).
+- `seiteAusClient(client, pfad, { fremdeBloecke })`: S2-`buy` → `bestellung.kaufen` (Knopf `commerce.buyLabel`, `jump` → `sprung`), `options` → `optionen` und `werte` (Text, Tokens über `themeAusS2`) am Kaufen-Block desselben Schritts, `products` → `bestellung.zubehoer`. Ohne `fremdeBloecke` bleibt alles wie bisher `ausgelassen`.

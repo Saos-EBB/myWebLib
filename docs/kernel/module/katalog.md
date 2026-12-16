@@ -103,3 +103,11 @@ Snippets aus Reusable:
 ## Offen
 
 –
+
+## Ergänzung U-s2: Optionen, Merkmale, Pfand
+
+- Produkt: `optionen` (0–5, je `{ schluessel, label, werte: 1–12 × { wert, label, farbe? } }`) und `pfandCent` (`null` = kein Pfand). Variante: `merkmale` `{ schluessel: wert }`.
+- Hat ein Produkt Optionen, nennt jede Variante jede Option genau einmal mit vorhandenem Wert (sonst 400); gleiche Merkmale zweimal sind 409. Optionen eines Produkts mit Varianten lassen sich nur ändern, wenn alle Varianten danach noch passen (sonst 409). Produkte ohne Optionen behalten flache Varianten.
+- `PUT /api/katalog/produkte/:id`: `optionen` und `pfandCent` weggelassen = unverändert, `pfandCent: null` entfernt das Pfand. Das CSV kennt beide nicht.
+- Öffentlich und Admin liefern `optionen`, `pfandCent` und je Variante `merkmale`. Die Produktseite `/katalog/:slug` zeigt das Pfand als eigene Zeile. Port `preis`: je Position `pfandCent`.
+- Migration `sql/002.sql`.

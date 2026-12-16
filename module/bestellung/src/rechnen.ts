@@ -108,3 +108,21 @@ export function summen(positionen: readonly { readonly preisCent: number; readon
   const warenwertCent = positionen.reduce((a, p) => a + p.preisCent * p.menge, 0);
   return { warenwertCent, rabattCent: rabatt, versandCent, gesamtCent: warenwertCent - rabatt + versandCent };
 }
+
+// ---- Pfand (U-s2) ----
+
+/** Summe Pfand: Pfand je Stück × Menge. */
+export const pfandSumme = (positionen: readonly { readonly pfandCent: number; readonly menge: number }[]): number =>
+  positionen.reduce((a, p) => a + p.pfandCent * p.menge, 0);
+
+/** Gesamt = Warenwert − Rabatt + Pfand + Versand. Rabatt nie auf Pfand. `summen` bleibt für Bestellungen ohne Pfand unverändert. */
+export function summenMitPfand(positionen: readonly { readonly preisCent: number; readonly pfandCent: number; readonly menge: number }[], rabatt: number, versandCent: number): Summen & { readonly pfandCent: number } {
+  const s = summen(positionen, rabatt, versandCent);
+  const pfandCent = pfandSumme(positionen);
+  return { ...s, pfandCent, gesamtCent: s.gesamtCent + pfandCent };
+}
+
+/** Eine Rechnungszeile je Position mit Pfand: „Pfand: <Titel>“, Menge, Pfand je Stück, Satz des Pfands. */
+export function pfandZeilen(positionen: readonly { readonly bezeichnung: string; readonly menge: number; readonly pfandCent: number }[], steuersatz: number): RechnungsZeile[] {
+  return positionen.filter((p) => p.pfandCent > 0).map((p) => ({ bezeichnung: `Pfand: ${p.bezeichnung}`.slice(0, 300), menge: p.menge, einzelBruttoCent: p.pfandCent, steuersatz }));
+}

@@ -7,7 +7,14 @@ import /etc/caddy/sicher.caddy
 	handle @recht {
 		import dateien
 	}
-	@kernel path /api/* /dsgvo/*
+	# Seiten der Module (Warenkorb, Kasse, Status, Testkasse, Anmeldung, Verwaltung): eine App-Hülle, die SPA liest den Pfad (U-s2)
+	@app path /bestellung/* /konto/* /zahlung/* /admin /admin/*
+	handle @app {
+		rewrite * /app.html
+		import dateien
+	}
+	# API, Rechtstexte aus der DB, serverseitige Seiten und Bilder der Module
+	@kernel path /api/* /dsgvo/* /katalog /katalog/* /medien/*
 	handle @kernel {
 		reverse_proxy kernel:8790
 	}

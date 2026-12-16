@@ -4,7 +4,8 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { Antwort, defineModul, HttpFehler, type Baustein, type Bausteine, type ModulKontext } from "@mylib/kernel";
 import { SCHLUESSEL_MIN, pruefeToken, tokenFuer } from "./link";
-import { MAX_MENGE, MAX_POSITIONEN, RechenFehler, fasseZusammen, normalisiereCode, pruefeRabatt, pruefeWarenkorb, rabattCent, rechnungsZeilen, summen, verteile, type Rabattcode, type Wunsch } from "./rechnen";
+import { PruefAus, PruefEin, pruefeBloecke } from "./bloecke";
+import { MAX_MENGE, MAX_POSITIONEN, RechenFehler, fasseZusammen, normalisiereCode, pruefeRabatt, pruefeWarenkorb, rabattCent, rechnungsZeilen, summen, summenMitPfand, pfandZeilen, verteile, type Rabattcode, type Wunsch } from "./rechnen";
 
 /**
  * Modul `bestellung`: Warenkorb, Checkout (Gast und Konto), Rabattcodes, Bestellstatus, Versand (docs/kernel/module/bestellung.md).
@@ -36,6 +37,12 @@ export const BestellungConfig = z.object({
   verfallStunden: z.number().int().min(1).max(87_600).nullable().default(null),
   /** Einmalige Erinnerung nach so vielen Stunden. `null` = nie; muss unter `verfallStunden` liegen. */
   nachfassStunden: z.number().int().min(1).max(87_600).nullable().default(null),
+  /** Umsatzsteuersatz des Pfands in %. `null`/fehlt = nicht eingerichtet: ein Warenkorb mit Pfand wird dann mit 409 abgelehnt (RECHTLICH OFFEN, nur der Steuerberater legt ihn fest). */
+  pfandSteuersatz: z.number().min(0).max(100).refine((s) => Math.round(s * 100) / 100 === s, "höchstens 2 Nachkommastellen").nullable().optional(),
+  /** Länder (ISO 3166-1 Alpha-2), in die geliefert wird. `null`/fehlt = keine Einschränkung, kein Feld an der Kasse. */
+  lieferlaender: z.array(z.string().regex(/^[A-Z]{2}$/, "zwei Großbuchstaben")).min(1).max(50).refine((a) => new Set(a).size === a.length, "Land doppelt").nullable().optional(),
+  /** Bei bezahlter Bestellung geht eine Mail mit Link in die Verwaltung an diese Adresse. */
+  inhaberMail: z.email().max(254).optional(),
   /** Für Links in Mails, z. B. https://shop.example. Ohne: relative Pfade im Text (nur Entwicklung). */
   basisUrl: z.url({ protocol: /^https?$/ }).optional(),
   /** Drosselung je IP und Minute: `checkoutMax` für checkout und bezahlen, `leseMax` für vorschau und ansehen. */
@@ -67,6 +74,7 @@ const CheckoutBody = z.object({
   lieferadresse: z.string().trim().min(1).max(500),
   rechnungsadresse: z.string().trim().min(1).max(500).optional(),
   notiz: z.string().trim().min(1).max(500).optional(),
+  land: z.string().regex(/^[A-Z]{2}$/, "land: zwei Großbuchstaben").optional(),
 }).strict();
 const TokenBody = z.object({ token: z.string().max(300) }).strict();
 const IDEM = /^[A-Za-z0-9_-]{8,100}$/;
@@ -89,9 +97,9 @@ const schluessel = (ctx: Ctx): string => ctx.secrets[SCHLUESSEL_ENV] ?? "";
 
 // ---------------------------------------------------------------- Ports
 
-interface PreisPosition { produktId: string; variantenId: string | null; sku: string; titel: string; variantenLabel: string | null; preisCent: number; steuersatz: number; bestand: number | null; lieferbar: boolean }
+interface PreisPosition { produktId: string; variantenId: string | null; sku: string; titel: string; variantenLabel: string | null; preisCent: number; steuersatz: number; bestand: number | null; lieferbar: boolean; pfandCent?: number | null }
 interface Preise { waehrung: string; positionen: PreisPosition[] }
-interface Gefuellt extends PreisPosition { menge: number }
+interface Gefuellt extends PreisPosition { menge: number; pfandCent: number }
 
 /** Preise, Steuer und Bestand nur aus dem Katalog. Fehler des Ports werden zu 409 mit dem Index der Position. */
 async function holePreise(ctx: Ctx, wuensche: readonly Wunsch[]): Promise<{ waehrung: string; positionen: Gefuellt[] }> {
@@ -108,9 +116,31 @@ async function holePreise(ctx: Ctx, wuensche: readonly Wunsch[]): Promise<{ waeh
     const w = wuensche[i]!;
     if (p.preisCent < 1) throw new HttpFehler("konflikt", "Ein Artikel ist nicht mehr verfügbar", { grund: "nicht_verfuegbar", index: i });
     if (!p.lieferbar || (p.bestand !== null && p.bestand < w.menge)) throw new HttpFehler("konflikt", "Ein Artikel ist nicht in dieser Menge lieferbar", { grund: "nicht_lieferbar", index: i });
-    return { ...p, menge: w.menge };
+    return { ...p, pfandCent: p.pfandCent ?? 0, menge: w.menge };
   });
   return { waehrung: r.waehrung, positionen };
+}
+
+/** Hat der Warenkorb Pfand, braucht es den Steuersatz dafür (Wert des Steuerberaters). Gibt ihn zurück oder null ohne Pfand. */
+function pfandSatz(ctx: Ctx, positionen: readonly { pfandCent: number }[]): number | null {
+  if (!positionen.some((p) => p.pfandCent > 0)) return null;
+  const satz = ctx.config.pfandSteuersatz;
+  if (satz === null || satz === undefined) {
+    throw new HttpFehler("konflikt", "Bestellung nicht eingerichtet: pfandSteuersatz fehlt in der Config", { grund: "nicht_eingerichtet" });
+  }
+  return satz;
+}
+
+/** Land nur mit Liste: mit Liste Pflicht und aus der Liste, ohne Liste nicht erlaubt. */
+function pruefeLand(ctx: Ctx, land: string | undefined): string | null {
+  const liste = ctx.config.lieferlaender;
+  if (!liste) {
+    if (land !== undefined) throw new HttpFehler("ungueltig", "land: wird hier nicht abgefragt");
+    return null;
+  }
+  if (land === undefined) throw new HttpFehler("ungueltig", "land: fehlt");
+  if (!liste.includes(land)) throw new HttpFehler("ungueltig", "land: wir liefern nicht in dieses Land");
+  return land;
 }
 
 async function starteZahlung(ctx: Ctx, id: string, betragCent: number, waehrung: string): Promise<{ id: string; url: string }> {
@@ -155,6 +185,7 @@ const MailDaten = z.object({
   versandart: z.string().max(60),
   sendungsnummer: z.string().max(100).nullable(),
   positionen: z.array(z.object({ titel: z.string(), menge: z.number().int(), summeCent: z.number().int() }).strict()),
+  pfandCent: z.number().int().min(0).optional(),
 }).strict();
 type MailDaten = z.output<typeof MailDaten>;
 type Vorlage = "aufgegeben" | "bezahlt" | "versendet" | "nachfass";
@@ -162,15 +193,15 @@ type Vorlage = "aufgegeben" | "bezahlt" | "versendet" | "nachfass";
 interface BestellZeile {
   id: string; nutzer_id: string | null; status: string; waehrung: string; warenwert_cent: number; rabatt_cent: number; versandart_name: string; versand_cent: number;
   versand_steuersatz: number; gesamt_cent: number; erstattet_cent: number; name: string | null; email: string | null; lieferadresse: string | null; rechnungsadresse: string | null;
-  sendungsnummer: string | null; erstellt: Date;
+  sendungsnummer: string | null; erstellt: Date; pfand_cent: number; pfand_steuersatz: number | null; land: string | null;
 }
 const SPALTEN = `id, nutzer_id, status, waehrung, warenwert_cent, rabatt_cent, versandart_name, versand_cent, versand_steuersatz::float8 AS versand_steuersatz, gesamt_cent,
-  erstattet_cent, name, email, lieferadresse, rechnungsadresse, sendungsnummer, erstellt`;
+  erstattet_cent, name, email, lieferadresse, rechnungsadresse, sendungsnummer, erstellt, pfand_cent, pfand_steuersatz::float8 AS pfand_steuersatz, land`;
 
-interface PosZeile { position: number; produkt_id: string; varianten_id: string | null; sku: string; titel: string; varianten_label: string | null; menge: number; einzelpreis_cent: number; steuersatz: number; rabatt_cent: number }
+interface PosZeile { pfand_cent: number; position: number; produkt_id: string; varianten_id: string | null; sku: string; titel: string; varianten_label: string | null; menge: number; einzelpreis_cent: number; steuersatz: number; rabatt_cent: number }
 async function ladePositionen(c: PoolClient, id: string): Promise<PosZeile[]> {
   return (await c.query<PosZeile>(
-    `SELECT position, produkt_id, varianten_id, sku, titel, varianten_label, menge, einzelpreis_cent, steuersatz::float8 AS steuersatz, rabatt_cent
+    `SELECT position, produkt_id, varianten_id, sku, titel, varianten_label, menge, einzelpreis_cent, steuersatz::float8 AS steuersatz, rabatt_cent, pfand_cent
        FROM positionen WHERE bestellung_id = $1 ORDER BY position`, [id])).rows;
 }
 
@@ -179,7 +210,7 @@ async function sendeMail(ctx: Ctx, c: PoolClient, vorlage: Vorlage, b: BestellZe
   if (!b.email || !b.name) return;
   const daten: MailDaten = {
     bestellungId: b.id, name: b.name, link: absolut(ctx, linkPfad(ctx, b.id, b.erstellt)), gesamtCent: b.gesamt_cent, waehrung: b.waehrung,
-    versandart: b.versandart_name, sendungsnummer: b.sendungsnummer,
+    versandart: b.versandart_name, sendungsnummer: b.sendungsnummer, ...(b.pfand_cent > 0 ? { pfandCent: b.pfand_cent } : {}),
     positionen: pos.map((p) => ({ titel: p.varianten_label ? `${p.titel} (${p.varianten_label})` : p.titel, menge: p.menge, summeCent: p.einzelpreis_cent * p.menge })),
   };
   await ctx.mail.senden(c, vorlage, b.email, daten, { schluessel: `${vorlage}-${b.id}` });
@@ -200,6 +231,7 @@ function mailVorlage(art: Vorlage) {
       const nr = d.bestellungId.slice(0, 8);
       const zeilen: [string, string][] = [
         ...d.positionen.map((p): [string, string] => [`${p.menge} × ${p.titel}`, geld(p.summeCent)]),
+        ...(d.pfandCent ? [[ctx.text("pfand"), geld(d.pfandCent)] as [string, string]] : []),
         [d.versandart, ""],
         [ctx.text("gesamt"), geld(d.gesamtCent)],
       ];
@@ -221,6 +253,34 @@ function mailVorlage(art: Vorlage) {
     },
   };
 }
+
+const InhaberDaten = z.object({
+  bestellungId: Uuid, nr: z.string().max(20), name: z.string().max(200), gesamtCent: z.number().int(), waehrung: z.string().length(3), link: z.string().max(500),
+}).strict();
+type InhaberDaten = z.output<typeof InhaberDaten>;
+
+/** Mail an den Inhaber: Nummer, Summe, Link in die Verwaltung. Nur der Name des Kunden, sonst keine Kundendaten. */
+const inhaberVorlage = {
+  daten: InhaberDaten,
+  sensibel: true,
+  erstelle: (d: InhaberDaten, ctx: ModulKontext<BestellungConfig>) => {
+    const b = ctx.mail.bausteine;
+    const geld = new Intl.NumberFormat(ctx.text("sprache"), { style: "currency", currency: d.waehrung }).format(d.gesamtCent / 100);
+    return {
+      betreff: ctx.text("neueBestellungBetreff", { nr: d.nr }),
+      ...ctx.mail.layout({
+        titel: ctx.text("neueBestellungTitel"),
+        vorschau: ctx.text("neueBestellungBetreff", { nr: d.nr }),
+        grund: ctx.text("neueBestellungGrund"),
+        inhalt: [
+          b.absatz(ctx.text("neueBestellungText", { name: d.name })),
+          b.fakten([[ctx.text("nummer"), d.nr], [ctx.text("gesamt"), geld]]),
+          ...linkBaustein(b, d.link, ctx.text("linkVerwaltung"), ctx.text("linkHinweisVerwaltung")),
+        ],
+      }),
+    };
+  },
+};
 
 // ---------------------------------------------------------------- Events
 
@@ -269,14 +329,22 @@ async function zahlungEingegangen(daten: unknown, ctx: Ctx): Promise<void> {
     const zeilen = rechnungsZeilen(pos.map((p) => ({
       bezeichnung: (p.varianten_label ? `${p.titel} – ${p.varianten_label}` : p.titel).slice(0, 300), menge: p.menge, einzelpreisCent: p.einzelpreis_cent, rabattCent: p.rabatt_cent, steuersatz: p.steuersatz,
     })));
+    if (b.pfand_cent > 0) {
+      zeilen.push(...pfandZeilen(pos.map((p) => ({ bezeichnung: p.titel, menge: p.menge, pfandCent: p.pfand_cent })), b.pfand_steuersatz ?? 0));
+    }
     if (b.versand_cent > 0) zeilen.push({ bezeichnung: `Versand: ${b.versandart_name}`.slice(0, 300), menge: 1, einzelBruttoCent: b.versand_cent, steuersatz: b.versand_steuersatz });
     await ctx.events.senden(c, "bestellung.bezahlt", {
       bestellungId: id, userId: b.nutzer_id,
-      empfaenger: { name: b.name, adresse: b.rechnungsadresse ?? b.lieferadresse ?? "", ...(b.email ? { email: b.email } : {}) },
+      empfaenger: { name: b.name, adresse: [b.rechnungsadresse ?? b.lieferadresse ?? "", b.land].filter(Boolean).join(", ").slice(0, 500), ...(b.email ? { email: b.email } : {}) },
       positionen: zeilen, datum: wienTag(new Date()),
     });
     await ctx.audit.log(c, { aktion: "bezahlt", ziel: id, details: { gesamtCent: b.gesamt_cent } });
     await sendeMail(ctx, c, "bezahlt", { ...b, status: "bezahlt" }, pos);
+    // Schlüssel je Bestellung: eine Mail, auch wenn das Ereignis doppelt kommt (das bedingte UPDATE oben lässt es ohnehin nur einmal durch).
+    if (ctx.config.inhaberMail) {
+      await ctx.mail.senden(c, "neue-bestellung", ctx.config.inhaberMail,
+        { bestellungId: id, nr: id.slice(0, 8), name: b.name, gesamtCent: b.gesamt_cent, waehrung: b.waehrung.trim(), link: absolut(ctx, `/admin/bestellung/${id}`) }, { schluessel: `inhaber-${id}` });
+    }
   });
 }
 
@@ -356,29 +424,29 @@ function pruefeKorb(positionen: readonly Wunsch[]): Wunsch[] {
 
 type Angelegt = { id: string; erstellt: Date; idem_hash: string };
 
-async function legeAn(ctx: Ctx, nutzerId: string | null, key: string, hash: string, k: { waehrung: string; positionen: Gefuellt[] }, b: z.output<typeof CheckoutBody>, versand: { id: string; name: string; preisCent: number; steuersatz: number }): Promise<Angelegt> {
+async function legeAn(ctx: Ctx, nutzerId: string | null, key: string, hash: string, k: { waehrung: string; positionen: Gefuellt[] }, b: z.output<typeof CheckoutBody>, versand: { id: string; name: string; preisCent: number; steuersatz: number }, land: string | null, pfandSteuersatz: number | null): Promise<Angelegt> {
   return db(ctx).tx(nutzerId, async (c) => {
     const warenwert = k.positionen.reduce((a, p) => a + p.preisCent * p.menge, 0);
     const rabatt = await rabattErgebnis(c, b.rabattcode, warenwert, true);
     if (rabatt.fehler) throw new HttpFehler("konflikt", "Der Rabattcode ist nicht gültig", { grund: "rabatt", rabattFehler: rabatt.fehler });
-    const s = summen(k.positionen, rabatt.rabattCent, versand.preisCent);
+    const s = summenMitPfand(k.positionen, rabatt.rabattCent, versand.preisCent);
     if (s.gesamtCent < 1) throw new HttpFehler("ungueltig", "Der Gesamtbetrag muss größer als 0 sein");
     const ins = await c.query<{ id: string; erstellt: Date }>(
       `INSERT INTO bestellungen (nutzer_id, waehrung, warenwert_cent, rabatt_cent, rabattcode_id, rabatt_code, versandart, versandart_name, versand_cent, versand_steuersatz, gesamt_cent,
-                                 name, email, telefon, lieferadresse, rechnungsadresse, notiz, idem_schluessel, idem_hash)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+                                 name, email, telefon, lieferadresse, rechnungsadresse, notiz, idem_schluessel, idem_hash, pfand_cent, pfand_steuersatz, land)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
        ON CONFLICT (idem_schluessel) DO NOTHING RETURNING id, erstellt`,
       [nutzerId, k.waehrung, s.warenwertCent, s.rabattCent, rabatt.code?.id ?? null, rabatt.code?.code ?? null, versand.id, versand.name, s.versandCent, versand.steuersatz, s.gesamtCent,
-        b.name, b.email, b.telefon ?? null, b.lieferadresse, b.rechnungsadresse ?? null, b.notiz ?? null, key, hash]);
+        b.name, b.email, b.telefon ?? null, b.lieferadresse, b.rechnungsadresse ?? null, b.notiz ?? null, key, hash, s.pfandCent, s.pfandCent > 0 ? pfandSteuersatz : null, land]);
     // Zweiter gleichzeitiger Aufruf mit demselben Schlüssel: diese tx zurückrollen (auch die Rabatt-Sperre), der Aufrufer liest die andere.
     if (!ins.rows[0]) throw new Verloren();
     const { id, erstellt } = ins.rows[0];
     const anteile = verteile(k.positionen.map((p) => p.preisCent * p.menge), s.rabattCent);
     for (const [i, p] of k.positionen.entries()) {
       await c.query(
-        `INSERT INTO positionen (bestellung_id, position, produkt_id, varianten_id, sku, titel, varianten_label, menge, einzelpreis_cent, steuersatz, rabatt_cent)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-        [id, i + 1, p.produktId, p.variantenId, p.sku, p.titel, p.variantenLabel, p.menge, p.preisCent, p.steuersatz, anteile[i]]);
+        `INSERT INTO positionen (bestellung_id, position, produkt_id, varianten_id, sku, titel, varianten_label, menge, einzelpreis_cent, steuersatz, rabatt_cent, pfand_cent)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [id, i + 1, p.produktId, p.variantenId, p.sku, p.titel, p.variantenLabel, p.menge, p.preisCent, p.steuersatz, anteile[i], p.pfandCent]);
     }
     await ctx.audit.log(c, { aktion: "angelegt", ziel: id, details: { gesamtCent: s.gesamtCent, positionen: k.positionen.length, rabatt: rabatt.code !== null } });
     const row = (await c.query<BestellZeile>(`SELECT ${SPALTEN} FROM bestellungen WHERE id = $1`, [id])).rows[0]!;
@@ -405,8 +473,8 @@ async function zahlungFuer(ctx: Ctx, id: string, erstellt: Date, gesamt: number,
 
 const ansicht = (b: BestellZeile & { zahlung_url?: string | null }, pos: readonly PosZeile[]) => ({
   id: b.id, status: b.status, erstellt: b.erstellt.toISOString(),
-  positionen: pos.map((p) => ({ titel: p.titel, variantenLabel: p.varianten_label, menge: p.menge, einzelpreisCent: p.einzelpreis_cent, rabattCent: p.rabatt_cent, summeCent: p.einzelpreis_cent * p.menge - p.rabatt_cent })),
-  warenwertCent: b.warenwert_cent, rabattCent: b.rabatt_cent, versandCent: b.versand_cent, gesamtCent: b.gesamt_cent, waehrung: b.waehrung, erstattetCent: b.erstattet_cent,
+  positionen: pos.map((p) => ({ titel: p.titel, variantenLabel: p.varianten_label, menge: p.menge, einzelpreisCent: p.einzelpreis_cent, rabattCent: p.rabatt_cent, summeCent: p.einzelpreis_cent * p.menge - p.rabatt_cent, ...(p.pfand_cent > 0 ? { pfandCent: p.pfand_cent } : {}) })),
+  warenwertCent: b.warenwert_cent, rabattCent: b.rabatt_cent, pfandCent: b.pfand_cent, land: b.land, versandCent: b.versand_cent, gesamtCent: b.gesamt_cent, waehrung: b.waehrung, erstattetCent: b.erstattet_cent,
   versandartName: b.versandart_name, name: b.name, lieferadresse: b.lieferadresse, sendungsnummer: b.sendungsnummer,
 });
 
@@ -509,6 +577,7 @@ export default defineModul({
   ui: {
     seiten: "./ui/seiten",
     admin: "./ui/admin",
+    bloecke: "./ui/bloecke",
     navigation: [
       { label: "Warenkorb", pfad: "/bestellung/warenkorb" },
       { label: "Bestellungen", pfad: "/admin/bestellung", recht: "bestellung.verwalten" },
@@ -517,7 +586,9 @@ export default defineModul({
   },
   texte: {
     de: {
-      sprache: "de-AT", gesamt: "Gesamt", sendungsnummer: "Sendungsnummer", grund: "Du bekommst diese Mail, weil du bei uns bestellt hast.",
+      sprache: "de-AT", gesamt: "Gesamt", pfand: "Pfand", nummer: "Bestellnummer",
+      neueBestellungBetreff: "Neue Bestellung {nr}", neueBestellungTitel: "Neue bezahlte Bestellung", neueBestellungText: "{name} hat bestellt und bezahlt.",
+      neueBestellungGrund: "Du bekommst diese Mail als Inhaber des Shops.", linkVerwaltung: "Bestellung in der Verwaltung öffnen", linkHinweisVerwaltung: "Bestellung in der Verwaltung:", sendungsnummer: "Sendungsnummer", grund: "Du bekommst diese Mail, weil du bei uns bestellt hast.",
       linkBezahlen: "Bestellung ansehen und bezahlen", linkAnsehen: "Bestellung ansehen", linkHinweis: "Status und Zahlung (Link bitte nicht weitergeben):",
       aufgegebenBetreff: "Deine Bestellung {nr}", aufgegebenTitel: "Danke für deine Bestellung",
       aufgegebenText: "Hallo {name}, wir haben deine Bestellung erhalten. Sie wird bearbeitet, sobald die Zahlung eingegangen ist.",
@@ -529,7 +600,9 @@ export default defineModul({
       nachfassText: "Hallo {name}, deine Bestellung ist noch nicht bezahlt. Über den Link kannst du sie abschließen.",
     },
     en: {
-      sprache: "en", gesamt: "Total", sendungsnummer: "Tracking number", grund: "You receive this email because you placed an order with us.",
+      sprache: "en", gesamt: "Total", pfand: "Deposit", nummer: "Order number",
+      neueBestellungBetreff: "New order {nr}", neueBestellungTitel: "New paid order", neueBestellungText: "{name} placed and paid an order.",
+      neueBestellungGrund: "You receive this email as the owner of the shop.", linkVerwaltung: "Open order in the admin area", linkHinweisVerwaltung: "Order in the admin area:", sendungsnummer: "Tracking number", grund: "You receive this email because you placed an order with us.",
       linkBezahlen: "View and pay your order", linkAnsehen: "View your order", linkHinweis: "Status and payment (please do not share this link):",
       aufgegebenBetreff: "Your order {nr}", aufgegebenTitel: "Thank you for your order",
       aufgegebenText: "Hello {name}, we received your order. It will be processed once the payment has arrived.",
@@ -542,6 +615,7 @@ export default defineModul({
     },
   },
   ports: {
+    bloecke_pruefen: { ein: PruefEin, aus: PruefAus, fn: (ein: z.output<typeof PruefEin>) => pruefeBloecke(ein.bloecke) },
     kauf_pruefen: { ein: KaufEin, aus: KaufAus, fn: (ein: z.output<typeof KaufEin>, ctx) => kaufPruefen(ein, ctx as Ctx) },
     fuer_reklamation: { ein: ReklEin, aus: ReklAus, fn: (ein: z.output<typeof ReklEin>, ctx) => fuerReklamation(ein, ctx as Ctx) },
   },
@@ -552,7 +626,7 @@ export default defineModul({
       "zahlung.erstattet": zahlungErstattet,
     },
   },
-  mails: { aufgegeben: mailVorlage("aufgegeben"), bezahlt: mailVorlage("bezahlt"), versendet: mailVorlage("versendet"), nachfass: mailVorlage("nachfass") },
+  mails: { "neue-bestellung": inhaberVorlage, aufgegeben: mailVorlage("aufgegeben"), bezahlt: mailVorlage("bezahlt"), versendet: mailVorlage("versendet"), nachfass: mailVorlage("nachfass") },
   jobs: {
     verfallen: { cron: "* * * * *", policy: "singleton", handler: (_d, ctx) => verfallenLassen(ctx as Ctx) },
     nachfassen: { cron: "* * * * *", policy: "singleton", handler: (_d, ctx) => nachfassen(ctx as Ctx) },
@@ -606,14 +680,15 @@ export default defineModul({
         if (body.versandart && !versandart) throw new HttpFehler("ungueltig", "Unbekannte Versandart");
         const warenwert = k.positionen.reduce((a, p) => a + p.preisCent * p.menge, 0);
         const rabatt = await db(ctx).tx(null, (c) => rabattErgebnis(c, body.rabattcode, warenwert, false));
-        const s = summen(k.positionen, rabatt.rabattCent, versandart?.preisCent ?? 0);
+        pfandSatz(ctx, k.positionen);
+        const s = summenMitPfand(k.positionen, rabatt.rabattCent, versandart?.preisCent ?? 0);
         return {
           waehrung: k.waehrung,
           positionen: k.positionen.map((p) => ({
-            produktId: p.produktId, variantenId: p.variantenId, titel: p.titel, variantenLabel: p.variantenLabel, menge: p.menge, einzelpreisCent: p.preisCent, summeCent: p.preisCent * p.menge,
+            produktId: p.produktId, variantenId: p.variantenId, titel: p.titel, variantenLabel: p.variantenLabel, menge: p.menge, einzelpreisCent: p.preisCent, summeCent: p.preisCent * p.menge, ...(p.pfandCent > 0 ? { pfandCent: p.pfandCent } : {}),
           })),
-          warenwertCent: s.warenwertCent, rabattCent: s.rabattCent, rabattFehler: rabatt.fehler, versandarten: cfg.versandarten.map((v) => ({ id: v.id, name: v.name, preisCent: v.preisCent })),
-          versandCent: s.versandCent, gesamtCent: s.gesamtCent,
+          warenwertCent: s.warenwertCent, rabattCent: s.rabattCent, pfandCent: s.pfandCent, rabattFehler: rabatt.fehler, versandarten: cfg.versandarten.map((v) => ({ id: v.id, name: v.name, preisCent: v.preisCent })),
+          versandCent: s.versandCent, gesamtCent: s.gesamtCent, lieferlaender: ctx.config.lieferlaender ?? null,
         };
       },
     },
@@ -628,16 +703,18 @@ export default defineModul({
         const versand = cfg.versandarten.find((v) => v.id === body.versandart);
         if (!versand) throw new HttpFehler("ungueltig", "Unbekannte Versandart");
         const korb = pruefeKorb(body.positionen);
+        const land = pruefeLand(ctx, body.land);
         const hash = sha256(JSON.stringify({
           p: korb.map((p) => [p.produktId, p.variantenId, p.menge]).sort((a, b) => String(a).localeCompare(String(b))), v: body.versandart,
           r: body.rabattcode ? normalisiereCode(body.rabattcode) : null, n: body.name, e: body.email, t: body.telefon ?? null, l: body.lieferadresse,
-          ra: body.rechnungsadresse ?? null, no: body.notiz ?? null, u: nutzer?.id ?? null,
+          ra: body.rechnungsadresse ?? null, no: body.notiz ?? null, u: nutzer?.id ?? null, ...(land ? { la: land } : {}),
         }));
         let zeile: Vorhanden | undefined = await finde(ctx, key);
         if (!zeile) {
           const preise = await holePreise(ctx, korb);
+          const pfandSteuersatz = pfandSatz(ctx, preise.positionen);
           try {
-            const a = await legeAn(ctx, nutzer?.id ?? null, key, hash, preise, body, versand);
+            const a = await legeAn(ctx, nutzer?.id ?? null, key, hash, preise, body, versand, land, pfandSteuersatz);
             zeile = await finde(ctx, key);
             if (!zeile || zeile.id !== a.id) throw new Error("bestellung: angelegte Bestellung nicht lesbar");
           } catch (e) {

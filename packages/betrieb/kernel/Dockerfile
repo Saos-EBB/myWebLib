@@ -33,6 +33,8 @@ COPY --from=build /repo/packages ./packages
 COPY --from=build /repo/module ./module
 COPY --from=build /repo/$CLIENT/tenant.json ./$CLIENT/tenant.json
 ENV TENANT=/repo/$CLIENT/tenant.json
+# Medien (Modul medien, tenant.json speicher.pfad "daten/medien" relativ zum Arbeitsverzeichnis) liegen auf einem Volume
+RUN mkdir -p /repo/daten && chown node:node /repo/daten
 USER node
 EXPOSE 8790
 HEALTHCHECK --interval=5s --timeout=3s --retries=20 CMD wget -qO- http://127.0.0.1:8790/api/kernel/ui >/dev/null || exit 1

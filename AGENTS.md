@@ -20,11 +20,12 @@ Kunde = `clients/<slug>/tenant.json` im Kernel-Format (Schlüssel `module`), Sei
 5. Betrieb: `.env` mit Domain (`SITE_ADDRESS`, `PUBLIC_URL=https://<Domain>`), `mylib deploy <slug>`. Bei `auslieferung: "kernel"` zusätzlich `mylib admin <slug> <mail>` (Owner über `/api/konto/setup`), SMTP und `SECURITY_EMAIL` in der `.env`.
 Docker-Programm anders (z. B. podman): `MYLIB_DOCKER=podman`. Technik: `packages/betrieb/kernel/` (Dockerfile, Compose, Caddy, Smoke), `bin/kernel-export.mjs` (Static Export), `bin/mylib-kernel.mjs`.
 
-## Ablauf neuer Kunde (S2, alt, bis zur Umstellung auf den Kernel)
-1. `node bin/mylib.mjs new <slug> --from halde --port <frei>`
-2. `client.json` mit den Kundeninfos füllen, `node bin/mylib.mjs check <slug>`
-3. `scene.ts` ersetzen (Schnittstelle siehe `skeletons/s2-product/AGENTS.md`), Schriften in `package.json` und `theme.fonts`, dann `npm install`
-4. `node bin/mylib.mjs up <slug>` und `node bin/mylib.mjs smoke <slug>`. Muss grün sein.
+## Ablauf neuer Kunde (S2, Produktseite mit Kasse; seit U-s2 auf dem Kernel)
+halde, kern und zirbn sind Kernel-Kunden (`tenant.json` mit Schlüssel `module`), `mylib new <slug> --from halde --port <frei>` nimmt darum den Kernel-Ablauf von oben (kopiert ohne `client.json`).
+1. `clients/<slug>/tenant.json` (Marke, Theme-Tokens, `module`: inhalte mit `fremdeBloecke`, katalog, bestellung, zahlung, kontakt/newsletter nach Bedarf), `inhalte/start.json` (Bühne mit `bestellung.kaufen`/`bestellung.zubehoer` je Schritt), `rechtstexte/*.json`, `scene.ts` (Schnittstelle: `skeletons/s2-product/AGENTS.md`, importiert `@studio`), Schriften in `package.json` und `theme.schriften`, dann `npm install`.
+2. `node bin/mylib.mjs check <slug>`, `up <slug>`, `admin <slug> <mail>`. Produkte, Optionen, Varianten und Pfand legt die Inhaberin unter `/admin/katalog` an. Saos-Werte (Steuersätze, Versandsteuer, Link-Tage, Pfandsteuer) stehen `null` in der `tenant.json`, bis sie festgelegt sind; ohne sie ist die Kasse „nicht eingerichtet“.
+3. `node bin/mylib.mjs smoke <slug>`. Muss grün sein. Browser-Abnahme: `bin/s2-browser.mjs` (Dateikopf).
+Die Umstellung eines alten S2-Kunden (client.json → Kernel) macht `bin/s2-umstellen.mjs` (`dateien`, `daten`). `client.json` und `skeletons/s2-product` bleiben bis U-loeschen liegen.
 
 ## Ablauf neuer Kunde (S3, Shop, alt, bis zur Umstellung)
 1. `node bin/mylib.mjs new <slug> --from maschenwerk --port <frei>`

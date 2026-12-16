@@ -429,7 +429,7 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
     rechte: ["zahlung.erstatten"],
     routen: (ctx) => [...(ctx.config.anbieter === "fake" ? fakeRouten(ctx) : stripeRouten(ctx)), erstattenRoute(ctx), ...aboRouten(ctx)],
     migrationen: join(__dirname, "..", "sql"),
-    ui: {},
+    ui: { seiten: "./ui/seiten" },
     events: {
       sendet: { "zahlung.eingegangen": Eingegangen, "zahlung.fehlgeschlagen": Fehlgeschlagen, "zahlung.erstattet": Erstattet, "zahlung.abo_geaendert": AboGeaendert },
       hoert: {

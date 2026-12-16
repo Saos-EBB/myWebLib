@@ -69,6 +69,7 @@ export interface ProduktSeite extends ListenProdukt {
   readonly bilder: readonly BildSsr[];
   readonly varianten: readonly { readonly label: string; readonly preisCent: number; readonly lieferbar: boolean }[];
   readonly preisCent: number;
+  readonly pfandCent: number | null;
 }
 
 /** Beschreibung: Absätze an Leerzeilen, Zeilenumbruch → <br>, alles escapt. */
@@ -85,7 +86,7 @@ export function produktHtml(o: SeitenOptionen, p: ProduktSeite): string {
 <p class="katalog-kategorie">${esc(p.kategorie)}</p>
 ${bilder.length ? `<div class="katalog-bilder">${bilder.map((b) => `<img src="${esc(b)}" alt="${esc(p.titel)}" decoding="async">`).join("")}</div>` : ""}
 <p class="katalog-preis">${esc(preis)}</p>
-<p class="katalog-hinweis">${esc(t("steuer", { satz: String(p.steuersatz).replace(".", o.sprache === "de" ? "," : ".") }))}${p.lieferbar ? "" : ` · ${esc(t("nichtLieferbar"))}`}</p>
+${p.pfandCent ? `<p class="katalog-pfand">${esc(t("pfand", { preis: preisText(p.pfandCent, o) }))}</p>\n` : ""}<p class="katalog-hinweis">${esc(t("steuer", { satz: String(p.steuersatz).replace(".", o.sprache === "de" ? "," : ".") }))}${p.lieferbar ? "" : ` · ${esc(t("nichtLieferbar"))}`}</p>
 ${absaetze(p.beschreibung)}
 ${p.varianten.length ? `<h2>${esc(t("varianten"))}</h2>
 <ul class="katalog-varianten">${p.varianten.map((v) => `<li>${esc(v.label)}: ${esc(preisText(v.preisCent, o))}${v.lieferbar ? "" : ` (${esc(t("nichtLieferbar"))})`}</li>`).join("")}</ul>` : ""}

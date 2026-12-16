@@ -31,3 +31,7 @@ Tokens pro Mandant serverseitig als CSS, ohne Flackern. Wörterbücher typisiert
 - [`kontrast-der-farb-tokens-pruefen`](https://github.com/Saos-EBB/Reusable/tree/main/frontend/i18n-barrierefreiheit/kontrast-der-farb-tokens-pruefen)
 - [`i18n-typisierte-woerterbuecher`](https://github.com/Saos-EBB/Reusable/tree/main/frontend/i18n-barrierefreiheit/i18n-typisierte-woerterbuecher)
 - [`standardtexte-ueberschreiben`](https://github.com/Saos-EBB/Reusable/tree/main/frontend/i18n-barrierefreiheit/standardtexte-ueberschreiben)
+
+## Ergänzung U-s2: weitere Tokens
+
+Farben je Look: `tint` (zweite Fläche), `muted` (gedämpfter Text), `line-strong` (kräftige Linie), `eyebrow` (kleine Überschrift). Standard sind `color-mix`-Werte aus den Grundfarben, ein Mandant ohne diese Angaben sieht nichts Neues. Allgemein: `radius`, `display-weight`, `display-tracking`. Setzt ein Mandant `muted`, `bg` und `tint` als Hex, warnt der Start bei Kontrast unter 4,5:1 (zusätzlich zu den bisherigen Paaren).

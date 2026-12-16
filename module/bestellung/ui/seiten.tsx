@@ -62,9 +62,13 @@ export const zeitAnzeige = (iso: string): string => zeit.format(new Date(iso));
 
 export interface Vorschau {
   readonly waehrung: string;
-  readonly positionen: readonly { produktId: string; variantenId: string | null; titel: string; variantenLabel: string | null; menge: number; einzelpreisCent: number; summeCent: number }[];
+  readonly positionen: readonly { produktId: string; variantenId: string | null; titel: string; variantenLabel: string | null; menge: number; einzelpreisCent: number; summeCent: number; pfandCent?: number }[];
   readonly warenwertCent: number;
   readonly rabattCent: number;
+  /** Pfand gesamt (fehlt bei älteren Antworten = 0). */
+  readonly pfandCent?: number;
+  /** Länder, in die geliefert wird; null/fehlt = kein Feld an der Kasse. */
+  readonly lieferlaender?: readonly string[] | null;
   readonly rabattFehler: string | null;
   readonly versandarten: readonly { id: string; name: string; preisCent: number }[];
   readonly versandCent: number;
@@ -151,6 +155,7 @@ export function WarenkorbSeite({ api = erstelleApi(), start, suche, speicher }: 
             </tbody>
           </table>
           <p className="bestellung-summe">Warenwert: <strong>{geld(v.warenwertCent, v.waehrung)}</strong></p>
+          {(v.pfandCent ?? 0) > 0 && <p className="bestellung-summe">Pfand: <strong>{geld(v.pfandCent!, v.waehrung)}</strong></p>}
           <p className="bestellung-hinweis">Versand und Rabattcode wählst du an der Kasse.</p>
           <a className="bestellung-knopf" href="/bestellung/kasse">Zur Kasse</a>
         </>
@@ -163,7 +168,7 @@ export function WarenkorbSeite({ api = erstelleApi(), start, suche, speicher }: 
 
 export interface KasseDaten {
   readonly versandart: string; readonly rabattcode: string; readonly name: string; readonly email: string; readonly telefon: string;
-  readonly lieferadresse: string; readonly rechnungsadresse: string; readonly notiz: string;
+  readonly lieferadresse: string; readonly rechnungsadresse: string; readonly notiz: string; readonly land?: string;
 }
 export type KasseErgebnis =
   | { readonly art: "ok"; readonly zahlungUrl: string | null; readonly link: string }
@@ -175,6 +180,7 @@ export function kasseBody(korb: readonly KorbPosition[], d: KasseDaten) {
   return {
     positionen: korb, versandart: d.versandart, rabattcode: leer(d.rabattcode), name: d.name.trim(), email: d.email.trim(), telefon: leer(d.telefon),
     lieferadresse: d.lieferadresse.trim(), rechnungsadresse: leer(d.rechnungsadresse), notiz: leer(d.notiz),
+    ...(d.land ? { land: d.land } : {}),
   };
 }
 
@@ -206,7 +212,8 @@ export async function bestelle(api: Api, korb: readonly KorbPosition[], d: Kasse
   }
 }
 
-const LEER: KasseDaten = { versandart: "", rabattcode: "", name: "", email: "", telefon: "", lieferadresse: "", rechnungsadresse: "", notiz: "" };
+const LEER: KasseDaten = { versandart: "", rabattcode: "", name: "", email: "", telefon: "", lieferadresse: "", rechnungsadresse: "", notiz: "", land: "" };
+const laenderName = (code: string) => { try { return new Intl.DisplayNames("de-AT", { type: "region" }).of(code) ?? code; } catch { return code; } };
 
 export function KasseSeite({ api = erstelleApi(), start, speicher, session, weiter }: Partial<SeitenProps> & {
   api?: Api; start?: { korb: readonly KorbPosition[]; vorschau?: Vorschau }; speicher?: Speicher | null; session?: Speicher | null; weiter?: (url: string) => void;
@@ -243,6 +250,7 @@ export function KasseSeite({ api = erstelleApi(), start, speicher, session, weit
           <tbody>
             {v.positionen.map((p) => <tr key={`${p.produktId}-${p.variantenId ?? ""}`}><td>{p.menge} × {p.titel}{p.variantenLabel ? ` (${p.variantenLabel})` : ""}</td><td>{geld(p.summeCent, v.waehrung)}</td></tr>)}
             {v.rabattCent > 0 && <tr><td>Rabatt</td><td>−{geld(v.rabattCent, v.waehrung)}</td></tr>}
+            {(v.pfandCent ?? 0) > 0 && <tr><td>Pfand</td><td>{geld(v.pfandCent!, v.waehrung)}</td></tr>}
             <tr><td>Versand</td><td>{geld(v.versandCent, v.waehrung)}</td></tr>
             <tr className="bestellung-gesamt"><th>Gesamt</th><th>{geld(v.gesamtCent, v.waehrung)}</th></tr>
           </tbody>
@@ -257,6 +265,15 @@ export function KasseSeite({ api = erstelleApi(), start, speicher, session, weit
               <label htmlFor="bestellung-versand">Versandart</label>
               <select id="bestellung-versand" value={d.versandart} onChange={feld("versandart")} required>
                 {v.versandarten.map((x) => <option key={x.id} value={x.id}>{x.name} ({geld(x.preisCent, v.waehrung)})</option>)}
+              </select>
+            </div>
+          )}
+          {v?.lieferlaender && (
+            <div className="mylib-feld">
+              <label htmlFor="bestellung-land">Land</label>
+              <select id="bestellung-land" value={d.land ?? ""} onChange={feld("land")} required>
+                <option value="" disabled>Bitte wählen</option>
+                {v.lieferlaender.map((c) => <option key={c} value={c}>{laenderName(c)}</option>)}
               </select>
             </div>
           )}
@@ -290,6 +307,7 @@ export interface StatusAnsicht {
   readonly positionen: readonly { titel: string; variantenLabel: string | null; menge: number; einzelpreisCent: number; rabattCent: number; summeCent: number }[];
   readonly warenwertCent: number; readonly rabattCent: number; readonly versandCent: number; readonly gesamtCent: number; readonly erstattetCent: number;
   readonly versandartName: string; readonly name: string | null; readonly lieferadresse: string | null; readonly sendungsnummer: string | null;
+  readonly pfandCent?: number; readonly land?: string | null;
 }
 export const STATUS_TEXT: Record<string, string> = { offen: "Wartet auf Zahlung", bezahlt: "Bezahlt", versendet: "Versendet", verfallen: "Abgelaufen", erstattet: "Erstattet" };
 
@@ -344,12 +362,13 @@ export function StatusSeite({ api = erstelleApi(), start, suche, session, weiter
         <tbody>
           {b.positionen.map((p, i) => <tr key={i}><td>{p.menge} × {p.titel}{p.variantenLabel ? ` (${p.variantenLabel})` : ""}</td><td>{geld(p.summeCent, b.waehrung)}</td></tr>)}
           {b.rabattCent > 0 && <tr><td>Rabatt</td><td>−{geld(b.rabattCent, b.waehrung)}</td></tr>}
+          {(b.pfandCent ?? 0) > 0 && <tr><td>Pfand</td><td>{geld(b.pfandCent!, b.waehrung)}</td></tr>}
           <tr><td>Versand ({b.versandartName})</td><td>{geld(b.versandCent, b.waehrung)}</td></tr>
           <tr className="bestellung-gesamt"><th>Gesamt</th><th>{geld(b.gesamtCent, b.waehrung)}</th></tr>
           {b.erstattetCent > 0 && <tr><td>Erstattet</td><td>{geld(b.erstattetCent, b.waehrung)}</td></tr>}
         </tbody>
       </table>
-      {b.lieferadresse && <p className="bestellung-hinweis">Lieferung an: {b.name ? `${b.name}, ` : ""}{b.lieferadresse}</p>}
+      {b.lieferadresse && <p className="bestellung-hinweis">Lieferung an: {b.name ? `${b.name}, ` : ""}{b.lieferadresse}{b.land ? `, ${laenderName(b.land)}` : ""}</p>}
       {b.sendungsnummer && <p>Sendungsnummer: <strong>{b.sendungsnummer}</strong></p>}
       {b.status === "offen" && <Button onClick={() => void bezahlen()}>Jetzt bezahlen</Button>}
       {reklamation && (b.status === "bezahlt" || b.status === "versendet") && token && <p><a href={`/reklamation?token=${encodeURIComponent(token)}`}>Problem melden</a></p>}

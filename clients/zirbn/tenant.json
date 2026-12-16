@@ -1,0 +1,103 @@
+{
+  "slug": "zirbn",
+  "auslieferung": "kernel",
+  "sprachen": [
+    "de"
+  ],
+  "marke": {
+    "name": "Zirbn",
+    "rechtlicherName": "Platzhalter: Name des Betreibers",
+    "adresse": "Platzhalter: Straße 1, 1010 Wien",
+    "email": "hallo@zirbn.example"
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#e6eedb",
+      "tint": "#d7e0cd",
+      "text": "#10261a",
+      "text-soft": "#2c4636",
+      "muted": "#4d6656",
+      "line": "#c4cebc",
+      "line-strong": "#869484",
+      "accent": "#1e5638",
+      "on-accent": "#f4f7ee",
+      "radius": "999px",
+      "font-display": "\"Gabarito Variable\", system-ui, sans-serif",
+      "font-body": "\"Rethink Sans Variable\", system-ui, sans-serif",
+      "display-weight": "800",
+      "display-tracking": "-.03em",
+      "glow": "#1e5638"
+    },
+    "schriften": [
+      {
+        "familie": "Gabarito Variable",
+        "datei": "/fonts/gabarito-latin-wght-normal.woff2",
+        "gewicht": "400 900"
+      },
+      {
+        "familie": "Rethink Sans Variable",
+        "datei": "/fonts/rethink-sans-latin-wght-normal.woff2",
+        "gewicht": "300 800"
+      }
+    ]
+  },
+  "module": {
+    "inhalte": {
+      "startseite": "start",
+      "fremdeBloecke": [
+        "bestellung.kaufen",
+        "bestellung.zubehoer"
+      ],
+      "rahmen": {
+        "fusszeile": "Demo-Produktseite. Zirbn gibt es nicht.",
+        "navigation": [
+          {
+            "label": "Sorten",
+            "pfad": "#story-2"
+          },
+          {
+            "label": "Pfand",
+            "pfad": "#story-3"
+          },
+          {
+            "label": "Zutaten",
+            "pfad": "#details"
+          },
+          {
+            "label": "Warenkorb",
+            "pfad": "/bestellung/warenkorb"
+          }
+        ]
+      }
+    },
+    "web-kit": {
+      "consent": false
+    },
+    "medien": {},
+    "katalog": {
+      "waehrung": "EUR",
+      "steuersaetze": null,
+      "bestandswarnungAb": null
+    },
+    "bestellung": {
+      "gastCheckout": true,
+      "versandarten": null,
+      "linkTage": null,
+      "verfallStunden": null,
+      "nachfassStunden": null,
+      "pfandSteuersatz": null,
+      "lieferlaender": [
+        "AT"
+      ],
+      "inhaberMail": "hallo@zirbn.example",
+      "basisUrl": "http://localhost:8103"
+    },
+    "zahlung": {
+      "anbieter": "fake",
+      "waehrung": "EUR"
+    },
+    "newsletter": {
+      "basisUrl": "http://localhost:8103"
+    }
+  }
+}

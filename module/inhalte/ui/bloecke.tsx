@@ -1,4 +1,4 @@
-import type { BlockDef } from "@mylib/web";
+import { Bloecke, type BlockDef } from "@mylib/web";
 import { Fragment, useEffect, useState } from "react";
 import type { Block, BlockTyp } from "../src/bloecke";
 import { filtereKarte } from "../src/karte-filter";
@@ -167,6 +167,7 @@ function Buehne3d({ daten, anker }: Props<"inhalte.buehne3d">) {
             {s.liste && <ul>{s.liste.map((x, n) => <li key={n}>{x}</li>)}</ul>}
             {s.fakten && <FaktenListe eintraege={s.fakten} />}
             {s.hinweis && <p className="inhalte-hinweis">{s.hinweis}</p>}
+            {s.bloecke && s.bloecke.length > 0 && <Bloecke liste={s.bloecke} />}
           </li>
         ))}
       </ol>

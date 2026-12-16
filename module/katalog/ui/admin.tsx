@@ -11,9 +11,12 @@ export interface ListenEintrag {
   readonly waehrung: string | null; readonly aktiv: boolean; readonly bestand: number | null; readonly sku: string;
 }
 export interface Liste { readonly produkte: readonly ListenEintrag[]; readonly weiter: string | null }
-export interface Variante { readonly id: string; readonly sku: string | null; readonly label: string; readonly aufpreisCent: number; readonly bestand: number | null; readonly aktiv: boolean }
+export interface Variante { readonly id: string; readonly sku: string | null; readonly label: string; readonly aufpreisCent: number; readonly bestand: number | null; readonly aktiv: boolean; readonly merkmale?: Readonly<Record<string, string>> }
+export interface OptionWert { readonly wert: string; readonly label: string; readonly farbe?: string }
+export interface Option { readonly schluessel: string; readonly label: string; readonly werte: readonly OptionWert[] }
 export interface Produkt extends ListenEintrag {
   readonly beschreibung: string; readonly steuersatz: number;
+  readonly optionen?: readonly Option[]; readonly pfandCent?: number | null;
   readonly varianten: readonly Variante[];
   readonly bilder: readonly { readonly id: string; readonly varianten: Readonly<Record<string, string>>; readonly wartet: boolean }[];
 }
@@ -27,6 +30,27 @@ export function zuCent(text: string): number | null {
   return Math.round(Number(s) * 100);
 }
 export const alsBetrag = (cent: number) => (cent / 100).toFixed(2).replace(".", ",");
+
+/**
+ * Optionen als Text, eine Zeile je Option: `schluessel | Label | wert=Label, wert=Label=#farbe`.
+ * Die Prüfung macht der Server, hier nur Zerlegen; Fehler im Format werfen.
+ */
+export function optionenAusText(text: string): Option[] {
+  return text.split("\n").map((z) => z.trim()).filter(Boolean).map((z, i) => {
+    const [schluessel, label, werte] = z.split("|").map((x) => x.trim());
+    if (!schluessel || !label || !werte) throw new Error(`Option, Zeile ${i + 1}: „schluessel | Label | wert=Label, …“ erwartet`);
+    return {
+      schluessel, label,
+      werte: werte.split(",").map((w) => {
+        const [wert, wl, farbe] = w.split("=").map((x) => x.trim());
+        if (!wert || !wl) throw new Error(`Option ${schluessel}: „wert=Label“ erwartet`);
+        return farbe ? { wert, label: wl, farbe } : { wert, label: wl };
+      }),
+    };
+  });
+}
+export const optionenAlsText = (o: readonly Option[] = []) =>
+  o.map((x) => `${x.schluessel} | ${x.label} | ${x.werte.map((w) => [w.wert, w.label, w.farbe].filter(Boolean).join("=")).join(", ")}`).join("\n");
 
 const meldungVon = (e: unknown, standard: string) => (e instanceof ApiFehler ? e.message : standard);
 
@@ -82,19 +106,19 @@ async function bildHochladen(datei: File): Promise<string> {
   return j.id;
 }
 
-const LEER = { sku: "", titel: "", beschreibung: "", kategorie: "", preis: "", steuersatz: "", bestand: "", aktiv: true };
+const LEER = { sku: "", titel: "", beschreibung: "", kategorie: "", preis: "", steuersatz: "", bestand: "", aktiv: true, pfand: "", optionen: "" };
 
 export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<SeitenProps> & { api?: Api; start?: Produkt | null }) {
   const id = params?.id && params.id !== "neu" ? params.id : null;
   const [p, setP] = useState<Produkt | null | undefined>(id === null ? null : start);
-  const [f, setF] = useState(() => start ? { sku: start.sku, titel: start.titel, beschreibung: start.beschreibung, kategorie: start.kategorie, preis: alsBetrag(start.preisCent), steuersatz: String(start.steuersatz), bestand: start.bestand === null ? "" : String(start.bestand), aktiv: start.aktiv } : LEER);
-  const [v, setV] = useState({ label: "", aufpreis: "0", bestand: "" });
+  const [f, setF] = useState(() => start ? { sku: start.sku, titel: start.titel, beschreibung: start.beschreibung, kategorie: start.kategorie, preis: alsBetrag(start.preisCent), steuersatz: String(start.steuersatz), bestand: start.bestand === null ? "" : String(start.bestand), aktiv: start.aktiv, pfand: start.pfandCent ? alsBetrag(start.pfandCent) : "", optionen: optionenAlsText(start.optionen) } : LEER);
+  const [v, setV] = useState<{ label: string; aufpreis: string; bestand: string; merkmale: Record<string, string> }>({ label: "", aufpreis: "0", bestand: "", merkmale: {} });
   const [meldung, setMeldung] = useState("");
   const [fehler, setFehler] = useState("");
 
   const uebernehmen = (x: Produkt) => {
     setP(x);
-    setF({ sku: x.sku, titel: x.titel, beschreibung: x.beschreibung, kategorie: x.kategorie, preis: alsBetrag(x.preisCent), steuersatz: String(x.steuersatz), bestand: x.bestand === null ? "" : String(x.bestand), aktiv: x.aktiv });
+    setF({ sku: x.sku, titel: x.titel, beschreibung: x.beschreibung, kategorie: x.kategorie, preis: alsBetrag(x.preisCent), steuersatz: String(x.steuersatz), bestand: x.bestand === null ? "" : String(x.bestand), aktiv: x.aktiv, pfand: x.pfandCent ? alsBetrag(x.pfandCent) : "", optionen: optionenAlsText(x.optionen) });
   };
   useEffect(() => {
     if (id === null || start !== undefined) return;
@@ -118,7 +142,9 @@ export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<Sei
       if (cent === null) throw new Error("Preis: Zahl wie 12,50 erwartet");
       if (f.steuersatz.trim() === "" || !Number.isFinite(satz)) throw new Error("Steuersatz: Zahl erwartet");
       const bestand = f.bestand.trim() === "" ? null : Number(f.bestand);
-      const basis = { titel: f.titel, beschreibung: f.beschreibung, kategorie: f.kategorie, preisCent: cent, steuersatz: satz, bestand, aktiv: f.aktiv };
+      const pfandCent = f.pfand.trim() === "" ? null : zuCent(f.pfand);
+      if (f.pfand.trim() !== "" && pfandCent === null) throw new Error("Pfand: Zahl wie 6,00 erwartet");
+      const basis = { titel: f.titel, beschreibung: f.beschreibung, kategorie: f.kategorie, preisCent: cent, steuersatz: satz, bestand, aktiv: f.aktiv, optionen: optionenAusText(f.optionen), pfandCent };
       uebernehmen(id === null
         ? await api<Produkt>("/api/katalog/produkte", { body: { ...basis, sku: f.sku } })
         : await api<Produkt>(`/api/katalog/produkte/${id}`, { methode: "PUT", body: basis }));
@@ -130,8 +156,8 @@ export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<Sei
     return ablauf(async () => {
       const cent = zuCent(v.aufpreis);
       if (cent === null || !p) throw new Error("Aufpreis: Zahl wie 2,50 erwartet");
-      await api(`/api/katalog/produkte/${p.id}/varianten`, { body: { label: v.label, aufpreisCent: cent, bestand: v.bestand.trim() === "" ? null : Number(v.bestand) } });
-      setV({ label: "", aufpreis: "0", bestand: "" });
+      await api(`/api/katalog/produkte/${p.id}/varianten`, { body: { label: v.label, aufpreisCent: cent, merkmale: v.merkmale, bestand: v.bestand.trim() === "" ? null : Number(v.bestand) } });
+      setV({ label: "", aufpreis: "0", bestand: "", merkmale: {} });
       await neuLaden(p.id);
     }, "Variante angelegt.");
   }
@@ -143,6 +169,7 @@ export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<Sei
   }, "Bild hinzugefügt, Varianten werden erzeugt.");
 
   if (p === undefined) return <p className="katalog-hinweis" aria-busy="true">Lädt …</p>;
+  const opt = p?.optionen ?? [];
   const feld = (k: keyof typeof LEER) => ({ value: String(f[k]), onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }) });
   return (
     <Card className="katalog-admin">
@@ -158,6 +185,12 @@ export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<Sei
         <Input label="Preis (brutto)" required inputMode="decimal" {...feld("preis")} />
         <Input label="Steuersatz in %" required inputMode="decimal" {...feld("steuersatz")} />
         <Input label="Bestand" hinweis="leer = unbegrenzt" inputMode="numeric" {...feld("bestand")} />
+        <Input label="Pfand je Stück" hinweis="leer = kein Pfand" inputMode="decimal" {...feld("pfand")} />
+        <div className="mylib-feld">
+          <label htmlFor="katalog-optionen">Optionen</label>
+          <textarea id="katalog-optionen" rows={3} placeholder="sorte | Sorte | a=Erste, b=Zweite" {...feld("optionen")} />
+          <small className="katalog-hinweis">Eine Zeile je Option: Schlüssel | Label | wert=Label (optional =#Farbe), … Höchstens 5 Optionen mit je 12 Werten. Ändern geht nur, solange alle bestehenden Einträge noch passen.</small>
+        </div>
         <label><input type="checkbox" checked={f.aktiv} onChange={(e) => setF({ ...f, aktiv: e.target.checked })} /> Sichtbar im Shop</label>
         <Button type="submit">Speichern</Button>
       </form>
@@ -166,17 +199,26 @@ export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<Sei
           <fieldset>
             <legend>Varianten</legend>
             <table>
-              <thead><tr><th scope="col">Label</th><th scope="col">Aufpreis</th><th scope="col">Bestand</th><th scope="col">Status</th><th scope="col"><span className="katalog-hinweis">Aktion</span></th></tr></thead>
+              <thead><tr><th scope="col">Label</th>{opt.map((o) => <th key={o.schluessel} scope="col">{o.label}</th>)}<th scope="col">Aufpreis</th><th scope="col">Bestand</th><th scope="col">Status</th><th scope="col"><span className="katalog-hinweis">Aktion</span></th></tr></thead>
               <tbody>
                 {p.varianten.map((x) => (
-                  <tr key={x.id}><td>{x.label}</td><td>{alsBetrag(x.aufpreisCent)}</td><td>{x.bestand ?? "unbegrenzt"}</td><td>{x.aktiv ? "aktiv" : "inaktiv"}</td>
+                  <tr key={x.id}><td>{x.label}</td>{opt.map((o) => <td key={o.schluessel}>{o.werte.find((w) => w.wert === x.merkmale?.[o.schluessel])?.label ?? ""}</td>)}<td>{alsBetrag(x.aufpreisCent)}</td><td>{x.bestand ?? "unbegrenzt"}</td><td>{x.aktiv ? "aktiv" : "inaktiv"}</td>
                     <td><Button variante="leise" onClick={() => void variantWeg(x.id)}>Löschen</Button></td></tr>
                 ))}
-                {p.varianten.length === 0 && <tr><td colSpan={5}>Keine Varianten.</td></tr>}
+                {p.varianten.length === 0 && <tr><td colSpan={5 + opt.length}>Keine Varianten.</td></tr>}
               </tbody>
             </table>
             <form onSubmit={(e) => void variante(e)}>
               <Input label="Neue Variante" required maxLength={60} value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} />
+              {opt.map((o) => (
+                <div className="mylib-feld" key={o.schluessel}>
+                  <label htmlFor={`katalog-m-${o.schluessel}`}>{o.label}</label>
+                  <select id={`katalog-m-${o.schluessel}`} required value={v.merkmale[o.schluessel] ?? ""} onChange={(e) => setV({ ...v, merkmale: { ...v.merkmale, [o.schluessel]: e.target.value } })}>
+                    <option value="">Bitte wählen</option>
+                    {o.werte.map((w) => <option key={w.wert} value={w.wert}>{w.label}</option>)}
+                  </select>
+                </div>
+              ))}
               <Input label="Aufpreis" inputMode="decimal" value={v.aufpreis} onChange={(e) => setV({ ...v, aufpreis: e.target.value })} />
               <Input label="Bestand" hinweis="leer = unbegrenzt" inputMode="numeric" value={v.bestand} onChange={(e) => setV({ ...v, bestand: e.target.value })} />
               <Button type="submit" variante="sekundaer">Variante anlegen</Button>

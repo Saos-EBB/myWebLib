@@ -38,6 +38,22 @@ const Kategorie = z.string().trim().toLowerCase().min(1, "kategorie fehlt").max(
 const Cent = z.number().int("preisCent: ganze Cent").min(1, "preisCent: mindestens 1").max(100_000_000, "preisCent: zu groß");
 const Bestand = z.number().int("bestand: ganze Zahl").min(0, "bestand: nicht negativ").max(10_000_000, "bestand: zu groß");
 
+const OptionsWert = z.object({
+  wert: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,30}$/, "wert: 1–31 Zeichen aus Buchstaben, Ziffern und . _ -"),
+  label: Text(1, 40, "label"),
+  farbe: z.string().regex(/^#[0-9a-fA-F]{6}$/, "farbe: Hex wie #1a2b3c").optional(),
+}).strict();
+export const Option = z.object({
+  schluessel: z.string().regex(/^[a-z][a-z0-9-]{0,30}$/, "schluessel: a-z, 0-9 und -, beginnt mit Buchstabe"),
+  label: Text(1, 40, "label"),
+  werte: z.array(OptionsWert).min(1, "werte: mindestens 1").max(12, "werte: höchstens 12"),
+}).strict().refine((o) => new Set(o.werte.map((w) => w.wert)).size === o.werte.length, "werte: wert doppelt");
+export const Optionen = z.array(Option).max(5, "optionen: höchstens 5")
+  .refine((a) => new Set(a.map((o) => o.schluessel)).size === a.length, "optionen: schluessel doppelt");
+export type OptionenT = z.output<typeof Optionen>;
+const Pfand = z.number().int("pfandCent: ganze Cent").min(1, "pfandCent: mindestens 1").max(100_000_000, "pfandCent: zu groß");
+const Merkmale = z.record(z.string().max(31), z.string().max(31)).refine((r) => Object.keys(r).length <= 5, "merkmale: höchstens 5");
+
 const Basis = z.object({
   titel: Text(2, 120, "titel"),
   beschreibung: Text(0, 20_000, "beschreibung").default(""),
@@ -47,11 +63,14 @@ const Basis = z.object({
 });
 /** Anlegen (POST) und eine CSV-Zeile: dasselbe Schema. */
 export const ProduktNeu = Basis.extend({ sku: Sku, slug: Slug.optional(), bestand: Bestand.nullable().default(null), aktiv: z.boolean().default(true) }).strict();
+/** Nur über die API/Admin (nicht in der CSV): Optionen und Pfand. Beim Ersetzen bedeutet „fehlt“: unverändert, `pfandCent: null`: entfernen. */
+export const ProduktAnlegen = ProduktNeu.extend({ optionen: Optionen.default([]), pfandCent: Pfand.nullable().default(null) }).strict();
 /** Ersetzen (PUT): `bestand` und `aktiv` ausdrücklich, damit ein fehlendes Feld nichts stillschweigend zurücksetzt. */
-export const ProduktErsetzen = Basis.extend({ slug: Slug.optional(), bestand: Bestand.nullable(), aktiv: z.boolean() }).strict();
+export const ProduktErsetzen = Basis.extend({ slug: Slug.optional(), bestand: Bestand.nullable(), aktiv: z.boolean(), optionen: Optionen.optional(), pfandCent: Pfand.nullable().optional() }).strict();
 export const VarianteBody = z.object({
   label: Text(1, 60, "label"),
   sku: Sku.nullable().default(null),
+  merkmale: Merkmale.default({}),
   aufpreisCent: z.number().int().min(0, "aufpreisCent: nicht negativ").max(100_000_000),
   bestand: Bestand.nullable().default(null),
   aktiv: z.boolean().default(true),
@@ -102,6 +121,8 @@ export const PreisAus = z.object({
   positionen: z.array(z.object({
     produktId: Uuid, variantenId: Uuid.nullable(), sku: z.string(), titel: z.string(), variantenLabel: z.string().nullable(),
     preisCent: z.number().int(), steuersatz: z.number(), bestand: z.number().int().nullable(), lieferbar: z.boolean(),
+    /** Pfand je Stück (U-s2, additiv), null = kein Pfand. */
+    pfandCent: z.number().int().nullable(),
   })),
 });
 
@@ -145,7 +166,7 @@ export const slugAus = (sku: string) => sku.toLowerCase().replace(/[^a-z0-9]+/g,
 
 interface ProduktZeile {
   id: string; slug: string; sku: string; titel: string; beschreibung: string; kategorie: string;
-  preis_cent: number; steuersatz: number; bestand: number | null; aktiv: boolean;
+  preis_cent: number; steuersatz: number; bestand: number | null; aktiv: boolean; optionen: OptionenT; pfand_cent: number | null;
   erstellt_text: string; geaendert: Date;
   v_anzahl: number; v_min: number | null; v_max: number | null; v_labels: string[] | null; v_lieferbar: boolean | null;
   bild_id: string | null; bild_varianten: string[] | null;
@@ -158,7 +179,7 @@ const lieferbar = (bestand: number | null) => bestand === null || bestand > 0;
 
 /** Produkt mit Varianten-Kennzahlen und erstem sichtbaren Bild. Alias `p`. */
 const LISTE_SELECT = `SELECT p.id, p.slug, p.sku, p.titel, p.beschreibung, p.kategorie, p.preis_cent, p.steuersatz::float8 AS steuersatz,
-       p.bestand, p.aktiv, p.erstellt::text AS erstellt_text, p.geaendert,
+       p.bestand, p.aktiv, p.optionen, p.pfand_cent, p.erstellt::text AS erstellt_text, p.geaendert,
        v.n AS v_anzahl, v.vmin AS v_min, v.vmax AS v_max, v.labels AS v_labels, v.lief AS v_lieferbar,
        b.medien_id AS bild_id, b.varianten AS bild_varianten
   FROM produkte p
@@ -210,10 +231,10 @@ async function liste(ctx: Ctx, c: PoolClient, q: ListeQuery, admin: boolean) {
   return { produkte: seite.map((r) => listenEintrag(ctx, r, admin)), weiter };
 }
 
-interface VarianteZeile { id: string; sku: string | null; label: string; aufpreis_cent: number; bestand: number | null; position: number; aktiv: boolean }
+interface VarianteZeile { id: string; sku: string | null; label: string; aufpreis_cent: number; bestand: number | null; position: number; aktiv: boolean; merkmale: Record<string, string> }
 
 const varianteAus = (v: VarianteZeile, basis: number, admin: boolean) => ({
-  id: v.id, sku: v.sku, label: v.label, aufpreisCent: v.aufpreis_cent, preisCent: basis + v.aufpreis_cent, lieferbar: lieferbar(v.bestand),
+  id: v.id, sku: v.sku, label: v.label, merkmale: v.merkmale, aufpreisCent: v.aufpreis_cent, preisCent: basis + v.aufpreis_cent, lieferbar: lieferbar(v.bestand),
   ...(admin ? { bestand: v.bestand, position: v.position, aktiv: v.aktiv } : {}),
 });
 
@@ -222,14 +243,14 @@ async function detail(ctx: Ctx, c: PoolClient, wo: "slug" | "id", wert: string, 
   const p = rows[0];
   if (!p) throw new HttpFehler("nicht_gefunden", "Produkt nicht gefunden");
   const { rows: vs } = await c.query<VarianteZeile>(
-    `SELECT id, sku, label, aufpreis_cent, bestand, position, aktiv FROM varianten WHERE produkt_id = $1${admin ? "" : " AND aktiv"} ORDER BY position, label`, [p.id]);
+    `SELECT id, sku, label, merkmale, aufpreis_cent, bestand, position, aktiv FROM varianten WHERE produkt_id = $1${admin ? "" : " AND aktiv"} ORDER BY position, label`, [p.id]);
   const { rows: bs } = await c.query<{ medien_id: string; varianten: string[] | null; wartet: boolean }>(
     `SELECT pb.medien_id, m.varianten, pb.wartet_fuer IS NOT NULL AS wartet FROM produktbilder pb LEFT JOIN medien m ON m.id = pb.medien_id
       WHERE pb.produkt_id = $1${admin ? "" : " AND pb.wartet_fuer IS NULL"} ORDER BY pb.position`, [p.id]);
   const kopf = listenEintrag(ctx, p, admin);
   return {
     ...kopf,
-    beschreibung: p.beschreibung, steuersatz: p.steuersatz,
+    beschreibung: p.beschreibung, steuersatz: p.steuersatz, optionen: p.optionen, pfandCent: p.pfand_cent,
     ...(admin ? { geaendert: p.geaendert } : { sku: p.sku }),
     varianten: vs.map((v) => varianteAus(v, p.preis_cent, admin)),
     bilder: bs.map((b) => ({ id: b.medien_id, varianten: bildVon(b.medien_id, b.varianten)?.varianten ?? {}, ...(admin ? { wartet: b.wartet } : {}) })),
@@ -246,6 +267,23 @@ async function meldeProdukt(ctx: Ctx, c: PoolClient, id: string): Promise<void> 
   });
 }
 
+/** Passen die Merkmale zu den Optionen? Jede Option genau einmal mit vorhandenem Wert, nichts darüber hinaus. Gibt die Fehlermeldung oder null. */
+export function merkmaleFehler(optionen: OptionenT, merkmale: Record<string, string>): string | null {
+  const bekannt = new Set(optionen.map((o) => o.schluessel));
+  for (const k of Object.keys(merkmale)) if (!bekannt.has(k)) return `merkmale: unbekannte Option '${k}'`;
+  for (const o of optionen) {
+    const w = merkmale[o.schluessel];
+    if (w === undefined) return `merkmale: Option '${o.schluessel}' fehlt`;
+    if (!o.werte.some((x) => x.wert === w)) return `merkmale: '${w}' ist kein Wert der Option '${o.schluessel}'`;
+  }
+  return null;
+}
+
+async function optionenLesen(c: PoolClient, id: string): Promise<OptionenT> {
+  const { rows } = await c.query<{ optionen: OptionenT }>("SELECT optionen FROM produkte WHERE id = $1", [id]);
+  return rows[0]!.optionen;
+}
+
 /** Zeile des Produkts sperren (serialisiert Varianten- und Bilderänderungen). 404, wenn es fehlt. */
 async function sperre(c: PoolClient, id: string): Promise<void> {
   const { rowCount } = await c.query("SELECT 1 FROM produkte WHERE id = $1 FOR UPDATE", [id]);
@@ -260,7 +298,7 @@ const idAus = (params: Readonly<Record<string, string>>, name = "id") => {
 
 async function variantenListe(c: PoolClient, produktId: string) {
   const { rows } = await c.query<VarianteZeile & { preis_cent: number }>(
-    `SELECT v.id, v.sku, v.label, v.aufpreis_cent, v.bestand, v.position, v.aktiv, p.preis_cent
+    `SELECT v.id, v.sku, v.label, v.merkmale, v.aufpreis_cent, v.bestand, v.position, v.aktiv, p.preis_cent
        FROM varianten v JOIN produkte p ON p.id = v.produkt_id WHERE v.produkt_id = $1 ORDER BY v.position, v.label`, [produktId]);
   return rows.map((v) => varianteAus(v, v.preis_cent, true));
 }
@@ -445,7 +483,7 @@ function routen(ctx: Ctx): Route<any, any>[] {
       handler: ({ params }) => db(ctx).tx(null, (c) => detail(ctx, c, "id", idAus(params), true)),
     },
     {
-      methode: "POST", pfad: "/api/katalog/produkte", recht: BEARBEITEN, body: ProduktNeu,
+      methode: "POST", pfad: "/api/katalog/produkte", recht: BEARBEITEN, body: ProduktAnlegen,
       handler: async ({ body, nutzer }) => {
         eingerichtet(ctx);
         steuerOk(ctx, body.steuersatz);
@@ -453,9 +491,9 @@ function routen(ctx: Ctx): Route<any, any>[] {
         if (!slug) throw new HttpFehler("ungueltig", "Aus der SKU lässt sich kein Slug bilden, slug angeben");
         const p = await mitKonflikt(() => db(ctx).tx(nutzer!.id, async (c) => {
           const { rows } = await c.query<{ id: string }>(
-            `INSERT INTO produkte (slug, sku, titel, beschreibung, kategorie, preis_cent, steuersatz, bestand, aktiv)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-            [slug, body.sku, body.titel, body.beschreibung, body.kategorie, body.preisCent, body.steuersatz, body.bestand, body.aktiv]);
+            `INSERT INTO produkte (slug, sku, titel, beschreibung, kategorie, preis_cent, steuersatz, bestand, aktiv, optionen, pfand_cent)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11) RETURNING id`,
+            [slug, body.sku, body.titel, body.beschreibung, body.kategorie, body.preisCent, body.steuersatz, body.bestand, body.aktiv, JSON.stringify(body.optionen), body.pfandCent]);
           const id = rows[0]!.id;
           await ctx.audit.log(c, { aktion: "produkt_angelegt", ziel: id });
           await meldeProdukt(ctx, c, id);
@@ -471,10 +509,18 @@ function routen(ctx: Ctx): Route<any, any>[] {
         eingerichtet(ctx);
         steuerOk(ctx, body.steuersatz);
         return mitKonflikt(() => db(ctx).tx(nutzer!.id, async (c) => {
+          await sperre(c, id);
+          if (body.optionen) {
+            const { rows: vs } = await c.query<{ merkmale: Record<string, string> }>("SELECT merkmale FROM varianten WHERE produkt_id = $1", [id]);
+            const unpassend = vs.find((v) => merkmaleFehler(body.optionen!, v.merkmale) !== null);
+            if (unpassend) throw new HttpFehler("konflikt", "Optionen passen nicht mehr zu den vorhandenen Varianten, Varianten zuerst anpassen");
+          }
           const { rowCount } = await c.query(
             `UPDATE produkte SET titel = $2, beschreibung = $3, kategorie = $4, preis_cent = $5, steuersatz = $6, bestand = $7, aktiv = $8,
-                                 slug = COALESCE($9, slug), geaendert = now() WHERE id = $1`,
-            [id, body.titel, body.beschreibung, body.kategorie, body.preisCent, body.steuersatz, body.bestand, body.aktiv, body.slug ?? null]);
+                                 slug = COALESCE($9, slug), optionen = COALESCE($10::jsonb, optionen),
+                                 pfand_cent = CASE WHEN $11::boolean THEN $12::integer ELSE pfand_cent END, geaendert = now() WHERE id = $1`,
+            [id, body.titel, body.beschreibung, body.kategorie, body.preisCent, body.steuersatz, body.bestand, body.aktiv, body.slug ?? null,
+              body.optionen ? JSON.stringify(body.optionen) : null, body.pfandCent !== undefined, body.pfandCent ?? null]);
           if (!rowCount) throw new HttpFehler("nicht_gefunden", "Produkt nicht gefunden");
           await ctx.audit.log(c, { aktion: "produkt_geaendert", ziel: id });
           await meldeProdukt(ctx, c, id);
@@ -491,12 +537,14 @@ function routen(ctx: Ctx): Route<any, any>[] {
           await sperre(c, id);
           const { rows } = await c.query<{ n: number; pos: number }>("SELECT count(*)::int AS n, COALESCE(max(position) + 1, 0)::int AS pos FROM varianten WHERE produkt_id = $1", [id]);
           if (rows[0]!.n >= MAX_VARIANTEN) throw new HttpFehler("konflikt", `Höchstens ${MAX_VARIANTEN} Varianten je Produkt`);
+          const fehler = merkmaleFehler(await optionenLesen(c, id), body.merkmale);
+          if (fehler) throw new HttpFehler("ungueltig", fehler);
           const v = await c.query<{ id: string }>(
-            "INSERT INTO varianten (produkt_id, sku, label, aufpreis_cent, bestand, position, aktiv) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
-            [id, body.sku, body.label, body.aufpreisCent, body.bestand, rows[0]!.pos, body.aktiv]);
+            "INSERT INTO varianten (produkt_id, sku, label, aufpreis_cent, bestand, position, aktiv, merkmale) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING id",
+            [id, body.sku, body.label, body.aufpreisCent, body.bestand, rows[0]!.pos, body.aktiv, JSON.stringify(body.merkmale)]);
           await ctx.audit.log(c, { aktion: "variante_angelegt", ziel: v.rows[0]!.id, details: { produkt: id } });
           return variantenListe(c, id);
-        }), "Label oder SKU der Variante gibt es schon"));
+        }), "Label, SKU oder Merkmale der Variante gibt es schon"));
       },
     },
     {
@@ -507,13 +555,15 @@ function routen(ctx: Ctx): Route<any, any>[] {
         eingerichtet(ctx);
         return mitKonflikt(() => db(ctx).tx(nutzer!.id, async (c) => {
           await sperre(c, id);
+          const fehler = merkmaleFehler(await optionenLesen(c, id), body.merkmale);
+          if (fehler) throw new HttpFehler("ungueltig", fehler);
           const { rowCount } = await c.query(
-            "UPDATE varianten SET sku = $3, label = $4, aufpreis_cent = $5, bestand = $6, aktiv = $7 WHERE id = $2 AND produkt_id = $1",
-            [id, vid, body.sku, body.label, body.aufpreisCent, body.bestand, body.aktiv]);
+            "UPDATE varianten SET sku = $3, label = $4, aufpreis_cent = $5, bestand = $6, aktiv = $7, merkmale = $8::jsonb WHERE id = $2 AND produkt_id = $1",
+            [id, vid, body.sku, body.label, body.aufpreisCent, body.bestand, body.aktiv, JSON.stringify(body.merkmale)]);
           if (!rowCount) throw new HttpFehler("nicht_gefunden", "Variante nicht gefunden");
           await ctx.audit.log(c, { aktion: "variante_geaendert", ziel: vid, details: { produkt: id } });
           return variantenListe(c, id);
-        }), "Label oder SKU der Variante gibt es schon");
+        }), "Label, SKU oder Merkmale der Variante gibt es schon");
       },
     },
     {
@@ -581,7 +631,7 @@ function routen(ctx: Ctx): Route<any, any>[] {
         const p = await db(ctx).tx(null, (c) => detail(ctx, c, "slug", params.slug!, false));
         return new Antwort(200, Buffer.from(produktHtml(seitenOptionen(ctx), {
           slug: p.slug, titel: p.titel, kategorie: p.kategorie, beschreibung: p.beschreibung, steuersatz: p.steuersatz, sku: p.sku ?? "",
-          preisCent: p.preisCent, preisMinCent: p.preisMinCent, preisMaxCent: p.preisMaxCent, lieferbar: p.lieferbar, bild: p.bild,
+          preisCent: p.preisCent, pfandCent: p.pfandCent, preisMinCent: p.preisMinCent, preisMaxCent: p.preisMaxCent, lieferbar: p.lieferbar, bild: p.bild,
           bilder: p.bilder.map((b) => ({ id: b.id, varianten: b.varianten })), varianten: p.varianten,
         })), HTML_KOPF);
       },
@@ -605,11 +655,11 @@ export default defineModul({
   texte: {
     de: {
       sprache: "de", listeTitel: "Produkte", leer: "Noch keine Produkte.", weiter: "Weiter", ab: "ab {preis}", nichtLieferbar: "Nicht lieferbar",
-      zurueck: "Alle Produkte", varianten: "Varianten", steuer: "inkl. {satz} % USt.",
+      zurueck: "Alle Produkte", varianten: "Varianten", steuer: "inkl. {satz} % USt.", pfand: "zzgl. {preis} Pfand",
     },
     en: {
       sprache: "en", listeTitel: "Products", leer: "No products yet.", weiter: "Next", ab: "from {preis}", nichtLieferbar: "Not available",
-      zurueck: "All products", varianten: "Variants", steuer: "incl. {satz} % tax",
+      zurueck: "All products", varianten: "Variants", steuer: "incl. {satz} % tax", pfand: "plus {preis} deposit",
     },
   },
   events: {
@@ -656,8 +706,8 @@ export default defineModul({
         return db(ctx).tx(null, async (c) => {
           const pIds = [...new Set(ein.positionen.map((p) => p.produktId))];
           const vIds = [...new Set(ein.positionen.flatMap((p) => (p.variantenId ? [p.variantenId] : [])))];
-          const { rows: ps } = await c.query<{ id: string; sku: string; titel: string; preis_cent: number; steuersatz: number; bestand: number | null }>(
-            "SELECT id, sku, titel, preis_cent, steuersatz::float8 AS steuersatz, bestand FROM produkte WHERE id = ANY($1::uuid[]) AND aktiv", [pIds]);
+          const { rows: ps } = await c.query<{ id: string; sku: string; titel: string; preis_cent: number; steuersatz: number; bestand: number | null; pfand_cent: number | null }>(
+            "SELECT id, sku, titel, preis_cent, steuersatz::float8 AS steuersatz, bestand, pfand_cent FROM produkte WHERE id = ANY($1::uuid[]) AND aktiv", [pIds]);
           const { rows: vs } = await c.query<{ id: string; produkt_id: string; sku: string | null; label: string; aufpreis_cent: number; bestand: number | null }>(
             "SELECT id, produkt_id, sku, label, aufpreis_cent, bestand FROM varianten WHERE (id = ANY($1::uuid[]) OR produkt_id = ANY($2::uuid[])) AND aktiv", [vIds, pIds]);
           const produkt = new Map(ps.map((p) => [p.id, p]));
@@ -672,7 +722,7 @@ export default defineModul({
               const bestand = v ? v.bestand : p.bestand;
               return {
                 produktId: p.id, variantenId: v?.id ?? null, sku: v?.sku ?? p.sku, titel: p.titel, variantenLabel: v?.label ?? null,
-                preisCent: p.preis_cent + (v?.aufpreis_cent ?? 0), steuersatz: p.steuersatz, bestand, lieferbar: lieferbar(bestand),
+                preisCent: p.preis_cent + (v?.aufpreis_cent ?? 0), steuersatz: p.steuersatz, bestand, lieferbar: lieferbar(bestand), pfandCent: p.pfand_cent,
               };
             }),
           };

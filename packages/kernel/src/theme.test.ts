@@ -5,7 +5,7 @@ import { erstelleHost } from "./http/host";
 import { KernelStartFehler, ladeKernel } from "./kernel";
 import { defineModul } from "./manifest";
 import type { ModulKontext } from "./manifest";
-import { baueTheme, kontrast, kontrastWarnungen } from "./theme";
+import { baueTheme, kontrast, kontrastWarnungen, ThemeSchema } from "./theme";
 
 describe("Theme (k12)", () => {
   test("Standard: alle Tokens, hell als :root, dunkel per prefers-color-scheme und data-look", () => {
@@ -15,6 +15,25 @@ describe("Theme (k12)", () => {
     assert.match(t.css, /^@media \(prefers-color-scheme:dark\)\{:root:not\(\[data-look="hell"\]\)\{--bg:#121212;/m);
     assert.match(t.css, /^:root\[data-look="dunkel"\]\{--bg:#121212;/m);
     assert.equal(t.dunkel.s3, "16px");
+  });
+
+  test("U-s2: tint, muted, line-strong, eyebrow, radius, display-weight, display-tracking mit Standard aus color-mix", () => {
+    const t = baueTheme();
+    for (const n of ["tint", "muted", "line-strong", "eyebrow"]) assert.match(t.css, new RegExp(`--${n}:(color-mix|var\\()`), n);
+    assert.match(t.css, /^:root\{.*--radius:0;--display-weight:600;--display-tracking:0/m);
+    const e = baueTheme({ tokens: { tint: "#d7e0cd", radius: "999px", "display-weight": "800" } });
+    assert.match(e.css, /--tint:#d7e0cd/);
+    assert.equal(e.dunkel.tint, "#d7e0cd");
+    assert.match(e.css, /--radius:999px/);
+    assert.throws(() => ThemeSchema.parse({ tokens: { "display-tracking": "url(x)" } }));
+    assert.throws(() => ThemeSchema.parse({ tokens: { fg: "#000" } }));
+  });
+
+  test("U-s2: Kontrast-Warnung für muted auf bg und tint", () => {
+    const w = kontrastWarnungen(baueTheme({ tokens: { bg: "#ffffff", muted: "#cccccc", tint: "#eeeeee" } }));
+    assert.ok(w.some((x) => /muted .* auf bg/.test(x)), w.join("\n"));
+    assert.ok(w.some((x) => /muted .* auf tint/.test(x)), w.join("\n"));
+    assert.deepEqual(kontrastWarnungen(baueTheme({ tokens: { bg: "#ffffff", muted: "#444444", tint: "#eeeeee" } })).filter((x) => /muted/.test(x)), []);
   });
 
   test("Mandant überschreibt; ohne dunkel bleibt seine Marke auch im Dunkel-Look; Schrift selbst gehostet", () => {

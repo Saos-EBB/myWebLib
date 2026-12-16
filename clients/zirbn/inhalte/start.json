@@ -1,0 +1,150 @@
+{
+  "titel": "Zirbn · Kracherl aus dem Mühlviertel",
+  "beschreibung": "Limo mit Zirbe, Holler oder Marille. Wenig Zucker, viel Kohlensäure. 24er-Tray oder Mischtray, 36 € plus Pfand.",
+  "bloecke": [
+    {
+      "typ": "inhalte.buehne3d",
+      "anker": "story",
+      "daten": {
+        "szene": "zirbn",
+        "label": "3D-Ansicht der Zirbn-Dose",
+        "schritte": [
+          {
+            "ueberzeile": "Kracherl aus dem Mühlviertel",
+            "titel": "Schmeckt nach Almhütte.",
+            "text": "Zirbn ist Limo mit Zirbe, Holler oder Marille. Wenig Zucker, viel Kohlensäure, am besten eiskalt.",
+            "hinweis": "24 Dosen à 330 ml · Versand nur in Österreich",
+            "bloecke": [
+              {
+                "typ": "bestellung.kaufen",
+                "daten": {
+                  "produkt": "tray",
+                  "knopf": "In den Warenkorb",
+                  "sprung": {
+                    "label": "Sorten ansehen",
+                    "schritt": 2
+                  },
+                  "optionen": []
+                }
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Weniger Zucker",
+            "titel": "4,1 g statt 10 g.",
+            "text": "Pro 100 ml steckt in Zirbn weniger als halb so viel Zucker wie in klassischer Limo. Der Rest ist Frucht, Kräuter und Sprudel."
+          },
+          {
+            "ueberzeile": "Sorten",
+            "titel": "Welche zuerst?",
+            "bloecke": [
+              {
+                "typ": "bestellung.kaufen",
+                "daten": {
+                  "produkt": "tray",
+                  "knopf": "In den Warenkorb",
+                  "optionen": [
+                    "flavor"
+                  ],
+                  "werte": {
+                    "flavor.zirbe": {
+                      "text": "Harzig, frisch, mit Zitrone. Die Sorte, mit der alles angefangen hat.",
+                      "tokens": {
+                        "bg": "#e6eedb",
+                        "tint": "#d7e0cd",
+                        "text": "#10261a",
+                        "text-soft": "#2c4636",
+                        "muted": "#4d6656",
+                        "line": "#c4cebc",
+                        "line-strong": "#869484",
+                        "accent": "#1e5638",
+                        "on-accent": "#f4f7ee"
+                      }
+                    },
+                    "flavor.holler": {
+                      "text": "Blumig und mild, mit einem Hauch Minze. Für warme Abende auf dem Balkon.",
+                      "tokens": {
+                        "bg": "#ece6f3",
+                        "tint": "#ded7e6",
+                        "text": "#24153a",
+                        "text-soft": "#40305a",
+                        "muted": "#66577c",
+                        "line": "#ccc5d5",
+                        "line-strong": "#9288a0",
+                        "accent": "#54386f",
+                        "on-accent": "#f8f3fc"
+                      }
+                    },
+                    "flavor.marille": {
+                      "text": "Fruchtig mit Rosmarin. Schmeckt nach Wachau im Juli.",
+                      "tokens": {
+                        "bg": "#fbeada",
+                        "tint": "#eddbcb",
+                        "text": "#3a1808",
+                        "text-soft": "#5c2e16",
+                        "muted": "#8b5530",
+                        "line": "#dcc8b8",
+                        "line-strong": "#a48c7c",
+                        "accent": "#ac4d1b",
+                        "on-accent": "#fff6ea"
+                      }
+                    },
+                    "flavor.mix": {
+                      "text": "Von jeder Sorte 8 Dosen. Für alle, die sich nicht entscheiden wollen."
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Pfand",
+            "titel": "Kommt kalt, geht zurück.",
+            "text": "25 Cent Pfand pro Dose, 6 € pro Tray. Zurückgeben kannst du sie in jedem Supermarkt in Österreich."
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.fakten",
+      "anker": "details",
+      "daten": {
+        "titel": "Was drin ist (pro 100 ml)",
+        "eintraege": [
+          {
+            "label": "Energie",
+            "wert": "76 kJ / 18 kcal"
+          },
+          {
+            "label": "Fett",
+            "wert": "0 g"
+          },
+          {
+            "label": "Kohlenhydrate",
+            "wert": "4,3 g"
+          },
+          {
+            "label": "davon Zucker",
+            "wert": "4,1 g"
+          },
+          {
+            "label": "Eiweiß",
+            "wert": "0 g"
+          },
+          {
+            "label": "Salz",
+            "wert": "0,01 g"
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Ein Tray, drei Sorten?",
+        "text": "Der Mischtray hat von jeder Sorte 8 Dosen."
+      }
+    }
+  ],
+  "veroeffentlicht": true
+}

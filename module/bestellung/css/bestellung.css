@@ -15,3 +15,22 @@
 .bestellung-adresse { white-space: pre-line; }
 .bestellung-filter { display: flex; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s3); }
 .bestellung-blaettern { display: flex; gap: var(--s2); margin-top: var(--s3); }
+
+/* Blöcke (bestellung.kaufen, bestellung.zubehoer) */
+.bestellung-kaufen { max-width: var(--max); margin: var(--s4) auto; padding: 0 var(--gutter); color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.bestellung-kaufen-titel { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); margin: 0 0 var(--s3); }
+.bestellung-optionen { border: 0; margin: 0 0 var(--s3); padding: 0; }
+.bestellung-optionen legend { font-size: var(--fs-small); color: var(--eyebrow); padding: 0; margin-bottom: var(--s2); }
+.bestellung-optionen-werte { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.bestellung-option { display: inline-flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--tint); color: var(--text); font: inherit; cursor: pointer; }
+.bestellung-option[data-gewaehlt="true"] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+.bestellung-farbe { display: inline-block; width: var(--s3); height: var(--s3); border-radius: 50%; border: 1px solid var(--line-strong); }
+.bestellung-option-text { color: var(--muted); margin: var(--s2) 0 0; }
+.bestellung-kaufen-preis { margin: var(--s3) 0; }
+.bestellung-kaufen-sprung { margin-left: var(--s3); color: var(--text); }
+.bestellung-kaufen .bestellung-knopf, .bestellung-zubehoer .bestellung-knopf { border: 0; border-radius: var(--radius); font: inherit; cursor: pointer; }
+.bestellung-kaufen .bestellung-knopf:disabled, .bestellung-zubehoer .bestellung-knopf:disabled { opacity: 0.5; cursor: not-allowed; }
+.bestellung-zubehoer { max-width: var(--max); margin: var(--s4) auto; padding: 0 var(--gutter); color: var(--text); font-family: var(--font-body); }
+.bestellung-zubehoer h2 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
+.bestellung-zubehoer ul { list-style: none; margin: 0; padding: 0; }
+.bestellung-zubehoer-eintrag { display: grid; grid-template-columns: 1fr auto auto; gap: var(--s3); align-items: center; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }

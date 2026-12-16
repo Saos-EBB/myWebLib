@@ -1,0 +1,108 @@
+{
+  "slug": "kern",
+  "auslieferung": "kernel",
+  "sprachen": [
+    "de"
+  ],
+  "marke": {
+    "name": "Kern",
+    "rechtlicherName": "Platzhalter: Name des Betreibers",
+    "adresse": "Platzhalter: Straße 1, 1010 Wien",
+    "email": "hallo@kern.example"
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#f4f5f6",
+      "tint": "#e9ebed",
+      "text": "#0e1114",
+      "text-soft": "#363d45",
+      "muted": "#626971",
+      "line": "#dfe2e6",
+      "line-strong": "#a4abb3",
+      "accent": "#c54114",
+      "on-accent": "#ffffff",
+      "radius": "10px",
+      "font-display": "\"Schibsted Grotesk Variable\", system-ui, sans-serif",
+      "font-body": "\"Schibsted Grotesk Variable\", system-ui, sans-serif",
+      "display-weight": "700",
+      "display-tracking": "-.03em",
+      "eyebrow": "#c54114",
+      "glow": "#c54114"
+    },
+    "schriften": [
+      {
+        "familie": "Schibsted Grotesk Variable",
+        "datei": "/fonts/schibsted-grotesk-latin-wght-normal.woff2",
+        "gewicht": "400 900"
+      }
+    ]
+  },
+  "module": {
+    "inhalte": {
+      "startseite": "start",
+      "fremdeBloecke": [
+        "bestellung.kaufen",
+        "bestellung.zubehoer"
+      ],
+      "rahmen": {
+        "fusszeile": "Demo-Produktseite. Kern 14 gibt es nicht.",
+        "navigation": [
+          {
+            "label": "Display",
+            "pfad": "#story-1"
+          },
+          {
+            "label": "Innenleben",
+            "pfad": "#story-3"
+          },
+          {
+            "label": "Konfigurieren",
+            "pfad": "#story-7"
+          },
+          {
+            "label": "Ersatzteile",
+            "pfad": "#story-8"
+          },
+          {
+            "label": "Warenkorb",
+            "pfad": "/bestellung/warenkorb"
+          }
+        ]
+      }
+    },
+    "web-kit": {
+      "consent": false
+    },
+    "medien": {},
+    "katalog": {
+      "waehrung": "EUR",
+      "steuersaetze": null,
+      "bestandswarnungAb": null
+    },
+    "bestellung": {
+      "gastCheckout": true,
+      "versandarten": null,
+      "linkTage": null,
+      "verfallStunden": null,
+      "nachfassStunden": null,
+      "pfandSteuersatz": null,
+      "lieferlaender": [
+        "DE",
+        "AT",
+        "CH"
+      ],
+      "inhaberMail": "hallo@kern.example",
+      "basisUrl": "http://localhost:8102"
+    },
+    "zahlung": {
+      "anbieter": "fake",
+      "waehrung": "EUR"
+    },
+    "kontakt": {
+      "empfaenger": "hallo@kern.example"
+    },
+    "newsletter": {
+      "basisUrl": "http://localhost:8102"
+    }
+  }
+}

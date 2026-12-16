@@ -125,3 +125,11 @@ Weicht von der Skizze oben ab oder ergänzt sie (Details: `module/bestellung/AGE
 ## Offen
 
 - Aufbewahrungsfrist mit Rechtsquelle belegen
+
+## Ergänzung U-s2: Pfand, Lieferländer, Inhaber-Mail, Blöcke
+
+- **Pfand:** Der Katalog liefert je Position `pfandCent` (je Stück, `null` = keins). `positionen.pfand_cent` und `bestellungen.pfand_cent` halten den Snapshot. Gesamt = Warenwert − Rabatt + Pfand + Versand, der Rabatt gilt nie auf Pfand (wie beim Versand). `vorschau`, `ansehen`, Admin, Mails und Kasse zeigen Pfand als eigene Zeile. `bestellung.bezahlt` bekommt je Position mit Pfand eine Rechnungszeile `Pfand: <Titel>` (Menge, Pfand je Stück, `pfandSteuersatz`), die Summe aller Zeilen bleibt gleich `gesamt_cent`.
+- **Config:** `pfandSteuersatz` (0–100, Standard `null`): ist er `null` und liegt ein Produkt mit Pfand im Warenkorb, antworten `vorschau` und `checkout` mit 409 `nicht_eingerichtet`. Der Satz ist ein Wert des Steuerberaters (RECHTLICH OFFEN), der Snapshot steht an der Bestellung (`pfand_steuersatz`). `lieferlaender` (ISO-3166-Alpha-2, 1–50, Standard `null`): gesetzt verlangt der Checkout `land` aus der Liste (sonst 400), die Kasse zeigt eine Auswahl, `bestellungen.land` und die Rechnungsadresse im Event tragen es; `null` = kein Feld, ein mitgeschicktes `land` ist 400. `inhaberMail`: bei `bezahlt` Mail `neue-bestellung` (Nummer, Summe, Link `/admin/bestellung/:id`, nur der Name des Kunden), Schlüssel `inhaber-<id>`.
+- **Port `bloecke_pruefen`** `{ bloecke: [{ typ, daten }] }` → `{ ok: true } | { ok: false, fehler: [{ pfad, meldung }] }` (Pfad `<index>.typ` oder `<index>.daten.…`). Typen: `bestellung.kaufen { produkt, knopf?, sprung?: { label, schritt }, optionen?, werte?: { "<option>.<wert>": { text?, tokens? } } }` (tokens: nur Farb-Tokens des Kernel-Themes) und `bestellung.zubehoer { titel?, produkte: [slug] (1–20) }`.
+- **UI-Blöcke** (`ui/bloecke.tsx`): lesen `GET /api/katalog/produkte/:slug`, legen Positionen in den Warenkorb (`localStorage`), melden eine Wahl als `window`-Ereignis `mylib:option { schluessel, wert, farbe? }` und setzen die `tokens` des gewählten Werts als CSS-Variablen am `<html>`. Ohne JavaScript bleibt ein Link auf `/katalog/<slug>`.
+- Migration `sql/002.sql`.

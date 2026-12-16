@@ -7,12 +7,18 @@ import type { Block } from "./bloecke";
  */
 
 interface Paar { label: string; value: string }
-interface S2Block { type: string; text?: string; items?: unknown[] }
+interface S2Block { type: string; text?: string; items?: unknown[]; option?: string; title?: string; jump?: { label: string; step: number } }
+interface S2OptionWert { value: string; label: string; color?: string; text?: string; tokens?: Record<string, string> }
+interface S2Option { key: string; label: string; values: S2OptionWert[] }
+interface S2Produkt { slug: string; options?: S2Option[] }
 interface S2Schritt { eyebrow?: string; title: string; text?: string; blocks?: S2Block[] }
 export interface S2Client {
   slug: string;
   meta: { title: string; description: string };
+  products?: S2Produkt[];
+  commerce?: { buyLabel?: string };
   page: {
+    product?: string;
     sceneLabel?: string;
     steps: S2Schritt[];
     specs?: { title: string; items: Paar[] };
@@ -29,6 +35,26 @@ export interface SeitenDaten {
   readonly veroeffentlicht: boolean;
 }
 
+/**
+ * Namen der Design-Tokens im S2-Steckbrief (packages/core, `theme.tokens`) → Namen im Kernel-Theme (packages/kernel/src/theme.ts).
+ * Was gleich heißt, bleibt (bg, tint, muted, line, line-strong, eyebrow, radius, display-weight, display-tracking).
+ */
+export const S2_TOKEN_ZU_KERNEL: Readonly<Record<string, string>> = {
+  bg: "bg", fg: "text", soft: "text-soft", accent: "accent", "accent-fg": "on-accent", display: "font-display", body: "font-body",
+  tint: "tint", muted: "muted", line: "line", "line-strong": "line-strong", eyebrow: "eyebrow", radius: "radius",
+  "display-weight": "display-weight", "display-tracking": "display-tracking",
+};
+/** Unbekannte S2-Namen werfen (kein stilles Verwerfen). */
+export function themeAusS2(tokens: Readonly<Record<string, string>>): Record<string, string> {
+  const aus: Record<string, string> = {};
+  for (const [k, v] of Object.entries(tokens)) {
+    const ziel = S2_TOKEN_ZU_KERNEL[k];
+    if (!ziel) throw new Error(`S2-Token '${k}' hat keine Entsprechung im Kernel-Theme`);
+    aus[ziel] = v;
+  }
+  return aus;
+}
+
 const fakten = (items: readonly Paar[]) => items.map((p) => ({ label: p.label, wert: p.value }));
 /** Seiten-Fragmente, die zum Layout gehören oder einem anderen Modul. */
 const NICHT_INHALT: Record<string, string> = {
@@ -38,7 +64,38 @@ const NICHT_INHALT: Record<string, string> = {
   sections: "Abschnitte (Speisekarte/Galerie: noch nicht übernommen)",
 };
 
-export function seiteAusClient(c: S2Client, pfad = "start"): { seite: SeitenDaten; ausgelassen: string[] } {
+export interface AusClientOptionen {
+  /** Typen anderer Module, die Seiten enthalten dürfen (Config `fremdeBloecke`). Ohne sie bleiben Kaufen, Optionen und Produkte `ausgelassen`. */
+  readonly fremdeBloecke?: readonly string[];
+}
+
+/** Kaufen-Block für einen `buy`-Block des Schritts, mit den Optionen aus `options`-Blöcken desselben Schritts. */
+function kaufen(c: S2Client, buy: S2Block | undefined, optionen: readonly string[]): Block {
+  const produkt = c.products?.find((x) => x.slug === c.page.product);
+  const gewaehlt = (produkt?.options ?? []).filter((o) => optionen.includes(o.key));
+  const werte: Record<string, { text?: string; tokens?: Record<string, string> }> = {};
+  for (const o of gewaehlt) {
+    for (const v of o.values) {
+      if (v.text || v.tokens) werte[`${o.key}.${v.value}`] = { ...(v.text ? { text: v.text } : {}), ...(v.tokens ? { tokens: themeAusS2(v.tokens) } : {}) };
+    }
+  }
+  const hatOptionen = (produkt?.options ?? []).length > 0;
+  return {
+    typ: "bestellung.kaufen",
+    daten: {
+      produkt: c.page.product,
+      ...(buy ? { ...(c.commerce?.buyLabel ? { knopf: c.commerce.buyLabel } : {}), ...(buy.jump ? { sprung: { label: buy.jump.label, schritt: buy.jump.step } } : {}) } : { ohneKnopf: true }),
+      // Mit Optionen am Produkt: nur die hier genannten Gruppen zeigen (ohne `options`-Block keine, die Wahl gilt trotzdem seitenweit).
+      ...(hatOptionen ? { optionen: gewaehlt.map((o) => o.key) } : {}),
+      ...(Object.keys(werte).length ? { werte } : {}),
+    },
+  } as unknown as Block;
+}
+
+export function seiteAusClient(c: S2Client, pfad = "start", opt: AusClientOptionen = {}): { seite: SeitenDaten; ausgelassen: string[] } {
+  const fremd = new Set(opt.fremdeBloecke ?? []);
+  const kannKaufen = fremd.has("bestellung.kaufen") && !!c.page.product;
+  const kannZubehoer = fremd.has("bestellung.zubehoer");
   const ausgelassen: string[] = [];
   const bloecke: Block[] = [];
   const p = c.page;
@@ -49,13 +106,23 @@ export function seiteAusClient(c: S2Client, pfad = "start"): { seite: SeitenDate
       let hinweis: string | undefined;
       let liste: string[] | undefined;
       let f: { label: string; wert: string }[] | undefined;
+      const fremde: Block[] = [];
+      const optionen: string[] = [];
+      const buys: S2Block[] = [];
       for (const b of st.blocks ?? []) {
-        if (b.type === "text" && b.text) texte.push(b.text);
+        if (kannKaufen && b.type === "buy") buys.push(b);
+        else if (kannKaufen && b.type === "options" && b.option) optionen.push(b.option);
+        else if (kannZubehoer && b.type === "products" && Array.isArray(b.items)) {
+          fremde.push({ typ: "bestellung.zubehoer", daten: { ...(b.title ? { titel: b.title } : {}), produkte: b.items as string[] } } as unknown as Block);
+        } else if (b.type === "text" && b.text) texte.push(b.text);
         else if (b.type === "note" && b.text && !hinweis) hinweis = b.text;
         else if (b.type === "list" && !liste) liste = b.items as string[];
         else if (b.type === "facts" && !f) f = fakten(b.items as Paar[]);
         else ausgelassen.push(`Schritt ${i + 1}: Block '${b.type}'`);
       }
+      // Optionen gehören zum Kaufen-Block ihres Schritts; ohne `buy` stehen sie in einem eigenen Block ohne Knopf.
+      if (buys.length) buys.forEach((b, n) => fremde.unshift(kaufen(c, b, n === 0 ? optionen : [])));
+      else if (optionen.length) fremde.unshift(kaufen(c, undefined, optionen));
       return {
         ...(st.eyebrow ? { ueberzeile: st.eyebrow } : {}),
         titel: st.title,
@@ -63,15 +130,18 @@ export function seiteAusClient(c: S2Client, pfad = "start"): { seite: SeitenDate
         ...(hinweis ? { hinweis } : {}),
         ...(liste ? { liste } : {}),
         ...(f ? { fakten: f } : {}),
+        ...(fremde.length ? { bloecke: fremde } : {}),
       };
     });
-    bloecke.push({ typ: "inhalte.buehne3d", daten: { szene: c.slug, label: p.sceneLabel ?? c.meta.title, schritte } });
+    // Mit fremden Blöcken (S2-Kaufseite) bekommen Bühne und Fakten Anker: Sprung `#story-<n>`, Navigation `#story-<n>` und `#details`.
+    bloecke.push({ typ: "inhalte.buehne3d", ...(fremd.size ? { anker: "story" } : {}), daten: { szene: c.slug, label: p.sceneLabel ?? c.meta.title, schritte } } as Block);
   }
-  if (p.specs) bloecke.push({ typ: "inhalte.fakten", daten: { titel: p.specs.title, eintraege: fakten(p.specs.items) } });
+  if (p.specs) bloecke.push({ typ: "inhalte.fakten", ...(fremd.size ? { anker: "details" } : {}), daten: { titel: p.specs.title, eintraege: fakten(p.specs.items) } } as Block);
   if (p.end) bloecke.push({ typ: "inhalte.text", daten: { titel: p.end.title, text: p.end.text ?? p.end.title } });
 
   for (const k of Object.keys(p)) {
     if (["sceneLabel", "steps", "specs", "end"].includes(k)) continue;
+    if (k === "product" && kannKaufen) continue;
     ausgelassen.push(`page.${k}: ${NICHT_INHALT[k] ?? "unbekannt"}`);
   }
   return {

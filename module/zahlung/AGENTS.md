@@ -19,3 +19,5 @@ Modul `zahlung` (Handoff `docs/kernel/module/zahlung.md`). Stand: Schritt 3 (Man
 - Einmalzahlungen und Erstattungen speichern keine Person (Referenz, Betrag, Stripe-IDs; `grund` ist Freitext: keine Personendaten hineinschreiben).
 - Noch nicht: Admin-/Konto-Seiten, Stripe-Kundenportal, Abo-Wechsel zwischen Plänen, `packages/payment` auflösen (Schritt 4)
 - Tests: `npm test -w module/zahlung`, Postgres-Teil mit `KERNEL_TEST_PG` (DB `modul_zahlung_test`, DB `modul_zahlung_stripe_test`, Rollen `konto`, `dsgvo`, `zahlung`, `hoerer`, `reklamation`, `mylib_*`).
+
+UI (U-s2): `ui/seiten.tsx` bringt die Testkasse `/zahlung/fake/:id` (Anbieter `fake`, Knöpfe Bezahlen/Ablehnen rufen `POST /api/zahlung/fake/:id/bezahlen|ablehnen`, danach `/bestellung/status`). Die API-Routen dahinter gibt es nur mit NODE_ENV development/test; mit Stripe zeigt `url` auf Stripe und die Seite wird nie angesteuert.

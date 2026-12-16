@@ -186,7 +186,11 @@ export default defineModul({
   rechte: ["newsletter.senden"],
   routen,
   migrationen: join(__dirname, "..", "sql"),
-  ui: {},
+  ui: {
+    bloecke: "./ui/bloecke",
+    admin: "./ui/admin",
+    navigation: [{ label: "Newsletter", pfad: "/admin/newsletter", recht: "newsletter.senden" }],
+  },
   events: { sendet: { "newsletter.angemeldet": z.object({ id: z.uuid() }).strict() } },
   jobs: {
     versand: {

@@ -10,12 +10,25 @@ import type { Route } from "./http/router";
  * Standardwerte und Namen: webLab/design/tokens.css (Herkunft kev-me tokens.css).
  */
 
+/**
+ * Farben, die sich aus den Grundfarben ableiten (U-s2: S2-Seiten brauchen eine zweite Fläche, einen gedämpften Text, eine kräftige
+ * Linie und eine Überschriftfarbe). Standard per color-mix, damit ein Mandant, der sie nicht setzt, nichts Neues sieht; er kann sie setzen.
+ */
+const ABGELEITET = {
+  tint: "color-mix(in srgb, var(--text) 6%, var(--bg))",
+  muted: "color-mix(in srgb, var(--text) 60%, var(--bg))",
+  "line-strong": "color-mix(in srgb, var(--text) 40%, transparent)",
+  eyebrow: "var(--accent)",
+} as const;
+
 /** Farben, die je Look anders sind. */
 export const FARBEN_HELL = {
   bg: "#f7f7f5", text: "#1a1a1a", "text-soft": "#555555", accent: "#0b5cc7", glow: "#0b5cc7", "on-accent": "#ffffff",
+  ...ABGELEITET,
 } as const;
 export const FARBEN_DUNKEL: Record<keyof typeof FARBEN_HELL, string> = {
   bg: "#121212", text: "#ececec", "text-soft": "#a8a8a8", accent: "#6aa8ff", glow: "#6aa8ff", "on-accent": "#121212",
+  ...ABGELEITET,
 };
 /** Gleich in beiden Looks. */
 export const ALLGEMEIN = {
@@ -23,6 +36,7 @@ export const ALLGEMEIN = {
   "fs-body": "clamp(15px, 0.9rem + 0.2vw, 17px)", "fs-small": "12px", "fs-h2": "clamp(28px, 4.5vw, 56px)", "fs-h1": "clamp(44px, 9vw, 128px)",
   s1: "4px", s2: "8px", s3: "16px", s4: "24px", s5: "40px", s6: "64px", s7: "104px",
   gutter: "max(16px, 4vw)", max: "72rem", line: "color-mix(in srgb, var(--text) 18%, transparent)",
+  radius: "0", "display-weight": "600", "display-tracking": "0",
 } as const;
 
 type Farbe = keyof typeof FARBEN_HELL;
@@ -115,12 +129,14 @@ export function kontrast(a: string, b: string): number {
 export const MIN_KONTRAST = 4.5;
 /** Paare Text/Fläche laut webLab/design/tokens.css: Text, Akzent und Glow müssen auf bg lesbar sein, on-accent auf accent. */
 export const KONTRAST_PAARE: readonly (readonly [text: Farbe, flaeche: Farbe])[] = [["text", "bg"], ["text-soft", "bg"], ["accent", "bg"], ["glow", "bg"], ["on-accent", "accent"]];
+/** Zusätzlich bei gesetzten Hex-Werten (U-s2): gedämpfter Text auf beiden Flächen. */
+const ZUSATZ_PAARE: readonly (readonly [text: Farbe, flaeche: Farbe])[] = [["muted", "bg"], ["muted", "tint"]];
 
 /** Warnungen für zu schwache Paare in beiden Looks, leer = alles lesbar. */
 export function kontrastWarnungen(t: Pick<ThemeErgebnis, "hell" | "dunkel">): string[] {
   const aus: string[] = [];
   for (const [look, w] of [["hell", t.hell], ["dunkel", t.dunkel]] as const) {
-    for (const [text, flaeche] of KONTRAST_PAARE) {
+    for (const [text, flaeche] of [...KONTRAST_PAARE, ...ZUSATZ_PAARE]) {
       const a = w[text], b = w[flaeche];
       if (!a || !b || !HEX.test(a) || !HEX.test(b)) continue;
       const k = kontrast(a, b);

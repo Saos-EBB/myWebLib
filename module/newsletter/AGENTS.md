@@ -13,4 +13,6 @@ Newsletter mit Double Opt-in, Abmelden mit einem Klick. Handoff: `docs/kernel/mo
 - Personendaten: `abonnenten` (email, bestaetigt_am). Export/Löschen über `nutzer_id` (wer angemeldet abonniert hat), sonst Abmelde-Link. Bestätigungszeitpunkt = Nachweis der Einwilligung, weg mit der Abmeldung.
 - Tests: `npm test -w module/newsletter` (mit `KERNEL_TEST_PG`).
 
-Noch nicht: Admin-Seiten, Aufräumen nie bestätigter Adressen, IP-Hash als Nachweis, Anmelde-Block im Frontend.
+UI (U-s2): Block `newsletter.anmelden` (`ui/bloecke.tsx`, Altcha-Löser aus `@mylib/web`, die App hängt ihn ans Seitenende) und `/admin/newsletter` (`ui/admin.tsx`, Abonnenten und Ausgaben nur lesen, Recht `newsletter.senden`). Ausgaben anlegen geht nur per API.
+
+Noch nicht: Ausgaben in der Verwaltung verfassen, Aufräumen nie bestätigter Adressen, IP-Hash als Nachweis.

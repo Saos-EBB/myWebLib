@@ -1,0 +1,3 @@
+/* zahlung: Testkasse. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.zahlung-testkasse { max-width: 32rem; margin: var(--s5) auto; padding: 0 var(--gutter); color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.zahlung-hinweis { color: var(--text-soft); font-size: var(--fs-small); }

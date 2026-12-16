@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { z } from "zod";
 import { defineModul, HttpFehler, type ModulKontext, type Route } from "@mylib/kernel";
-import { BLOCK_SCHEMAS, BLOCK_TYPEN, BildQuelle, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";
+import { BLOCK_SCHEMAS, BLOCK_TYPEN, BildQuelle, FREMDER_TYP, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";
 import { suchtext } from "./suchtext";
 
 /**
@@ -36,6 +36,11 @@ export const InhalteConfig = z.object({
   startseite: z.string().regex(PFAD).default("start"),
   /** Block-Typen, die der Mandant nutzen darf. Andere werden beim Speichern abgelehnt. */
   bloecke: z.array(z.enum(BLOCK_TYPEN as [BlockTyp, ...BlockTyp[]])).min(1).default(BLOCK_TYPEN),
+  /**
+   * Block-Typen anderer Module (`<modul>.<name>`), die Seiten enthalten dürfen, oben in der Liste und je Schritt der 3D-Bühne.
+   * Beim Speichern muss das Modul aktiv sein und seinen Port `bloecke_pruefen` mit ok beantworten.
+   */
+  fremdeBloecke: z.array(z.string().regex(FREMDER_TYP, "<modul>.<name>")).max(20).refine((a) => new Set(a).size === a.length, "Typ doppelt").default([]),
 }).strict();
 export type InhalteConfig = z.output<typeof InhalteConfig>;
 
@@ -70,10 +75,55 @@ const SUCH_SEITE = 200;
 
 /** Eine Prüfung für PUT, Port und Freigabe: gleiche Pfade (`0.typ`, `1.daten.bilder`), gleiche Meldungen. */
 export type BlockFehler = { pfad: string; meldung: string };
-export function pruefeBloecke(erlaubt: readonly BlockTyp[], bloecke: unknown): { ok: true; bloecke: Block[] } | { ok: false; fehler: BlockFehler[] } {
-  const r = bloeckeSchema(erlaubt).safeParse(bloecke);
+export function pruefeBloecke(erlaubt: readonly BlockTyp[], bloecke: unknown, fremde: readonly string[] = []): { ok: true; bloecke: Block[] } | { ok: false; fehler: BlockFehler[] } {
+  const r = bloeckeSchema(erlaubt, fremde).safeParse(bloecke);
   if (r.success) return { ok: true, bloecke: r.data };
   return { ok: false, fehler: r.error.issues.map((i) => ({ pfad: i.path.join("."), meldung: i.message })) };
+}
+
+/**
+ * Blöcke anderer Module prüfen: Typ in `fremdeBloecke`, Modul aktiv, Port `bloecke_pruefen` sagt ok. Gilt für Blöcke der Seite
+ * und für `bloecke` in den Schritten der 3D-Bühne. Fehlerpfade wie bei den eigenen Blöcken (`0.daten.…`).
+ */
+export async function pruefeFremde(ctx: ModulKontext<InhalteConfig>, bloecke: readonly { typ: string; daten?: unknown }[]): Promise<BlockFehler[]> {
+  const fremd = ctx.config.fremdeBloecke;
+  const eintraege: { pfad: string; typ: string; daten: unknown }[] = [];
+  const fehler: BlockFehler[] = [];
+  bloecke.forEach((b, i) => {
+    if (fremd.includes(b.typ)) eintraege.push({ pfad: String(i), typ: b.typ, daten: b.daten });
+    if (b.typ === "inhalte.buehne3d") {
+      const schritte = ((b.daten as { schritte?: { bloecke?: { typ: string; daten?: unknown }[] }[] } | undefined)?.schritte) ?? [];
+      schritte.forEach((s, si) => (s.bloecke ?? []).forEach((x, xi) => {
+        const pfad = `${i}.daten.schritte.${si}.bloecke.${xi}`;
+        if (!fremd.includes(x.typ)) fehler.push({ pfad: `${pfad}.typ`, meldung: `Block-Typ ${JSON.stringify(x.typ)} steht nicht in fremdeBloecke` });
+        else eintraege.push({ pfad, typ: x.typ, daten: x.daten });
+      }));
+    }
+  });
+  const jeModul = new Map<string, typeof eintraege>();
+  for (const e of eintraege) jeModul.set(e.typ.split(".")[0]!, [...(jeModul.get(e.typ.split(".")[0]!) ?? []), e]);
+  for (const [modul, liste] of jeModul) {
+    const port = ctx.ports[modul]?.bloecke_pruefen;
+    if (!port) {
+      for (const e of liste) fehler.push({ pfad: `${e.pfad}.typ`, meldung: `Modul '${modul}' ist nicht aktiv, Block ${JSON.stringify(e.typ)} nicht möglich` });
+      continue;
+    }
+    let r: { ok: boolean; fehler?: BlockFehler[] };
+    try {
+      r = (await port({ bloecke: liste.map((e) => ({ typ: e.typ, daten: e.daten })) })) as typeof r;
+    } catch (e) {
+      ctx.log("error", "inhalte: Prüfung fremder Blöcke fehlgeschlagen", { modul, fehler: e instanceof Error ? e.name : "unbekannt" });
+      for (const x of liste) fehler.push({ pfad: `${x.pfad}.typ`, meldung: `Block ${JSON.stringify(x.typ)} konnte nicht geprüft werden` });
+      continue;
+    }
+    if (r.ok) continue;
+    for (const f of r.fehler ?? []) {
+      const [idx, ...rest] = f.pfad.split(".");
+      const ziel = liste[Number(idx)];
+      fehler.push({ pfad: ziel ? [ziel.pfad, ...rest].join(".") : f.pfad, meldung: f.meldung });
+    }
+  }
+  return fehler;
 }
 
 const BlockFehlerSchema = z.object({ pfad: z.string(), meldung: z.string() });
@@ -104,9 +154,13 @@ function routen(ctx: ModulKontext<InhalteConfig>): Route<any, any>[] {
   const SeiteBody = z.object({
     titel: z.string().trim().min(1).max(200),
     beschreibung: z.string().trim().max(300).default(""),
-    bloecke: bloeckeSchema(ctx.config.bloecke),
+    bloecke: bloeckeSchema(ctx.config.bloecke, ctx.config.fremdeBloecke),
     veroeffentlicht: z.boolean().default(false),
   }).strict();
+  const fremdeOderFehler = async (bloecke: readonly { typ: string; daten?: unknown }[]) => {
+    const f = await pruefeFremde(ctx, bloecke);
+    if (f.length) throw new HttpFehler("ungueltig", "Blöcke ungültig", f.map((x) => ({ pfad: `bloecke.${x.pfad}`, meldung: x.meldung })));
+  };
 
   return [
     {
@@ -126,10 +180,22 @@ function routen(ctx: ModulKontext<InhalteConfig>): Route<any, any>[] {
       },
     },
     {
+      // Öffentlich: nur veröffentlichte Seiten, alles andere ist 404 (auch unveröffentlicht, kein Abklopfen). Für die App und den Export.
+      methode: "GET", pfad: "/api/inhalte/seiten/:pfad", oeffentlich: true, rate: { max: 120, fensterSek: 60 },
+      handler: async ({ params }) => {
+        const pfad = pfadAus(params);
+        const r = await db(ctx).tx(null, (c) => c.query(`SELECT ${SPALTEN} FROM seiten WHERE pfad = $1 AND veroeffentlicht`, [pfad]));
+        if (!r.rows[0]) throw new HttpFehler("nicht_gefunden", "Seite gibt es nicht");
+        const s = zeile(r.rows[0]);
+        return { pfad: s.pfad, titel: s.titel, beschreibung: s.beschreibung, bloecke: s.bloecke, version: s.version, ...(ctx.config.rahmen ? { rahmen: ctx.config.rahmen } : {}) };
+      },
+    },
+    {
       methode: "PUT", pfad: "/api/inhalte/seiten/:pfad", recht: "inhalte.bearbeiten", body: SeiteBody,
       handler: async ({ params, body, nutzer }) => {
         const pfad = pfadAus(params);
         const b = body as z.output<typeof SeiteBody>;
+        await fremdeOderFehler(b.bloecke);
         return db(ctx).tx(nutzer?.id ?? null, async (c) => {
           const r = await c.query(
             `INSERT INTO seiten (pfad, titel, beschreibung, bloecke, veroeffentlicht) VALUES ($1, $2, $3, $4, $5)
@@ -160,9 +226,11 @@ async function freigabeUebernehmen(daten: unknown, ctx: ModulKontext<InhalteConf
   const d = e.data;
   const titel = z.string().trim().min(1).max(200).safeParse(d.titel);
   const beschr = z.string().trim().max(300).safeParse(d.beschreibung);
-  const p = pruefeBloecke(ctx.config.bloecke, d.bloecke);
+  const p = pruefeBloecke(ctx.config.bloecke, d.bloecke, ctx.config.fremdeBloecke);
   if (!titel.success || !beschr.success) return abgelehnt("Titel oder Beschreibung ungültig");
   if (!p.ok) return abgelehnt(`Blöcke ungültig: ${p.fehler.map((f) => f.pfad).join(", ")}`);
+  const fremdFehler = await pruefeFremde(ctx, p.bloecke);
+  if (fremdFehler.length) return abgelehnt(`Blöcke ungültig: ${fremdFehler.map((f) => f.pfad).join(", ")}`);
   await db(ctx).tx(null, async (c) => {
     // Vergleich in der DB: jsonb ordnet Schlüssel um, ein Textvergleich in JS wäre unzuverlässig.
     const gleich = await c.query(
@@ -190,7 +258,8 @@ export default defineModul({
   status: "live",
   bedarf: { ramMb: 5, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: [],
-  // nutzt: ["medien"] kommt, sobald medien gebaut ist: der Kernel lehnt unbekannte Namen in nutzt ab.
+  // bestellung liefert die Blöcke Kaufen und Zubehör (Port bloecke_pruefen); ist es nicht aktiv, sind diese Typen nicht erlaubt.
+  nutzt: ["bestellung"],
   config: InhalteConfig,
   rechte: ["inhalte.bearbeiten"],
   routen,
@@ -231,9 +300,11 @@ export default defineModul({
     bloecke_pruefen: {
       ein: z.object({ bloecke: z.unknown() }),
       aus: z.union([z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), fehler: z.array(BlockFehlerSchema) })]),
-      fn: ({ bloecke }: { bloecke: unknown }, ctx) => {
-        const r = pruefeBloecke(ctx.config.bloecke, bloecke);
-        return r.ok ? { ok: true as const } : { ok: false as const, fehler: r.fehler };
+      fn: async ({ bloecke }: { bloecke: unknown }, ctx) => {
+        const r = pruefeBloecke(ctx.config.bloecke, bloecke, ctx.config.fremdeBloecke);
+        if (!r.ok) return { ok: false as const, fehler: r.fehler };
+        const f = await pruefeFremde(ctx, r.bloecke);
+        return f.length ? { ok: false as const, fehler: f } : { ok: true as const };
       },
     },
     seiten: {
@@ -261,4 +332,4 @@ export default defineModul({
 export { suchtext } from "./suchtext";
 export { ANKER, BLOCK_SCHEMAS, BLOCK_TYPEN, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";
 export { filtereKarte, type KartenAuswahl, type KartenTreffer } from "./karte-filter";
-export { ausClient, type AusClient, type S1Client } from "./aus-client";
+export { ausClient, seiteAusClient, themeAusS2, S2_TOKEN_ZU_KERNEL, type AusClient, type S1Client, type S2Client } from "./aus-client";

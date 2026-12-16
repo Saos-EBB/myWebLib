@@ -240,8 +240,8 @@ describe("katalog gegen Postgres", { skip }, () => {
     const ve = vl[0].id;
     const aus = await port([{ produktId: p.id, variantenId: null }, { produktId: q.id, variantenId: ve }]);
     assert.deepEqual(aus, { waehrung: "EUR", positionen: [
-      { produktId: p.id, variantenId: null, sku: "P-1", titel: "Poster", variantenLabel: null, preisCent: 1000, steuersatz: 20, bestand: 4, lieferbar: true },
-      { produktId: q.id, variantenId: ve, sku: "P-2-E", titel: "Rahmen", variantenLabel: "Eiche", preisCent: 3250, steuersatz: 20, bestand: 3, lieferbar: true },
+      { produktId: p.id, variantenId: null, sku: "P-1", titel: "Poster", variantenLabel: null, preisCent: 1000, steuersatz: 20, bestand: 4, lieferbar: true, pfandCent: null },
+      { produktId: q.id, variantenId: ve, sku: "P-2-E", titel: "Rahmen", variantenLabel: "Eiche", preisCent: 3250, steuersatz: 20, bestand: 3, lieferbar: true, pfandCent: null },
     ] });
     // Ein vom Client mitgeschickter Preis ist ein Fehler (strict), kein stilles Ignorieren.
     await assert.rejects(port([{ produktId: p.id, variantenId: null, preisCent: 1 }]), (e) => e instanceof PortFehler);

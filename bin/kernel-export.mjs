@@ -110,13 +110,25 @@ export async function pruefe({ tenant: tenantArg, clientsWurzel = process.env.MY
   if (fehler.length) throw new ExportFehler(fehler);
   const warnungen = [];
   let k;
+  // Prüfung und Export laufen ohne Datenbank und ohne die Geheimnisse des Betriebs. Module verlangen sie beim Start (Länge, Pflicht),
+  // darum bekommen fehlende einen Platzhalter, nur hier: der Kernel im Container liest die echten aus seiner Umgebung.
+  const env = { ...process.env };
+  for (const m of manifeste) if (aktiv.includes(m.name)) for (const n of m.secrets ?? []) env[n] ??= "x".repeat(40);
+  env.KERNEL_ALTCHA_SCHLUESSEL ??= "x".repeat(40);
+  // zahlung "fake" (Testkasse) läuft nur mit NODE_ENV development/test; der Export startet nichts, er prüft die Config.
+  // NUR während ladeKernel: der Vite-Build danach muss im Produktionsmodus laufen (sonst landet React im Entwicklungsmodus im Bundle).
+  const nodeEnvVorher = process.env.NODE_ENV;
+  // (Vite setzt NODE_ENV beim Bauen auf production: ein zweiter Aufruf im selben Prozess braucht das Zurücksetzen.)
+  if (!["development", "test"].includes(nodeEnvVorher ?? "")) process.env.NODE_ENV = "development";
   try {
     k = await ladeKernel({
-      manifeste, tenant, env: { ...process.env }, queue: false,
+      manifeste, tenant, env, queue: false,
       log: (stufe, nachricht, daten) => { if (stufe === "warn" || stufe === "error") warnungen.push(`${nachricht}${daten?.theme ? `: ${daten.theme}` : ""}`); },
     });
   } catch (e) {
     throw new ExportFehler(e instanceof KernelStartFehler ? e.fehler.map((z) => `tenant.json: ${z}`) : [`${tenantPfad}: ${e.message}`]);
+  } finally {
+    if (nodeEnvVorher === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = nodeEnvVorher;
   }
 
   const inhalte = k.module.find((m) => m.manifest.name === "inhalte");
@@ -134,19 +146,24 @@ export async function pruefe({ tenant: tenantArg, clientsWurzel = process.env.MY
     try { roh = JSON.parse(readFileSync(join(ordner, "inhalte", datei), "utf8")); } catch (e) { fehler.push(`${ort}: ${e.message}`); continue; }
     const s = SeitenDatei.safeParse(roh);
     if (!s.success) { fehler.push(...s.error.issues.map((i) => `${ort}: ${i.path.join(".") || "(Datei)"}: ${i.message}`)); continue; }
-    const p = inhalteModul.pruefeBloecke(cfg.bloecke, s.data.bloecke);
+    const p = inhalteModul.pruefeBloecke(cfg.bloecke, s.data.bloecke, cfg.fremdeBloecke);
     if (!p.ok) { fehler.push(...p.fehler.map((f) => `${ort}: bloecke.${f.pfad}: ${f.meldung}`)); continue; }
+    // Blöcke anderer Module (Kaufen, Zubehör): Typ erlaubt, Modul aktiv, Port bloecke_pruefen sagt ok
+    const fremd = await inhalteModul.pruefeFremde(inhalte.kontext, p.bloecke);
+    if (fremd.length) { fehler.push(...fremd.map((f) => `${ort}: bloecke.${f.pfad}: ${f.meldung}`)); continue; }
     seiten.push({ pfad, titel: s.data.titel, beschreibung: s.data.beschreibung, veroeffentlicht: s.data.veroeffentlicht, bloecke: p.bloecke });
   }
   const start = seiten.find((s) => s.pfad === cfg.startseite);
   if (!start || !start.veroeffentlicht) fehler.push(`Startseite 'inhalte/${cfg.startseite}.json' fehlt oder ist nicht veröffentlicht`);
   // Navigation: #anker muss auf der Startseite vorkommen, /pfad auf eine veröffentlichte Seite zeigen
   const nav = cfg.rahmen?.navigation ?? [];
+  // Seiten aktiver Module (z. B. /bestellung/warenkorb) gibt es als SPA-Seiten der App, sie sind gültige Ziele
+  const modulPfade = k.module.filter((m) => m.manifest.ui?.seiten).map((m) => m.manifest.name);
   if (start) {
     const anker = ankerDerSeite(start.bloecke);
     for (const n of nav) {
       if (n.pfad.startsWith("#") && !anker.has(n.pfad.slice(1))) fehler.push(`rahmen.navigation '${n.label}': Anker '${n.pfad}' gibt es auf der Startseite nicht`);
-      if (n.pfad.startsWith("/") && !n.pfad.startsWith("/dsgvo/") && n.pfad !== "/" && !seiten.some((s) => s.veroeffentlicht && `/${s.pfad}` === n.pfad)) fehler.push(`rahmen.navigation '${n.label}': Seite '${n.pfad}' ist nicht veröffentlicht`);
+      if (n.pfad.startsWith("/") && !n.pfad.startsWith("/dsgvo/") && !modulPfade.some((m) => n.pfad.startsWith(`/${m}/`)) && n.pfad !== "/" && !seiten.some((s) => s.veroeffentlicht && `/${s.pfad}` === n.pfad)) fehler.push(`rahmen.navigation '${n.label}': Seite '${n.pfad}' ist nicht veröffentlicht`);
     }
   }
 
@@ -176,6 +193,11 @@ export async function pruefe({ tenant: tenantArg, clientsWurzel = process.env.MY
   }
   if (fehler.length) throw new ExportFehler(fehler);
 
+  // Formulare: Modul an = Formular am Ende der Startseite (wie bei S2), keine Daten dazu in inhalte
+  const ANGEHAENGT = [["kontakt", "kontakt.formular"], ["newsletter", "newsletter.anmelden"]];
+  const angehaengt = ANGEHAENGT.filter(([modul, typ]) => k.module.some((m) => m.manifest.name === modul && m.manifest.ui?.bloecke)).map(([, typ]) => typ);
+  if (start) start.bloecke = [...start.bloecke, ...angehaengt.map((typ) => ({ typ, daten: {} }))];
+
   const sprache = k.texte.sprachen[0];
   const t = TEXTE[sprache] ?? TEXTE.en;
   const logo = cfg.rahmen?.logo;
@@ -184,7 +206,7 @@ export async function pruefe({ tenant: tenantArg, clientsWurzel = process.env.MY
     ...(cfg.rahmen?.fusszeile ? { fusszeile: cfg.rahmen.fusszeile } : {}),
     navigation: nav,
     rechtslinks: [{ label: t.impressum, pfad: "/dsgvo/impressum" }, { label: t.datenschutz, pfad: "/dsgvo/datenschutz" }],
-    erlaubt: cfg.bloecke,
+    erlaubt: [...cfg.bloecke, ...cfg.fremdeBloecke, ...angehaengt],
   };
   return { kernel: k, tenant, ordner, name, sprache, auslieferung, cfg, seiten, rechtstexte, schriften, rahmen, texte: t, warnungen, module: k.module.map((m) => m.manifest) };
 }
@@ -262,6 +284,54 @@ export { rendereSeite };
   return { client, serverDatei: join(server, "server.mjs"), assets };
 }
 
+/**
+ * Mandanten-App (U-s2, auslieferung "kernel"): die SPA für Modul-Seiten (Warenkorb, Kasse, Status, Verwaltung) und die Anmeldung.
+ * Ein zweites Client-Bundle mit eigenem Einstieg; Caddy liefert `app.html` für diese Pfade. Nur wenn ein aktives Modul Seiten hat.
+ */
+async function baueApp(p, arbeit) {
+  const mitSeiten = p.module.filter((m) => m.ui?.seiten || m.ui?.admin || m.ui?.bloecke);
+  if (!p.module.some((m) => m.ui?.seiten || m.ui?.admin)) return null;
+  const { build } = await import("vite");
+  const quellen = (feld) => `{ ${mitSeiten.filter((m) => m.ui?.[feld]).map((m) => `${JSON.stringify(m.name)}: () => import(${JSON.stringify(uiDatei(m.name, m.ui[feld]))})`).join(", ")} }`;
+  const css = [join(WURZEL, "packages/web/css/navigation.css"), join(WURZEL, "packages/web/css/layout.css"), join(WURZEL, "packages/web/css/atome.css"), join(WURZEL, "packages/web/css/admin.css"), ...p.module.flatMap((m) => cssDateien(m.name))]
+    .map((f) => `import ${JSON.stringify(f)};`).join("\n");
+  const { erlaubt: _e, ...rahmen } = p.rahmen;
+  const dir = join(arbeit, "app-quelle");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "app.tsx"), `${css}
+import { starteApp } from ${JSON.stringify(join(WURZEL, "packages/web/dist/app.js"))};
+starteApp({ rahmen: ${JSON.stringify(rahmen)}, quellen: { seiten: ${quellen("seiten")}, admin: ${quellen("admin")}, bloecke: ${quellen("bloecke")} } });
+`);
+  const out = join(arbeit, "app-client");
+  await build({
+    configFile: false, root: dir, logLevel: "warn", publicDir: false, oxc: { jsx: { runtime: "automatic" } },
+    build: { outDir: out, emptyOutDir: true, manifest: true, target: "es2022", assetsInlineLimit: 0, rollupOptions: { input: join(dir, "app.tsx") } },
+  });
+  const manifest = JSON.parse(readFileSync(join(out, ".vite", "manifest.json"), "utf8"));
+  const eintrag = Object.values(manifest).find((e) => e.isEntry);
+  return { client: out, assets: { js: [`/${eintrag.file}`], css: (eintrag.css ?? []).map((c) => `/${c}`) } };
+}
+
+/** HTML-Hülle der App: kein Inhalt vom Server, die SPA rendert (noindex). */
+function appHuelle(p, assets) {
+  return `<!doctype html>
+<html lang="${esc(p.sprache)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>${esc(p.name)}</title>
+${p.rahmen.logo ? `<link rel="icon" href="${esc(p.rahmen.logo)}">\n` : ""}<link rel="stylesheet" href="/api/kernel/theme.css">
+${assets.css.map((c) => `<link rel="stylesheet" href="${esc(c)}">`).join("\n")}
+${assets.js.map((j) => `<script type="module" src="${esc(j)}"></script>`).join("\n")}
+</head>
+<body>
+<div id="app"></div>
+</body>
+</html>
+`;
+}
+
 /** Schreibt den Export. `p` kommt von pruefe(). */
 export async function exportiere(p, { aus, url }) {
   const ziel = resolve(aus);
@@ -284,6 +354,7 @@ export async function exportiere(p, { aus, url }) {
   const arbeit = mkdtempSync(join(cache, `${basename(p.ordner)}-`));
   try {
     const b = await baueBundles(p, arbeit);
+    const app = p.auslieferung === "kernel" ? await baueApp(p, arbeit) : null;
     const server = await import(pathToFileURL(b.serverDatei).href);
     const sichtbar = p.seiten.filter((s) => s.veroeffentlicht);
     const g = p.cfg.geschaeft;
@@ -309,6 +380,10 @@ export async function exportiere(p, { aus, url }) {
     }));
     // Client-Bundle (assets/, ohne Vite-Manifest) und Dateien des Kunden
     cpSync(join(b.client, "assets"), join(ziel, "assets"), { recursive: true });
+    if (app) {
+      cpSync(join(app.client, "assets"), join(ziel, "assets"), { recursive: true });
+      writeFileSync(join(ziel, "app.html"), appHuelle(p, app.assets));
+    }
     const pub = join(p.ordner, "public");
     if (existsSync(pub)) cpSync(pub, ziel, { recursive: true });
     // Kernel-Dateien: Theme (gleicher Pfad wie im laufenden Kernel), Schriften, Rechtsseiten

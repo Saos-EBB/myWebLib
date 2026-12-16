@@ -38,6 +38,12 @@
 
   /* Linien */
   --line: color-mix(in srgb, var(--text) 18%, transparent);
+  --line-strong: color-mix(in srgb, var(--text) 40%, transparent);
+
+  /* Form und Überschrift (Standard neutral; ein Mandant setzt sie, z. B. Pillen-Ecken) */
+  --radius: 0;
+  --display-weight: 600;
+  --display-tracking: 0;
 }
 
 /* hell (Standard) */
@@ -49,6 +55,10 @@
   --accent: #0b5cc7;
   --glow: #0b5cc7; /* Hervorhebung/Leuchten; muss auf --bg lesbar bleiben */
   --on-accent: #ffffff; /* Text auf --accent */
+  /* Abgeleitet (Standard per color-mix, ein Mandant darf sie setzen; muted braucht >= 4.5 auf bg und tint) */
+  --tint: color-mix(in srgb, var(--text) 6%, var(--bg)); /* zweite Fläche */
+  --muted: color-mix(in srgb, var(--text) 60%, var(--bg)); /* gedämpfter Text */
+  --eyebrow: var(--accent); /* kleine Überschrift über dem Titel */
 }
 
 /* dunkel */

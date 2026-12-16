@@ -39,7 +39,18 @@ export interface Anfrage {
 
 export type Api = <T = unknown>(pfad: string, anfrage?: Anfrage) => Promise<T>;
 
+let standardApi: Api | undefined;
+
+/**
+ * Ohne Optionen immer dieselbe Funktion: Seiten der Module schreiben `api = erstelleApi()` als Standardwert und nehmen `api`
+ * in die Abhängigkeiten ihrer Effekte. Eine neue Funktion je Rendern ließe jeden Effekt endlos neu laden.
+ */
 export function erstelleApi(opt: ApiOptionen = {}): Api {
+  if (Object.keys(opt).length === 0) return (standardApi ??= baueApi(opt));
+  return baueApi(opt);
+}
+
+function baueApi(opt: ApiOptionen): Api {
   const f = opt.fetch ?? globalThis.fetch.bind(globalThis);
   return async <T,>(pfad: string, a: Anfrage = {}): Promise<T> => {
     if (!pfad.startsWith("/api/")) throw new Error(`api: Pfad '${pfad}' liegt nicht unter /api/`);

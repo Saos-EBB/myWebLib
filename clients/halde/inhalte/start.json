@@ -1,0 +1,127 @@
+{
+  "titel": "Halde · Handgedrehter Kaffeefilter",
+  "beschreibung": "Halde ist ein Dripper aus Steinzeug mit zwölf Spiralrippen und drei Löchern. 49 €, Versand in 2–3 Werktagen.",
+  "bloecke": [
+    {
+      "typ": "inhalte.buehne3d",
+      "anker": "story",
+      "daten": {
+        "szene": "halde",
+        "label": "3D-Ansicht des Kaffeefilters Halde",
+        "schritte": [
+          {
+            "ueberzeile": "Handgedrehter Kaffeefilter · 1–2 Tassen",
+            "titel": "Langsam ist der ganze Punkt.",
+            "text": "Halde ist ein Dripper aus Steinzeug. Du gießt, er wartet. Drei Minuten später hast du den Kaffee, den du sonst nur im Café bekommst.",
+            "hinweis": "Versand in 2–3 Werktagen · 30 Tage Rückgabe",
+            "bloecke": [
+              {
+                "typ": "bestellung.kaufen",
+                "daten": {
+                  "produkt": "halde",
+                  "knopf": "In den Warenkorb",
+                  "sprung": {
+                    "label": "Zum Rezept",
+                    "schritt": 2
+                  },
+                  "optionen": []
+                }
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Was in der Schachtel ist",
+            "titel": "Drei Teile, kein Plastik.",
+            "text": "Das Besondere: Innen laufen zwölf Rippen spiralförmig nach unten. Das Papier liegt nur auf den Rippen, so kann die Luft entweichen und das Wasser läuft gleichmäßig durch.",
+            "liste": [
+              "Der Dripper aus Steinzeug, bei 1.260 °C gebrannt",
+              "100 Filtertüten in Größe 02, ungebleicht",
+              "Ein Becher mit 250 ml, der genau darunter passt"
+            ]
+          },
+          {
+            "ueberzeile": "Das Rezept",
+            "titel": "Drei Löcher, zweieinhalb Minuten.",
+            "text": "Die Löcher haben 2,5 mm. Das hält das Wasser gerade lang genug am Kaffee, damit er süß wird statt bitter.",
+            "fakten": [
+              {
+                "label": "Kaffee, mittelfein",
+                "wert": "15 g"
+              },
+              {
+                "label": "Wasser",
+                "wert": "250 g"
+              },
+              {
+                "label": "knapp unter Kochen",
+                "wert": "94 °C"
+              },
+              {
+                "label": "Minuten Brühzeit",
+                "wert": "2:30"
+              }
+            ]
+          },
+          {
+            "ueberzeile": "Glasur",
+            "titel": "Jede Halde ist ein bisschen anders.",
+            "text": "Die Glasur läuft beim Brennen, darum gleicht kein Stück dem anderen. Such dir die Farbe aus, den Rest macht der Ofen.",
+            "bloecke": [
+              {
+                "typ": "bestellung.kaufen",
+                "daten": {
+                  "produkt": "halde",
+                  "knopf": "In den Warenkorb",
+                  "optionen": [
+                    "glaze"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.fakten",
+      "anker": "details",
+      "daten": {
+        "titel": "Die Details",
+        "eintraege": [
+          {
+            "label": "Fassung",
+            "wert": "500 ml"
+          },
+          {
+            "label": "Filtergröße",
+            "wert": "02"
+          },
+          {
+            "label": "Auslauf",
+            "wert": "3 × Ø 2,5 mm"
+          },
+          {
+            "label": "Material",
+            "wert": "Steinzeug"
+          },
+          {
+            "label": "Gewicht",
+            "wert": "410 g"
+          },
+          {
+            "label": "Spülmaschine",
+            "wert": "Ja, Fuß unglasiert"
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Morgen früh schon?",
+        "text": "Bis 14 Uhr bestellt, am selben Tag verschickt."
+      }
+    }
+  ],
+  "veroeffentlicht": true
+}

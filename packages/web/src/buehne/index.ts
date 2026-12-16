@@ -1,1 +1,1 @@
-export { schrittFortschritt, starteBuehne, type Szene, type SzenenBauer } from "./buehne.js";
+export { optionsWahl, schrittFortschritt, starteBuehne, type OptionsWahl, type Szene, type SzenenBauer } from "./buehne.js";

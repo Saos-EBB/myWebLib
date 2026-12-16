@@ -9,7 +9,7 @@ export interface Liste { readonly bestellungen: readonly ListenEintrag[]; readon
 export interface Detail {
   readonly id: string; readonly status: string; readonly erstellt: string; readonly waehrung: string; readonly name: string | null; readonly email: string | null; readonly telefon: string | null;
   readonly lieferadresse: string | null; readonly rechnungsadresse: string | null; readonly notiz: string | null; readonly versandartName: string; readonly sendungsnummer: string | null;
-  readonly warenwertCent: number; readonly rabattCent: number; readonly rabattCode: string | null; readonly versandCent: number; readonly gesamtCent: number; readonly erstattetCent: number;
+  readonly warenwertCent: number; readonly rabattCent: number; readonly rabattCode: string | null; readonly versandCent: number; readonly gesamtCent: number; readonly erstattetCent: number; readonly pfandCent?: number; readonly land?: string | null;
   readonly zahlungId: string | null; readonly bezahltAm: string | null; readonly versendetAm: string | null; readonly gesperrt: boolean;
   readonly positionen: readonly { titel: string; variantenLabel: string | null; menge: number; einzelpreisCent: number; summeCent: number }[];
   readonly erstattungen: readonly { id: string; betragCent: number; zeit: string }[];
@@ -113,6 +113,7 @@ export function DetailSeite({ api = erstelleApi(), params, start }: Partial<Seit
         <tbody>
           {d.positionen.map((p, i) => <tr key={i}><td>{p.menge} × {p.titel}{p.variantenLabel ? ` (${p.variantenLabel})` : ""}</td><td>{geld(p.summeCent, d.waehrung)}</td></tr>)}
           {d.rabattCent > 0 && <tr><td>Rabatt {d.rabattCode ?? ""}</td><td>−{geld(d.rabattCent, d.waehrung)}</td></tr>}
+          {(d.pfandCent ?? 0) > 0 && <tr><td>Pfand</td><td>{geld(d.pfandCent!, d.waehrung)}</td></tr>}
           <tr><td>Versand ({d.versandartName})</td><td>{geld(d.versandCent, d.waehrung)}</td></tr>
           <tr className="bestellung-gesamt"><th>Gesamt</th><th>{geld(d.gesamtCent, d.waehrung)}</th></tr>
           {d.erstattungen.map((e) => <tr key={e.id}><td>Erstattung {zeitAnzeige(e.zeit)}</td><td>−{geld(e.betragCent, d.waehrung)}</td></tr>)}
@@ -121,7 +122,7 @@ export function DetailSeite({ api = erstelleApi(), params, start }: Partial<Seit
       <h2>Kontakt</h2>
       <p>{d.name ?? "–"}<br />{d.email ?? "–"}{d.telefon ? <><br />{d.telefon}</> : null}</p>
       <h2>Adressen</h2>
-      <p className="bestellung-adresse">Lieferung: {d.lieferadresse ?? "–"}</p>
+      <p className="bestellung-adresse">Lieferung: {d.lieferadresse ?? "–"}{d.land ? `, ${d.land}` : ""}</p>
       {d.rechnungsadresse && <p className="bestellung-adresse">Rechnung: {d.rechnungsadresse}</p>}
       {d.notiz && <p>Anmerkung: {d.notiz}</p>}
       {d.zahlungId && <p className="bestellung-hinweis">Zahlung: {d.zahlungId}</p>}
