@@ -64,6 +64,19 @@ export interface Gestartet {
 
 const StartSchema = z.object({ betragCent: z.number().int().positive().max(100_000_000), referenz: z.string().min(1).max(200) }).strict();
 
+const PortStartEin = z.object({
+  betragCent: z.number().int().positive().max(100_000_000),
+  waehrung: z.string().regex(/^[A-Z]{3}$/),
+  referenz: z.string().min(1).max(200),
+}).strict();
+
+/** Der Aufrufer rechnet in einer anderen Währung als die Config der Zahlung. Meldung ohne Beträge. */
+export class WaehrungFalsch extends Error {
+  override name = "ZahlungWaehrungFalsch";
+  readonly code = "zahlung.waehrung";
+  constructor() { super("zahlung.waehrung"); }
+}
+
 /** Nur hier darf die Testkasse laufen. */
 const FAKE_ERLAUBT: ReadonlySet<string> = new Set(["development", "test"]);
 const Id = z.object({ id: z.uuid() });
@@ -434,6 +447,17 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
       abgleichen: { handler: (_d, ctx) => abgleichen(ctx), cron: "40 4 * * *", policy: "singleton" },
     },
     // Einmalzahlungen speichern keine Person (die kennt der Aufrufer). Abos gehören einem Nutzer.
+    ports: {
+      // Für `bestellung` und `guthaben`: dieselbe Logik wie `starteZahlung`, dazu die Währung der Aufrufer-Seite (nie ein Betrag in falscher Währung).
+      starten: {
+        ein: PortStartEin,
+        aus: z.object({ id: z.uuid(), url: z.string().min(1) }).strict(),
+        fn: async (ein: z.output<typeof PortStartEin>, ctx: Ctx) => {
+          if (ein.waehrung !== ctx.config.waehrung) throw new WaehrungFalsch();
+          return starteZahlung(ctx, { betragCent: ein.betragCent, referenz: ein.referenz });
+        },
+      },
+    },
     daten: [{ tabelle: "abos", personenbezug: ["user_id", "kunden_id"], zweck: "Abo-Verwaltung", aufbewahrung: "gesetzlich" }],
     export: aboExport,
     loeschen: aboLoeschen,

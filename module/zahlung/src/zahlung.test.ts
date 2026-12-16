@@ -71,11 +71,16 @@ describe("zahlung gegen Postgres", { skip }, () => {
     migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
     events: { sendet: { "reklamation.erstattung_angefordert": z.any() } },
   });
+  // Nutzer des Ports `zahlung.starten`, wie das spätere Modul bestellung (nur über ctx.ports, kein Import).
+  const portnutzer = defineModul({
+    name: "portnutzer", version: "0.1.0", zweck: "Ruft den Port zahlung.starten.", braucht: ["zahlung"], rechte: [], routen: () => [],
+    migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
+  });
   const ADMIN = "00000000-0000-4000-8000-00000000a001";
 
   before(async () => {
-    t = await testDb(DB, ["konto", "zahlung", "hoerer", "reklamation"]);
-    k = await ladeKernel({ manifeste: [zahlung, hoerer, reklamation], log: () => {}, db: t.db, tenant: { module: { zahlung: { anbieter: "fake", abos: { basis: {}, pro: {} } }, hoerer: {}, reklamation: {} } } });
+    t = await testDb(DB, ["konto", "zahlung", "hoerer", "reklamation", "portnutzer"]);
+    k = await ladeKernel({ manifeste: [zahlung, hoerer, reklamation, portnutzer], log: () => {}, db: t.db, tenant: { module: { zahlung: { anbieter: "fake", abos: { basis: {}, pro: {} } }, hoerer: {}, reklamation: {}, portnutzer: {} } } });
     ctx = k.module.find((m) => m.manifest.name === "zahlung")!.kontext as ModulKontext<ZahlungConfig>;
     // Test-Anmeldung: Header x-test-recht gibt dem Nutzer ADMIN genau dieses Recht.
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: async (req) => {
@@ -117,6 +122,19 @@ describe("zahlung gegen Postgres", { skip }, () => {
     await assert.rejects(starteZahlung(ctx, { betragCent: 100, referenz: "" }));
     const z = await admin("SELECT referenz, betrag_cent, waehrung, anbieter, status FROM zahlung.zahlungen", DB);
     assert.deepEqual(z.rows, [{ referenz: "B-1", betrag_cent: 1999, waehrung: "EUR", anbieter: "fake", status: "offen" }]);
+  });
+
+  test("Port zahlung.starten: wie starteZahlung, fremde Währung und ungültige Eingaben werden abgelehnt", async () => {
+    const nutzer = k.module.find((m) => m.manifest.name === "portnutzer")!.kontext;
+    const starten = nutzer.ports.zahlung!.starten!;
+    const a = (await starten({ betragCent: 1234, waehrung: "EUR", referenz: "bestellung:P-1" })) as { id: string; url: string };
+    const b = (await starten({ betragCent: 1234, waehrung: "EUR", referenz: "bestellung:P-1" })) as { id: string; url: string };
+    assert.equal(a.id, b.id);
+    assert.equal(a.url, `/zahlung/fake/${a.id}`);
+    await assert.rejects(starten({ betragCent: 1234, waehrung: "USD", referenz: "bestellung:P-2" }), (e: any) => e.code === "zahlung.waehrung");
+    await assert.rejects(starten({ betragCent: 0, waehrung: "EUR", referenz: "bestellung:P-3" }), /ungültig/);
+    await assert.rejects(starten({ betragCent: 100, waehrung: "EUR", referenz: "x", extra: 1 }), /ungültig/);
+    assert.equal((await admin("SELECT 1 FROM zahlung.zahlungen WHERE referenz IN ('bestellung:P-2', 'bestellung:P-3')", DB)).rowCount, 0);
   });
 
   test("Testkasse bezahlen: Event zahlung.eingegangen genau einmal, danach Referenz gesperrt", async () => {

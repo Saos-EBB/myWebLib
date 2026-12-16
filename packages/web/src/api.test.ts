@@ -14,6 +14,7 @@ const demo = defineModul({
     { methode: "GET", pfad: "/api/demo/frei", oeffentlich: true, query: z.object({ q: z.string().optional() }), handler: (a) => ({ q: a.query.q ?? null }) },
     { methode: "POST", pfad: "/api/demo/eintrag", recht: "demo.schreiben", body: z.object({ n: z.number() }), handler: (a) => ({ doppelt: a.body.n * 2 }) },
     { methode: "DELETE", pfad: "/api/demo/eintrag", recht: "demo.schreiben", handler: () => undefined },
+    { methode: "GET", pfad: "/api/demo/kopf", oeffentlich: true, handler: (a) => ({ schluessel: a.req.headers["idempotency-key"] ?? null, accept: a.req.headers.accept ?? null }) },
   ],
 });
 
@@ -41,6 +42,11 @@ describe("fetch-Wrapper gegen echten Kernel", () => {
     assert.deepEqual(await api()("/api/demo/frei", { query: { q: "ä&b", leer: undefined } }), { q: "ä&b" });
     assert.deepEqual(await api()("/api/demo/eintrag", { body: { n: 21 } }), { doppelt: 42 });
     assert.equal(await api()("/api/demo/eintrag", { methode: "DELETE" }), undefined);
+  });
+
+  test("headers: Idempotency-Key kommt an, Accept bleibt vom Wrapper", async () => {
+    assert.deepEqual(await api()("/api/demo/kopf", { headers: { "Idempotency-Key": "abc12345", Accept: "text/plain" } }), { schluessel: "abc12345", accept: "application/json" });
+    assert.deepEqual(await api()("/api/demo/kopf"), { schluessel: null, accept: "application/json" });
   });
 
   test("Fehlercodes: 401 ruft beiNichtAngemeldet, 403, 400 mit details, 404", async () => {

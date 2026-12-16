@@ -1,0 +1,17 @@
+/* bestellung: Warenkorb, Kasse, Status, Verwaltung. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.bestellung-karte { max-width: var(--max); margin: var(--s5) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.bestellung-karte h1, .bestellung-karte h2 { font-family: var(--font-display); margin: 0 0 var(--s3); }
+.bestellung-karte h1 { font-size: var(--fs-h2); }
+.bestellung-karte form { display: grid; gap: var(--s3); margin-top: var(--s3); }
+.bestellung-hinweis { color: var(--text-soft); font-size: var(--fs-small); }
+.bestellung-tabelle { width: 100%; border-collapse: collapse; }
+.bestellung-tabelle th, .bestellung-tabelle td { text-align: left; padding: var(--s2); border-bottom: 1px solid var(--line); vertical-align: middle; }
+.bestellung-tabelle thead th { font-size: var(--fs-small); color: var(--text-soft); }
+.bestellung-gesamt th { font-size: var(--fs-body); }
+.bestellung-menge { width: 5ch; padding: var(--s1); border: 1px solid var(--line); border-radius: var(--s1); background: var(--bg); color: var(--text); font: inherit; }
+.bestellung-summe { margin: var(--s3) 0 var(--s2); text-align: right; }
+.bestellung-knopf { display: inline-block; padding: var(--s2) var(--s4); border-radius: var(--s1); background: var(--accent); color: var(--on-accent); text-decoration: none; }
+.bestellung-status { font-weight: 600; }
+.bestellung-adresse { white-space: pre-line; }
+.bestellung-filter { display: flex; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s3); }
+.bestellung-blaettern { display: flex; gap: var(--s2); margin-top: var(--s3); }

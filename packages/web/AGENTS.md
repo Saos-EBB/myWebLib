@@ -22,7 +22,7 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 - Nur Anzeige. Geschützt sind die Daten durch die Rechte an den API-Routen.
 
 ## fetch-Wrapper (`src/api.ts`)
-- `erstelleApi({ beiNichtAngemeldet })` → `api(pfad, { methode?, body?, query?, signal? })`. Nur Pfade unter `/api/`, Cookie nur same-origin, JSON rein/raus, 204 → `undefined`.
+- `erstelleApi({ beiNichtAngemeldet })` → `api(pfad, { methode?, body?, query?, signal?, headers? })`. Nur Pfade unter `/api/`, Cookie nur same-origin, JSON rein/raus, 204 → `undefined`.
 - Fehler als `ApiFehler { code, status, details, requestId }` mit den Codes aus `packages/kernel/src/http/fehler.ts`, plus `netz` und `antwort_kaputt`. 401 ruft `beiNichtAngemeldet`.
 - CSRF: kein Token. Der Kernel prüft `Sec-Fetch-Site`/`Origin` (k01), der Browser setzt beide selbst.
 - `ladeUi(api)` holt `/api/kernel/ui`.

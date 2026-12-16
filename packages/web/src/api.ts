@@ -33,6 +33,8 @@ export interface Anfrage {
   readonly body?: unknown;
   readonly query?: Readonly<Record<string, string | number | boolean | undefined>>;
   readonly signal?: AbortSignal;
+  /** Zusätzliche Header, z. B. `Idempotency-Key`. `Accept` und `Content-Type` setzt der Wrapper. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export type Api = <T = unknown>(pfad: string, anfrage?: Anfrage) => Promise<T>;
@@ -48,7 +50,7 @@ export function erstelleApi(opt: ApiOptionen = {}): Api {
       const s = q.toString();
       if (s) url += `?${s}`;
     }
-    const headers: Record<string, string> = { Accept: "application/json" };
+    const headers: Record<string, string> = { ...a.headers, Accept: "application/json" };
     if (a.body !== undefined) headers["Content-Type"] = "application/json";
     let r: Response;
     try {
