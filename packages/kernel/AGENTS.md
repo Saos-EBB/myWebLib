@@ -80,7 +80,7 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - `npm run smoke -- --tenant <slug|pfad> --module <datei> [--ohne-db] [--timeout ms]`: lädt den Kernel wie die App, aber mit `queue: false` (keine Worker, kein Cron), führt alle Smokes aus. Exit 0 grün, 1 rot, 2 Aufruf/Start kaputt. `<slug>` → `clients/<slug>/tenant.json`. `--module` exportiert `manifeste` (Array). DB aus `KERNEL_MIGRATOR_URL`, `KERNEL_MODUL_URL`, `KERNEL_URL`, `KERNEL_DB_MODULE_SECRET`; der Lauf migriert wie ein Start.
 - Matrix (k14/3): `bin/smoke-matrix.sh` baut alles und ruft die CLI für jede `clients/*/tenant.json` mit Schlüssel `module` auf (alte S4-Dateien mit `modules` werden übersprungen), `--module bin/kernel-module.mjs` sammelt alle `module/*/dist`. Ohne DB-Umgebung `--ohne-db`. Läuft im CI-Job `kernel`; zurzeit 0 Kernel-tenant.json (kommen mit u01–u04).
 - `struktur.test.ts` prüft zusätzlich das echte `module/`: kein Modul importiert ein anderes.
-- Noch nicht angebunden an `bin/update-welle.sh`/`bin/backup-restore-test.sh`: es gibt noch keinen App-Start und keine Modul-Liste.
+- App-Start: `bin/kernel-start.mjs --tenant <datei>` (Anleitung `docs/starten.md`). Noch nicht angebunden an `bin/update-welle.sh`/`bin/backup-restore-test.sh`.
 
 ## Strukturtests (`src/struktur.ts`, Handoff k14)
 - `modulImporte(wurzel)`: `wurzel` hat je Modul einen Ordner. Verstoß = relativer Import, der in einem anderen Modulordner oder außerhalb landet, oder Paket `@mylib/modul-<anderes>`. Erkennt `import/export … from`, `import()`, `require()`, `import "x"`; `node_modules`, `dist` und Punkt-Ordner werden übersprungen. Erkennt keine zusammengesetzten Pfade (`import(a + b)`).

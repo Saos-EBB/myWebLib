@@ -1,0 +1,1 @@
+{ "module": { "inhalte": {}, "web-kit": {}, "kontakt": { "empfaenger": "kontakt@example.org" }, "newsletter": { "basisUrl": "http://localhost:8790" }, "medien": {}, "zahlung": { "anbieter": "fake" } } }
