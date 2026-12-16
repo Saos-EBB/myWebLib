@@ -1,5 +1,22 @@
 [
   {
+    "id": "auftraege",
+    "name": "auftraege",
+    "beschreibung": "Aufträge einstufen (KI über automation) und nach Regeln verteilen (keine KI), Warnung bei Unterbelegung.",
+    "abhaengigkeiten": [
+      "automation"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 22,
+      "cpuKerne": 0.5,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
     "id": "automation",
     "name": "automation",
     "beschreibung": "Motor für Auslöser → Einstufen → Erzeugen → Aktion, mit Feedback-Schleife (Korrektur = Label, Bench entscheidet).",
@@ -8,8 +25,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 12,
-      "cpuKerne": 0,
+      "ramMb": 28,
+      "cpuKerne": 0.5,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -25,8 +42,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 63,
-      "cpuKerne": 0,
+      "ramMb": 66,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -49,8 +66,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 5,
-      "cpuKerne": 0,
+      "ramMb": 24,
+      "cpuKerne": 0.5,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -67,8 +84,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 40,
-      "cpuKerne": 0,
+      "ramMb": 41,
+      "cpuKerne": 0.3,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -86,7 +103,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 42,
-      "cpuKerne": 0,
+      "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -102,8 +119,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 14,
-      "cpuKerne": 0,
+      "ramMb": 33,
+      "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -120,7 +137,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 32,
-      "cpuKerne": 0.1,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -134,8 +151,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 14,
-      "cpuKerne": 0.1,
+      "ramMb": 16,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -149,7 +166,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 4,
+      "ramMb": 5,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
@@ -164,7 +181,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 15,
+      "ramMb": 13,
       "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
@@ -181,7 +198,7 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 13,
+      "ramMb": 14,
       "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
@@ -211,8 +228,25 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 4,
-      "cpuKerne": 0.2,
+      "ramMb": 8,
+      "cpuKerne": 0,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "mail-eingang",
+    "name": "mail-eingang",
+    "beschreibung": "Postfach per IMAP lesen, einstufen lassen, Antwort-Entwürfe, Freigabe vor Senden.",
+    "abhaengigkeiten": [
+      "automation"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 30,
+      "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -228,7 +262,7 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 31,
+      "ramMb": 34,
       "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
@@ -243,7 +277,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 12,
+      "ramMb": 13,
       "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
@@ -260,8 +294,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 26,
-      "cpuKerne": 0,
+      "ramMb": 28,
+      "cpuKerne": 0.3,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -275,7 +309,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 11,
+      "ramMb": 10,
       "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
@@ -290,8 +324,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 12,
-      "cpuKerne": 0.1,
+      "ramMb": 15,
+      "cpuKerne": 0.3,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -307,8 +341,8 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 5,
-      "cpuKerne": 0.1,
+      "ramMb": 4,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -337,7 +371,7 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 1,
+      "ramMb": 4,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
@@ -352,8 +386,25 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 37,
+      "ramMb": 28,
       "cpuKerne": 0.1,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "reklamation",
+    "name": "reklamation",
+    "beschreibung": "Reklamationsfälle zu Bestellungen, Erstattung anstoßen.",
+    "abhaengigkeiten": [
+      "bestellung"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 43,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -370,7 +421,7 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 16,
+      "ramMb": 15,
       "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
@@ -388,7 +439,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 24,
-      "cpuKerne": 0.3,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -417,8 +468,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 6,
-      "cpuKerne": 0.5,
+      "ramMb": 4,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -433,7 +484,7 @@
     "status": "live",
     "bedarf": {
       "ramMb": 5,
-      "cpuKerne": 0.2,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -447,8 +498,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 16,
-      "cpuKerne": 0,
+      "ramMb": 23,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -462,8 +513,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 3,
-      "cpuKerne": 0,
+      "ramMb": 4,
+      "cpuKerne": 0.1,
       "diskMb": 0,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -477,8 +528,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 1,
-      "cpuKerne": 0.1,
+      "ramMb": 2,
+      "cpuKerne": 0,
       "diskMb": 0,
       "gpu": false,
       "gemessenAm": "2026-12-16",
@@ -525,8 +576,8 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 23,
-      "cpuKerne": 0.1,
+      "ramMb": 21,
+      "cpuKerne": 0.2,
       "diskMb": 1,
       "gpu": false,
       "gemessenAm": "2026-12-16",

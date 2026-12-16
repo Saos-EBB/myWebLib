@@ -249,7 +249,7 @@ export default defineModul({
   version: "0.3.0",
   zweck: "Mitgliederverwaltung mit Beitragsrechnungen, Zahlungsabgleich per CSV, Mahnstufen und SEPA-Lastschrift (pain.008).",
   status: "live",
-  bedarf: { ramMb: 26, cpuKerne: 0, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
+  bedarf: { ramMb: 28, cpuKerne: 0.3, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: ["rechnungen"],
   config: MitgliederConfig,
   rechte: ["mitglieder.lesen", "mitglieder.verwalten", "mitglieder.kasse"],

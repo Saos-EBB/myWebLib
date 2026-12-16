@@ -1,6 +1,6 @@
 # @mylib/modul-mail-eingang
 
-Postfach per IMAP lesen (nur lesend), einstufen lassen, Antwort-Entwürfe, Freigabe vor dem Senden. Handoff: `docs/kernel/module/mail-eingang.md`. Plan: `docs/plan/status/N-mail-eingang.md`. Stand: 0.1.0 (`status: "live"`, `bedarf` noch nicht gemessen), vollständig laut Entwurf (Manifest, Tabellen, Abholen, Smoke, Einstufen, Korrektur, Lese-Routen, Entwürfe, Freigabe, Senden, Löschen, Aufräumen, Admin-Seiten).
+Postfach per IMAP lesen (nur lesend), einstufen lassen, Antwort-Entwürfe, Freigabe vor dem Senden. Handoff: `docs/kernel/module/mail-eingang.md`. Plan: `docs/plan/status/N-mail-eingang.md`. Stand: 0.1.0 (`status: "live"`, `bedarf` gemessen 2026-12-16, im Katalog), vollständig laut Entwurf (Manifest, Tabellen, Abholen, Smoke, Einstufen, Korrektur, Lese-Routen, Entwürfe, Freigabe, Senden, Löschen, Aufräumen, Admin-Seiten).
 
 - `braucht: ["automation"]` (Ports `automation.ausloesen`, `automation.korrigieren`), `nutzt: []`. Kein Import aus anderen Modulen. Manifest über die Fabrik `mailEingangModul({ postfach? })`, `default` = `mailEingangModul()`.
 - **Config:** `imap` `{ host, port 993, ordner "INBOX", tls true }` (Pflicht; `tls: false` nur für localhost, `::1`, `127.0.0.1`), `auto_send` (Standard `false`), `aufbewahrungTage` (`null` = nichts wird automatisch gelöscht; die Frist legt Saos fest), `proLauf` (50, höchstens so viele neue Mails je Abholung). Keine Kategorien-Liste: die legt `automation` fest.

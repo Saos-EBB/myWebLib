@@ -2,7 +2,7 @@
 
 Bibliothek für Kundenseiten, Shops und Webapps: ein kleiner **Kernel** mit **Modulen** (je Kunde per `tenant.json` gewählt) und ein Frontend-Baukasten. Ziel ist, dass jeder Beispielkunde nur noch aus Kernel + Modulen läuft und die alten Skelette gelöscht werden ([Ziel](plan/ziel-kernel.md)).
 
-Stand 2026-12-16, nach Welle 2: 32 Module, alle `live` (neu seit Welle 1: automation, bestellung, bewertungen; orte und board jetzt `live`). Offen: auftraege, mail-eingang, reklamation (Specs da, kein Modul), Umstellung der Kunden. Werte in [`katalog.json`](../katalog.json).
+Stand 2026-12-16, nach Welle 2b: 35 Module, alle `live` (neu: auftraege, mail-eingang, reklamation). Offen: Umstellung der Kunden. Werte in [`katalog.json`](../katalog.json).
 
 ## Loslegen
 
@@ -26,10 +26,10 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). A
 | `packages/web` | Frontend für alle Mandanten: Vite + React, Router, Atome, Block-Registry, Layouts. | [AGENTS](../packages/web/AGENTS.md), [f02](kernel/frontend/f02-baukasten.md) |
 | `packages/core`, `payment`, `mail`, `betrieb` | Steckbrief-Schema; Stripe/Testkasse; alte Mails (abgelöst); Backup, Monitoring, Updates. | [core](../packages/core/AGENTS.md), [betrieb](../packages/betrieb/AGENTS.md) |
 | Module: Seiten | inhalte, medien, upload, virenscan, web-kit, studio, suche | [Specs](kernel/module/) |
-| Module: Kontakt | kontakt, newsletter, support, benachrichtigungen, chat | [Specs](kernel/module/) |
+| Module: Kontakt | kontakt, newsletter, support, benachrichtigungen, chat, mail-eingang (Postfach per IMAP lesen, einstufen, Antwort nur nach Freigabe) | [mail-eingang](kernel/module/mail-eingang.md) |
 | Module: Geld | zahlung, rechnungen, guthaben, mitglieder, belege | [Specs](kernel/module/) |
-| Module: Shop | katalog, bestellung (Warenkorb, Checkout, Rabatte, Versand), bewertungen | [bestellung](kernel/module/bestellung.md), [bewertungen](kernel/module/bewertungen.md) |
-| Module: Termine | termine, kalender (beide `live`) | [Specs](kernel/module/) |
+| Module: Shop | katalog, bestellung (Warenkorb, Checkout, Rabatte, Versand), bewertungen, reklamation (Fälle zum Bestell-Link, Erstattung über zahlung) | [bestellung](kernel/module/bestellung.md), [reklamation](kernel/module/reklamation.md) |
+| Module: Termine, Arbeit | termine, kalender, auftraege (einstufen über automation, Zuweisung an Personen nach Regeln, ohne KI) | [auftraege](kernel/module/auftraege.md) |
 | Module: Community | profil, moderation, board, matching, orgs, orte, spiele | [Specs](kernel/module/) |
 | Module: KI | llm, wissen, automation (Einstufen über den llm-Port, mit Feedback-Schleife); belege nutzt ebenfalls ein lokales Modell | [wissen](kernel/module/wissen.md), [automation](kernel/module/automation.md) |
 | `skeletons/` | Alte Stacks S2 (Vite + Nest), S3 Shop, S4 Community; werden nach der Umstellung gelöscht. | [u04](kernel/umstellung/u04-s1-aufraeumen.md) |
@@ -43,10 +43,12 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). A
 - **pgvector und PostGIS** kommen nicht über den Migrator, sondern einmal als Superuser per `sql/superuser.sql`. → [Kernel DB](../packages/kernel/AGENTS.md#db-srcdb-db)
 - **orte braucht PostGIS** (GPL, freigegebene Ausnahme nur als DB-Extension), die Test-Instanz braucht pgvector und PostGIS (lokal `localhost/mylib-test-pg:16`); ohne PostGIS scheitern DB-Tests und `messen` für orte. → [Testumgebung](plan/ziel-kernel.md#testumgebung)
 - **`npm run messen` löscht `messen_*`-Datenbanken:** nur gegen eine Test-Postgres laufen lassen. → [README](../README.md#aufbau)
-- **Module mit Pflicht-Config oder Secret starten im Messlauf nur mit Eintrag in `KONFIG`/`SECRETS`** von `bin/messen.mjs` (heute automation, bestellung), und jedes Manifest braucht ein `bedarf`-Objekt, sonst brechen `messen` und `katalog` ab. → [messen.mjs](../bin/messen.mjs)
+- **Module mit Pflicht-Config oder Secret starten im Messlauf nur mit Eintrag in `KONFIG`/`SECRETS`** von `bin/messen.mjs` (heute automation, bestellung, mail-eingang), und jedes Manifest braucht ein `bedarf`-Objekt, sonst brechen `messen` und `katalog` ab. → [messen.mjs](../bin/messen.mjs)
 - **Events tragen nur IDs:** wer Text braucht, holt ihn per Port (automation: `automation.ausloesen` statt Hörer auf mail-eingang, sonst Zyklus). → [automation](kernel/module/automation.md)
 - **Event-Tests warten auf ihr Event:** wer im Test ein Event auslöst, wartet darauf (`warte(...)`) oder zählt nur Events der eigenen ID, sonst landet es über die Queue im nächsten Test (so war bestellung zeitweise 59/60). → [N-bestellung](plan/status/N-bestellung.md)
 - **Kein Modul importiert ein anderes** (Strukturtest); Austausch nur über Port, Event oder Snapshot. → [Regeln](kernel/manifest.md#regeln)
+- **reklamation nimmt keine Fälle an, solange `fristTage` `null` ist** (409 `nicht_eingerichtet`), und der Bestell-Link (`bestellung.linkTage`) muss mindestens so lange gelten. → [reklamation](../module/reklamation/AGENTS.md)
+- **mail-eingang:** der Smoke öffnet das Postfach, ohne erreichbaren IMAP-Server ist er rot (im Messlauf 503); Antworten gehen von `KERNEL_MAIL_VON`, ohne Threading. → [N-mail-eingang](plan/status/N-mail-eingang.md), [Messung](plan/messung.md)
 - **Saos-Werte bleiben `null`** (Preise, Schwellen, Fristen, Bankformate), nie erfinden. → [Entscheidungen](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
 - **CI läuft nicht** (Actions-Abrechnung): geprüft wird lokal, Beleg im PR. → [Ziel](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
 - **Kunden laufen heute noch über die Skelette;** `clients/kiez` und `campus-match` haben das alte `tenant.json`-Format und starten nicht mit `kernel-start`. → [starten](starten.md#4-starten)

@@ -1,6 +1,6 @@
 # @mylib/modul-reklamation
 
-Reklamationsfälle zu Bestellungen, Erstattung anstoßen (N-reklamation). Handoff: `docs/kernel/module/reklamation.md`, Status: `docs/plan/status/N-reklamation.md`. Status `live`, `bedarf` noch nicht gemessen (`npm run messen`, dann `npm run katalog`: eigener Schritt).
+Reklamationsfälle zu Bestellungen, Erstattung anstoßen (N-reklamation). Handoff: `docs/kernel/module/reklamation.md`, Status: `docs/plan/status/N-reklamation.md`. Status `live`, `bedarf` gemessen (2026-12-16, Welle 2b), im Katalog.
 
 **RECHTLICH OFFEN:** Aufbewahrungsfrist der Fälle mit Rechtsquelle (DE/AT) und der Fristbeginn (Gewährleistung läuft ab Übergabe, gebaut ist `versendetAm ?? bezahltAm`). Bis dahin: `gesetzlich` = sperren statt löschen, kein Löschjob.
 

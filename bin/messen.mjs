@@ -82,9 +82,11 @@ const KONFIG = (fk, dir) => ({
   // Nur Pflichtfelder fürs Starten, Messwerte, keine Kundenwerte (Saos-Werte bleiben null).
   automation: { kategorien: [{ name: "messung_a" }, { name: "messung_b" }] },
   bestellung: { gastCheckout: true },
+  // Kein Postfach im Messlauf: Port 1 ist zu, läuft die Abholung (Cron) im Messfenster, scheitert sie; gemessen wird der Rest.
+  "mail-eingang": { imap: { host: "127.0.0.1", port: 1, tls: false } },
 });
 /** Pflicht-Secrets der Module, nur für den Messlauf (zufällig je Lauf). */
-const SECRETS = { BESTELLUNG_LINK_SCHLUESSEL: randomBytes(32).toString("hex") };
+const SECRETS = { BESTELLUNG_LINK_SCHLUESSEL: randomBytes(32).toString("hex"), MAIL_EINGANG_IMAP_USER: "messung", MAIL_EINGANG_IMAP_PASS: randomBytes(16).toString("hex") };
 
 // ---- Last ----
 const agent = new Agent({ keepAlive: true, maxSockets: SZENARIO.gleichzeitig });
