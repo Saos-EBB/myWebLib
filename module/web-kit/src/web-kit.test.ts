@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { ladeKernel, modulImporte, pruefeManifest } from "@mylib/kernel";
 import { admin, testDb, TEST_PG } from "@mylib/kernel/dist/testdb";
-import webKit from "./index";
+import webKit, { leseWebKitConfig } from "./index";
 
 describe("web-kit", () => {
   test("Manifest gültig, kein Import aus anderen Modulen", () => {
@@ -19,6 +19,17 @@ describe("web-kit", () => {
     assert.equal((await k.smoke()).ok, true);
     await k.stoppen();
     await assert.rejects(ladeKernel({ manifeste: [webKit], tenant: { module: { "web-kit": { lightbx: false } } }, log: () => {} }), /web-kit/);
+  });
+
+  test("live, keine Daten; leseWebKitConfig: Standard, Teilwerte, Tippfehler und falsche Typen werfen", () => {
+    assert.equal(webKit.status, "live");
+    assert.equal(webKit.daten, "keine");
+    assert.deepEqual(leseWebKitConfig({}), { consent: true, motion: true, lightbox: true, scroll: true });
+    assert.deepEqual(leseWebKitConfig({ motion: false }), { consent: true, motion: false, lightbox: true, scroll: true });
+    assert.throws(() => leseWebKitConfig({ lightbx: false }));
+    assert.throws(() => leseWebKitConfig({ motion: "nein" }));
+    assert.deepEqual(leseWebKitConfig(undefined), { consent: true, motion: true, lightbox: true, scroll: true }, "Modul ohne Eintrag im Mandanten: Standard");
+    assert.throws(() => leseWebKitConfig(null));
   });
 
   test("gegen Postgres: Schema web_kit ohne Tabellen, smoke grün", { skip: TEST_PG ? false : "KERNEL_TEST_PG fehlt" }, async () => {

@@ -1,0 +1,20 @@
+/* web-kit: Banner, Platzhalter, Lightbox, Reveal. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.web-kit-consent { position: fixed; z-index: 30; left: var(--gutter); right: var(--gutter); bottom: calc(var(--s3) + env(safe-area-inset-bottom)); max-width: var(--max); margin: 0 auto; padding: var(--s4); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--s2); font-family: var(--font-body); font-size: var(--fs-body); }
+.web-kit-consent h2 { margin: 0 0 var(--s2); font-family: var(--font-display); }
+.web-kit-consent ul, .web-kit-consent-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.web-kit-consent p, .web-kit-consent-liste p, .web-kit-vorladen p { margin: var(--s1) 0 0; color: var(--text-soft); font-size: var(--fs-small); }
+.web-kit-consent label, .web-kit-consent-liste label { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
+.web-kit-consent-knoepfe { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+.web-kit-vorladen { display: grid; gap: var(--s2); justify-items: start; padding: var(--s4); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--s2); font-family: var(--font-body); }
+
+.web-kit-lightbox figure { margin: 0; }
+.web-kit-lightbox img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; }
+.web-kit-lightbox figcaption { margin-top: var(--s2); color: var(--text-soft); font-size: var(--fs-small); text-align: center; }
+.web-kit-lightbox-knoepfe { display: flex; justify-content: center; gap: var(--s2); margin-top: var(--s3); }
+
+/* Reveal: versteckt wird erst, wenn das Skript `reveal-on` gesetzt hat (nie bei „weniger Bewegung“). */
+.reveal-on [data-reveal]:not(.is-in) { opacity: 0; transform: translateY(var(--s3)); }
+.reveal-on [data-reveal] { transition: opacity 0.4s ease, transform 0.4s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-on [data-reveal]:not(.is-in) { opacity: 1; transform: none; }
+}
