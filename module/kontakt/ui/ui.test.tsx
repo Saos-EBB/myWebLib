@@ -19,6 +19,13 @@ describe("kontakt UI", () => {
     for (const t of ["Name", "E-Mail", "Telefon (optional)", "Nachricht", "Senden"]) assert.match(h, new RegExp(t.replace(/[()]/g, "\\$&")));
     assert.match(h, /id="kontakt"/);
   });
+  test("Beschriftungen aus den Block-Daten (Titel, Platzhalter, Knopf)", () => {
+    const h = renderToStaticMarkup(<KontaktFormular daten={{ titel: "Wunschstück", platzhalter: "z. B. in Grün", knopf: "Anfrage senden" }} />);
+    assert.match(h, /<h2>Wunschstück<\/h2>/);
+    assert.match(h, /placeholder="z\. B\. in Grün"/);
+    assert.match(h, /Anfrage senden/);
+    assert.doesNotMatch(h, /Schreib uns/);
+  });
   test("Senden: Altcha-Lösung im Header X-Altcha, Body ohne leeres Telefon; Fehler ohne Interna", async () => {
     const { api, aufrufe } = fake({ ok: true });
     const r = await sende(api, { name: " Ann ", email: "a@example.at", telefon: " ", nachricht: " Hallo " }, async () => "LOESUNG");

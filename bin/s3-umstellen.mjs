@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// Umstellung S3 (Shop) → Kernel (U-s3). Zwei Schritte:
+//   node bin/s3-umstellen.mjs dateien <slug> [--port 8080] [--ueberschreiben]
+//       schreibt clients/<slug>/tenant.json, inhalte/*.json, rechtstexte/{impressum,datenschutz,agb}.json aus site.json und about.json
+//       und kopiert Logo und Favicon nach public/. Gibt aus, was keine Stelle im Kernel-Kunden hat.
+//   node bin/s3-umstellen.mjs daten <slug> --url <kernel-oder-web-url> [--von <alte-S3-DB-URL>] [--steuersatz <n> | --steuersatz-aus-quelle] [--tenant <datei>]
+//       überträgt Katalog (Produkte, Varianten, Fertigungszeit), Rabattcodes, Seiten und Rechtstexte über die öffentlichen APIs. Idempotent.
+//       Die alte Datenbank wird nur gelesen (READ ONLY). Owner-Anmeldung: ADMIN_EMAIL und ADMIN_PASSWORD aus der Umgebung oder clients/<slug>/.env.
+// Steuersätze sind ein Saos-Wert: ohne tenant.json → module.katalog.steuersaetze und --steuersatz wird der Katalog übersprungen
+// („Steuersätze fehlen (Saos)“), alles andere läuft. --tenant liest die Steuersätze aus einer anderen Datei (nur für Abnahme-Läufe mit Testwerten). site.json, about.json und client.json bleiben liegen (Quelle; Löschen erst mit U-loeschen).
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import pg from "pg";
+import { ausgelassenAusSite, leseAlt, rechtstexteAusSite, seitenAusSite, tenantAusSite, uebertrage } from "./s3-umstellen-lib.mjs";
+
+const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
+const { values: opt, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { port: { type: "string" }, ueberschreiben: { type: "boolean" }, url: { type: "string" }, von: { type: "string" }, steuersatz: { type: "string" }, "steuersatz-aus-quelle": { type: "boolean" }, tenant: { type: "string" } },
+});
+const [cmd, slug] = positionals;
+if (!["dateien", "daten"].includes(cmd ?? "") || !slug || !/^[a-z][a-z0-9-]{1,40}$/.test(slug)) {
+  console.error("Aufruf: node bin/s3-umstellen.mjs dateien <slug> [--port 8080] [--ueberschreiben] | daten <slug> --url <url> [--von <alte-db-url>] [--steuersatz <n> | --steuersatz-aus-quelle] [--tenant <datei>]");
+  process.exit(2);
+}
+const ordner = join(process.env.MYLIB_CLIENTS ?? join(wurzel, "clients"), slug);
+const lies = (datei) => JSON.parse(readFileSync(join(ordner, datei), "utf8"));
+const client = lies("client.json");
+if (client.tier !== "s3") { console.error(`${slug}: tier '${client.tier}', nur s3 wird umgestellt`); process.exit(2); }
+const site = lies("site.json");
+const about = existsSync(join(ordner, "about.json")) ? lies("about.json") : null;
+if (!about) { console.error("about.json fehlt"); process.exit(2); }
+const seiten = seitenAusSite(site, about);
+const rechtstexte = rechtstexteAusSite(site);
+
+if (cmd === "dateien") {
+  const schreibe = (rel, daten) => {
+    const ziel = join(ordner, rel);
+    if (existsSync(ziel) && !opt.ueberschreiben) { console.error(`${rel} gibt es schon (--ueberschreiben)`); process.exit(1); }
+    mkdirSync(dirname(ziel), { recursive: true });
+    writeFileSync(ziel, JSON.stringify(daten, null, 2) + "\n");
+    console.log(`geschrieben: ${slug}/${rel}`);
+  };
+  schreibe("tenant.json", tenantAusSite(site, client, { webPort: Number(opt.port ?? 8080) }));
+  for (const [pfad, s] of Object.entries(seiten)) schreibe(`inhalte/${pfad}.json`, s);
+  for (const [art, t] of Object.entries(rechtstexte)) schreibe(`rechtstexte/${art}.json`, t);
+  for (const datei of [site.brand.logo, site.brand.favicon].filter(Boolean)) {
+    const ziel = join(ordner, "public", datei);
+    mkdirSync(dirname(ziel), { recursive: true });
+    if (!existsSync(ziel) || opt.ueberschreiben) { copyFileSync(join(ordner, datei), ziel); console.log(`kopiert: ${slug}/public/${datei}`); }
+  }
+  console.log(`nicht übernommen:\n- ${ausgelassenAusSite(site).join("\n- ")}`);
+  console.log("Saos-Werte (bleiben null): katalog.steuersaetze, Steuersatz je Produkt, bestellung.versandarten, linkTage, verfallStunden, nachfassStunden, reklamation.fristTage");
+} else {
+  if (!opt.url) { console.error("--url fehlt"); process.exit(2); }
+  const env = { ...process.env };
+  try {
+    for (const l of readFileSync(join(ordner, ".env"), "utf8").split("\n")) if (l.includes("=") && !l.startsWith("#")) env[l.slice(0, l.indexOf("="))] ??= l.slice(l.indexOf("=") + 1);
+  } catch { /* ohne .env: Umgebung */ }
+  if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) { console.error("ADMIN_EMAIL und ADMIN_PASSWORD fehlen (Umgebung oder clients/<slug>/.env, `mylib admin` legt sie an)"); process.exit(2); }
+  const basis = opt.url.replace(/\/$/, "");
+  const anm = await fetch(`${basis}/api/konto/anmelden`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: env.ADMIN_EMAIL, passwort: env.ADMIN_PASSWORD }) });
+  const cookie = (anm.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
+  if (!anm.ok || !cookie) { console.error(`Anmeldung fehlgeschlagen (${anm.status})`); process.exit(1); }
+  const api = async (methode, pfad, body) => {
+    const r = await fetch(basis + pfad, { method: methode, headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+  let steuersatz = null;
+  if (opt["steuersatz-aus-quelle"]) steuersatz = "quelle";
+  else if (opt.steuersatz !== undefined) {
+    steuersatz = Number(opt.steuersatz);
+    if (!Number.isFinite(steuersatz)) { console.error("--steuersatz: Zahl erwartet"); process.exit(2); }
+  }
+  let alt = null;
+  if (opt.von) {
+    const c = new pg.Client({ connectionString: opt.von });
+    await c.connect();
+    try { alt = await leseAlt(c); } finally { await c.end(); }
+  }
+  const steuersaetze = (opt.tenant ? JSON.parse(readFileSync(opt.tenant, "utf8")) : lies("tenant.json")).module?.katalog?.steuersaetze ?? null;
+  const b = await uebertrage({ alt, seiten, rechtstexte }, api, { steuersaetze, steuersatz, log: (t) => console.log(t) });
+  console.log(JSON.stringify(b));
+}

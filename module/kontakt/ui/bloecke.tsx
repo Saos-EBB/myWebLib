@@ -35,7 +35,7 @@ export async function sende(api: Api, d: FormularDaten, altcha: () => Promise<st
   }
 }
 
-export function KontaktFormular({ api, altcha }: { api?: Api; altcha?: () => Promise<string> }) {
+export function KontaktFormular({ api, altcha, daten }: { api?: Api; altcha?: () => Promise<string>; daten?: { titel?: string; platzhalter?: string; knopf?: string } }) {
   const client = api ?? erstelleApi();
   const [d, setD] = useState<FormularDaten>(LEER);
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
@@ -51,7 +51,7 @@ export function KontaktFormular({ api, altcha }: { api?: Api; altcha?: () => Pro
   }
   return (
     <section className="kontakt-formular" id="kontakt">
-      <h2>Schreib uns</h2>
+      <h2>{daten?.titel ?? "Schreib uns"}</h2>
       {ergebnis?.art === "ok" ? <p role="status">Danke, deine Nachricht ist angekommen. Wir melden uns.</p> : (
         <form onSubmit={(e) => void los(e)}>
           <Input label="Name" value={d.name} required maxLength={200} autoComplete="name" onChange={feld("name")} />
@@ -59,9 +59,9 @@ export function KontaktFormular({ api, altcha }: { api?: Api; altcha?: () => Pro
           <Input label="Telefon (optional)" value={d.telefon} maxLength={50} autoComplete="tel" onChange={feld("telefon")} />
           <div className="mylib-feld">
             <label htmlFor="kontakt-nachricht">Nachricht</label>
-            <textarea id="kontakt-nachricht" value={d.nachricht} required maxLength={5000} rows={6} onChange={feld("nachricht")} />
+            <textarea id="kontakt-nachricht" value={d.nachricht} required maxLength={5000} rows={6} placeholder={daten?.platzhalter} onChange={feld("nachricht")} />
           </div>
-          <Button type="submit" disabled={laeuft}>{laeuft ? "Wird geprüft …" : "Senden"}</Button>
+          <Button type="submit" disabled={laeuft}>{laeuft ? "Wird geprüft …" : (daten?.knopf ?? "Senden")}</Button>
           {ergebnis?.art === "fehler" && <p role="alert" className="mylib-feld-fehler">{ergebnis.text}</p>}
         </form>
       )}
@@ -69,4 +69,4 @@ export function KontaktFormular({ api, altcha }: { api?: Api; altcha?: () => Pro
   );
 }
 
-export const bloecke: BlockDef[] = [{ typ: "kontakt.formular", titel: "Kontaktformular", ansicht: () => <KontaktFormular /> }];
+export const bloecke: BlockDef[] = [{ typ: "kontakt.formular", titel: "Kontaktformular", ansicht: ({ daten }) => <KontaktFormular daten={daten as { titel?: string; platzhalter?: string; knopf?: string }} /> }];

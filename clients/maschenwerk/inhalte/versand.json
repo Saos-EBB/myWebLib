@@ -1,0 +1,29 @@
+{
+  "titel": "Versand & Zahlung",
+  "beschreibung": "Versand, Lieferzeit und Zahlung (Entwurf, nicht rechtlich geprüft).",
+  "veroeffentlicht": true,
+  "bloecke": [
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "ueberzeile": "Stand: 28.10.2026 · Entwurf, rechtlich nicht geprüft",
+        "titel": "Versand & Zahlung",
+        "text": "Dieser Text ist eine Vorlage und noch nicht rechtlich geprüft. Vor dem Livegang prüfen lassen."
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Versand",
+        "text": "Ich verschicke nach Deutschland. Die Versandkosten zeigt dir der Warenkorb vor der Bestellung.\n\nVorrätige Stücke (Einzelstücke und „noch n da“) gehen innerhalb von 3–5 Werktage nach deiner Bestellung raus. Stücke „auf Bestellung“ häkle ich erst für dich; die Fertigungszeit steht am Artikel. Sobald das Paket unterwegs ist, findest du die Sendungsnummer auf deiner Bestellseite."
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Zahlung",
+        "text": "[Zahlungsanbieter eintragen, z. B. Karte oder Apple Pay über den Anbieter, der mit dem Betrieb festgelegt wird.]\n\nAls Kleinunternehmerin (§ 19 UStG) weise ich keine Umsatzsteuer aus. Die Rechnung kommt per E-Mail."
+      }
+    }
+  ]
+}

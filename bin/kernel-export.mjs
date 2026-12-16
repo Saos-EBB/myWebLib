@@ -37,8 +37,8 @@ const SeitenDatei = z.object({
 }).strict();
 
 const TEXTE = {
-  de: { impressum: "Impressum", datenschutz: "Datenschutz", abschnitte: "Abschnitte", nf: "Seite nicht gefunden", nfText: "Die Seite gibt es nicht. Über den Namen oben links geht es zur Startseite." },
-  en: { impressum: "Legal notice", datenschutz: "Privacy", abschnitte: "Sections", nf: "Page not found", nfText: "This page does not exist. The name at the top left leads to the start page." },
+  de: { impressum: "Impressum", datenschutz: "Datenschutz", agb: "AGB", abschnitte: "Abschnitte", nf: "Seite nicht gefunden", nfText: "Die Seite gibt es nicht. Über den Namen oben links geht es zur Startseite." },
+  en: { impressum: "Legal notice", datenschutz: "Privacy", agb: "Terms", abschnitte: "Sections", nf: "Page not found", nfText: "This page does not exist. The name at the top left leads to the start page." },
 };
 
 /** Schema.org `LocalBusiness` (Port von skeletons/s2-product/web/seo.ts localBusinessJsonLd). Absolute URLs nur mit https-Basis. */
@@ -158,20 +158,23 @@ export async function pruefe({ tenant: tenantArg, clientsWurzel = process.env.MY
   // Navigation: #anker muss auf der Startseite vorkommen, /pfad auf eine veröffentlichte Seite zeigen
   const nav = cfg.rahmen?.navigation ?? [];
   // Seiten aktiver Module (z. B. /bestellung/warenkorb) gibt es als SPA-Seiten der App, sie sind gültige Ziele
-  const modulPfade = k.module.filter((m) => m.manifest.ui?.seiten).map((m) => m.manifest.name);
+  // und die serverseitigen Seiten aktiver Module (z. B. /katalog, U-s3): Pfad = /<modul> oder /<modul>/…
+  const modulPfade = k.module.map((m) => m.manifest.name);
   if (start) {
     const anker = ankerDerSeite(start.bloecke);
     for (const n of nav) {
       if (n.pfad.startsWith("#") && !anker.has(n.pfad.slice(1))) fehler.push(`rahmen.navigation '${n.label}': Anker '${n.pfad}' gibt es auf der Startseite nicht`);
-      if (n.pfad.startsWith("/") && !n.pfad.startsWith("/dsgvo/") && !modulPfade.some((m) => n.pfad.startsWith(`/${m}/`)) && n.pfad !== "/" && !seiten.some((s) => s.veroeffentlicht && `/${s.pfad}` === n.pfad)) fehler.push(`rahmen.navigation '${n.label}': Seite '${n.pfad}' ist nicht veröffentlicht`);
+      if (n.pfad.startsWith("/") && !n.pfad.startsWith("/dsgvo/") && !modulPfade.some((m) => n.pfad === `/${m}` || n.pfad.startsWith(`/${m}/`)) && n.pfad !== "/" && !seiten.some((s) => s.veroeffentlicht && `/${s.pfad}` === n.pfad)) fehler.push(`rahmen.navigation '${n.label}': Seite '${n.pfad}' ist nicht veröffentlicht`);
     }
   }
 
   // Rechtstexte (Format des Kernel-Bodys POST /api/dsgvo/rechtstexte)
   const rechtstexte = {};
-  for (const art of ["impressum", "datenschutz"]) {
+  for (const art of ["impressum", "datenschutz", "agb"]) {
     const ort = `rechtstexte/${art}.json`;
     const f = join(ordner, ort);
+    // Die AGB sind freiwillig (Shops brauchen sie); die Seite /dsgvo/agb liefert der Kernel aus der Datenbank.
+    if (!existsSync(f) && art === "agb") continue;
     if (!existsSync(f)) { fehler.push(`${ort} fehlt (Impressum und Datenschutz sind Pflicht)`); continue; }
     let roh;
     try { roh = JSON.parse(readFileSync(f, "utf8")); } catch (e) { fehler.push(`${ort}: ${e.message}`); continue; }
@@ -195,7 +198,8 @@ export async function pruefe({ tenant: tenantArg, clientsWurzel = process.env.MY
 
   // Formulare: Modul an = Formular am Ende der Startseite (wie bei S2), keine Daten dazu in inhalte
   const ANGEHAENGT = [["kontakt", "kontakt.formular"], ["newsletter", "newsletter.anmelden"]];
-  const angehaengt = ANGEHAENGT.filter(([modul, typ]) => k.module.some((m) => m.manifest.name === modul && m.manifest.ui?.bloecke)).map(([, typ]) => typ);
+  // Steht der Typ in `fremdeBloecke`, setzt die Seite ihn selbst (U-s3): dann wird nichts angehängt.
+  const angehaengt = ANGEHAENGT.filter(([modul, typ]) => !cfg.fremdeBloecke.includes(typ) && k.module.some((m) => m.manifest.name === modul && m.manifest.ui?.bloecke)).map(([, typ]) => typ);
   if (start) start.bloecke = [...start.bloecke, ...angehaengt.map((typ) => ({ typ, daten: {} }))];
 
   const sprache = k.texte.sprachen[0];
@@ -205,7 +209,11 @@ export async function pruefe({ tenant: tenantArg, clientsWurzel = process.env.MY
     name, ...(logo ? { logo } : {}),
     ...(cfg.rahmen?.fusszeile ? { fusszeile: cfg.rahmen.fusszeile } : {}),
     navigation: nav,
-    rechtslinks: [{ label: t.impressum, pfad: "/dsgvo/impressum" }, { label: t.datenschutz, pfad: "/dsgvo/datenschutz" }],
+    rechtslinks: [
+      { label: t.impressum, pfad: "/dsgvo/impressum" }, { label: t.datenschutz, pfad: "/dsgvo/datenschutz" },
+      ...(rechtstexte.agb ? [{ label: t.agb, pfad: "/dsgvo/agb" }] : []),
+      ...(cfg.rahmen?.fusslinks ?? []),
+    ],
     erlaubt: [...cfg.bloecke, ...cfg.fremdeBloecke, ...angehaengt],
   };
   return { kernel: k, tenant, ordner, name, sprache, auslieferung, cfg, seiten, rechtstexte, schriften, rahmen, texte: t, warnungen, module: k.module.map((m) => m.manifest) };
@@ -394,7 +402,7 @@ export async function exportiere(p, { aus, url }) {
     mkdirSync(join(ziel, "dsgvo"), { recursive: true });
     const { rechtsseiteHtml, RECHTSSEITE_CSS } = (await import(pathToFileURL(join(WURZEL, "packages/kernel/dist/index.js")).href)).default;
     writeFileSync(join(ziel, "dsgvo", "rechtsseite.css"), RECHTSSEITE_CSS);
-    for (const [art, r] of Object.entries(p.rechtstexte)) {
+    for (const [art, r] of Object.entries(p.rechtstexte).filter(([a]) => a !== "agb")) {
       writeFileSync(join(ziel, "dsgvo", `${art}.html`), rechtsseiteHtml({ art, version: r.version, sprache: r.sprache, titel: r.titel, inhalt: r.inhalt, gueltigAb: new Date(r.gueltigAb ?? Date.now()), sprachen: [r.sprache] }));
     }
     // robots.txt und sitemap.xml nur mit https-Adresse

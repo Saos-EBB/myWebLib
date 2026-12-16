@@ -68,6 +68,12 @@ describe("bestellung Blöcke: Rendern", () => {
     assert.match(aus, /disabled=""/);
     assert.match(aus, /Nicht lieferbar/);
   });
+  test("Zubehör: Produkt mit einfachen Varianten (ohne Optionen) führt zur Produktseite statt ohne Wahl in den Korb", () => {
+    const flach: KatProdukt = { ...teil, slug: "top", titel: "Top", varianten: [{ id: "55555555-5555-4555-8555-555555555555", label: "S", merkmale: {}, aufpreisCent: 0, preisCent: 7900, lieferbar: true }] };
+    const h = renderToStaticMarkup(<Zubehoer daten={{ produkte: ["top"] }} start={[flach]} speicher={null} />);
+    assert.match(h, /href="\/katalog\/top">Auswählen/);
+    assert.doesNotMatch(h, /<button/);
+  });
   test("Zubehör: Preis, Knopf je Teil, Auswahl-Link bei Produkten mit Optionen", () => {
     const h = renderToStaticMarkup(<Zubehoer daten={{ titel: "Ersatzteile", produkte: ["akku", "tray"] }} start={[teil, tray]} speicher={null} />);
     assert.match(h, /Ersatzteile/);

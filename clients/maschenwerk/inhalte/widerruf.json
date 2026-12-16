@@ -1,0 +1,43 @@
+{
+  "titel": "Widerrufsbelehrung",
+  "beschreibung": "Widerrufsrecht und Muster-Widerrufsformular (Entwurf, nicht rechtlich geprüft).",
+  "veroeffentlicht": true,
+  "bloecke": [
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "ueberzeile": "Stand: 28.10.2026 · Entwurf, rechtlich nicht geprüft",
+        "titel": "Widerrufsbelehrung",
+        "text": "Dieser Text ist eine Vorlage und noch nicht rechtlich geprüft. Vor dem Livegang prüfen lassen."
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Widerrufsrecht",
+        "text": "Du hast das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.\n\nDie Widerrufsfrist beträgt vierzehn Tage ab dem Tag, an dem du oder ein von dir benannter Dritter, der nicht der Beförderer ist, die Waren in Besitz genommen hast bzw. hat.\n\nUm dein Widerrufsrecht auszuüben, musst du mich (Vorname Nachname, Musterstraße 1, 12345 Musterstadt, E-Mail: hallo@example.com) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder E-Mail) über deinen Entschluss, diesen Vertrag zu widerrufen, informieren. Du kannst dafür das unten stehende Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist.\n\nZur Wahrung der Widerrufsfrist reicht es aus, dass du die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absendest."
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Folgen des Widerrufs",
+        "text": "Wenn du diesen Vertrag widerrufst, habe ich dir alle Zahlungen, die ich von dir erhalten habe, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass du eine andere Art der Lieferung als die von mir angebotene, günstigste Standardlieferung gewählt hast), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über deinen Widerruf dieses Vertrags bei mir eingegangen ist. Für diese Rückzahlung verwende ich dasselbe Zahlungsmittel, das du bei der ursprünglichen Transaktion eingesetzt hast, es sei denn, mit dir wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden dir wegen dieser Rückzahlung Entgelte berechnet.\n\nIch kann die Rückzahlung verweigern, bis ich die Waren wieder zurückerhalten habe oder bis du den Nachweis erbracht hast, dass du die Waren zurückgesandt hast, je nachdem, welches der frühere Zeitpunkt ist.\n\nDu hast die Waren unverzüglich und in jedem Fall spätestens binnen vierzehn Tagen ab dem Tag, an dem du mich über den Widerruf dieses Vertrags unterrichtest, an mich zurückzusenden oder zu übergeben. Die Frist ist gewahrt, wenn du die Waren vor Ablauf der Frist von vierzehn Tagen absendest.\n\n[Entscheiden und eintragen:] Du trägst die unmittelbaren Kosten der Rücksendung der Waren.\n\nDu musst für einen etwaigen Wertverlust der Waren nur aufkommen, wenn dieser Wertverlust auf einen zur Prüfung der Beschaffenheit, Eigenschaften und Funktionsweise der Waren nicht notwendigen Umgang mit ihnen zurückzuführen ist."
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Ausschluss des Widerrufsrechts",
+        "text": "Das Widerrufsrecht besteht nicht bei Verträgen zur Lieferung von Waren, die nicht vorgefertigt sind und für deren Herstellung eine individuelle Auswahl oder Bestimmung durch dich maßgeblich ist oder die eindeutig auf deine persönlichen Bedürfnisse zugeschnitten sind (z. B. nach deinen Maßen gehäkelt)."
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Muster-Widerrufsformular",
+        "text": "(Wenn du den Vertrag widerrufen willst, dann fülle bitte dieses Formular aus und sende es zurück.)\n\nAn Vorname Nachname, Musterstraße 1, 12345 Musterstadt, E-Mail: hallo@example.com\n\nHiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*) / die Erbringung der folgenden Dienstleistung (*)\n\n— Bestellt am (*) / erhalten am (*)\n— Name des/der Verbraucher(s)\n— Anschrift des/der Verbraucher(s)\n— Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier)\n— Datum\n\n(*) Unzutreffendes streichen."
+      }
+    }
+  ]
+}

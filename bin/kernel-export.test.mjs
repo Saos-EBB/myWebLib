@@ -120,6 +120,37 @@ describe("kernel-export: Export", () => {
   });
 });
 
+describe("kernel-export: Seiten mit Fußlinks, AGB und Formular auf eigener Seite (U-s3)", () => {
+  test("agb.json ist freiwillig und kommt als Fußlink; fusslinks stehen in der Fußzeile; Navigation darf /katalog nennen, wenn das Modul aktiv ist", () => {
+    kunde("agb", (d) => {
+      d.tenant.auslieferung = "kernel";
+      d.tenant.module.katalog = { waehrung: "EUR", steuersaetze: null };
+      d.tenant.module.medien = {};
+      d.tenant.module.inhalte.rahmen.fusslinks = [{ label: "Widerruf", pfad: "/ueber" }];
+      d.tenant.module.inhalte.rahmen.navigation.push({ label: "Shop", pfad: "/katalog" });
+      d.rechtstexte.agb = rechts("agb");
+    });
+    const aus = join(wurzel, "aus-agb");
+    const r = lauf("--tenant", "agb", "--aus", aus);
+    assert.equal(r.status, 0, r.stderr);
+    const h = lies(aus, "index.html");
+    assert.match(h, /<a[^>]*href="\/dsgvo\/agb"[^>]*>AGB<\/a>/);
+    assert.match(h, /<a[^>]*href="\/ueber"[^>]*>Widerruf<\/a>/);
+    assert.match(h, /href="\/katalog"/);
+    assert.equal(existsSync(join(aus, "dsgvo", "agb.html")), false, "/dsgvo/agb liefert der Kernel aus der Datenbank");
+    kunde("agb-falsch", (d) => { d.rechtstexte.agb = { art: "impressum", version: "1", sprache: "de", titel: "x", inhalt: "x" }; });
+    const f = lauf("--tenant", "agb-falsch", "--nur-pruefen");
+    assert.equal(f.status, 1);
+    assert.match(f.stderr, /rechtstexte\/agb\.json: art ist 'impressum'/);
+  });
+  test("Navigation auf ein nicht aktives Modul bleibt ein Fehler", () => {
+    kunde("nav-falsch", (d) => { d.tenant.module.inhalte.rahmen.navigation.push({ label: "Shop", pfad: "/katalog" }); });
+    const r = lauf("--tenant", "nav-falsch", "--nur-pruefen");
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /'\/katalog' ist nicht veröffentlicht/);
+  });
+});
+
 describe("kernel-export: Prüfung", () => {
   const fehler = (name, aendere, erwartet) => {
     kunde(name, aendere);

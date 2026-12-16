@@ -4,7 +4,7 @@ import { after, before, describe, test } from "node:test";
 import { z } from "zod";
 import { defineModul, erstelleHost, ladeKernel, Trockenlauf, modulImporte, pruefeManifest, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
-import rechnungen, { erstelleRechnung, storniere, rechnePositionen, type RechnungenConfig } from "./index";
+import rechnungen, { erstelleRechnung, lieferscheinTexte, storniere, rechnePositionen, type RechnungenConfig } from "./index";
 import { lieferscheinPdf, rechnungPdf } from "./pdf";
 
 const CONFIG = { firma: { name: "Muster GmbH", adresse: "Hauptplatz 1, 1010 Wien" } };
@@ -52,6 +52,23 @@ describe("rechnungen ohne DB", () => {
     const text = (roh.match(/<[0-9a-f]+>/g) ?? []).map((h) => Buffer.from(h.slice(1, -1), "hex").toString("latin1")).join("");
     for (const t of ["Lieferschein", "Zu Rechnung RE-2026-00042 vom 07.12.2026", "Buch", "Tasse", "Anna"]) assert.ok(text.includes(t), t);
     for (const t of ["€", "10,99", "12,00", "USt"]) assert.ok(!text.includes(t), `kein ${t}`);
+  });
+
+  test("Lieferschein-Texte (U-s3): Schlusssatz und Hinweis unten, {email} aus der Firma; Config prüft {email} und Länge", async () => {
+    const t = lieferscheinTexte({ schlusssatz: "Danke!", hinweis: "Fragen? Schreib an {email}." }, "hallo@example.at");
+    assert.deepEqual(t, { schlusssatz: "Danke!", hinweis: "Fragen? Schreib an hallo@example.at." });
+    const pdf = await lieferscheinPdf({
+      art: "rechnung", nummer: "RE-2026-00042", datum: "2026-12-07", faellig: "2026-12-21", firma: { name: "Müller GmbH", adresse: "Wien" },
+      empfaenger: { name: "Anna", adresse: "Graz" }, nettoCent: 2182, steuerCent: 318, bruttoCent: 2500, waehrung: "EUR", lieferschein: t,
+      positionen: rechnePositionen([{ bezeichnung: "Buch", menge: 3, einzelBruttoCent: 1099, steuersatz: 10 }]).zeilen,
+    }, { komprimieren: false });
+    const text = (pdf.toString("latin1").match(/<[0-9a-f]+>/g) ?? []).map((h) => Buffer.from(h.slice(1, -1), "hex").toString("latin1")).join("");
+    for (const x of ["Danke!", "Schreib an hallo@example.at."]) assert.ok(text.includes(x), x);
+    await assert.rejects(ladeKernel({ manifeste: [rechnungen], tenant: { module: { rechnungen: { ...CONFIG, lieferschein: { hinweis: "Mail an {email}" } } } }, log: () => {} }), /email/);
+    await assert.rejects(ladeKernel({ manifeste: [rechnungen], tenant: { module: { rechnungen: { ...CONFIG, lieferschein: { schlusssatz: "x".repeat(1001) } } } }, log: () => {} }));
+    await assert.rejects(ladeKernel({ manifeste: [rechnungen], tenant: { module: { rechnungen: { ...CONFIG, lieferschein: { fuss: "x" } } } }, log: () => {} }));
+    const k = await ladeKernel({ manifeste: [rechnungen], tenant: { module: { rechnungen: { firma: { ...CONFIG.firma, email: "a@example.at" }, lieferschein: { hinweis: "Mail an {email}" } } } }, log: () => {} });
+    await k.stoppen();
   });
 
   test("Strukturtest: importiert kein anderes Modul", () => {
@@ -279,5 +296,20 @@ describe("rechnungen gegen Postgres", { skip }, () => {
     const st = await ctx.db!.tx(NUTZER, (c) => storniere(ctx, r.id, "Test", c));
     assert.equal((await get(st!.id, "rechnungen.lesen")).status, 404);
     assert.equal((await get("kaputt", "rechnungen.lesen")).status, 404);
+  });
+
+  test("Liste: Filter quelle und quelleId (U-s3), nur mit Recht rechnungen.lesen", async () => {
+    const a = await erstelleRechnung(ctx, { ...eingabe("F-1"), quelle: "bestellung" });
+    await erstelleRechnung(ctx, { ...eingabe("F-2"), quelle: "bestellung" });
+    const liste = async (q: string, recht = "rechnungen.lesen") => fetch(`${url}/api/rechnungen${q}`, { headers: { "x-test-recht": recht } });
+    const r = await liste("?quelle=bestellung&quelleId=F-1");
+    assert.equal(r.status, 200);
+    assert.deepEqual((await r.json()).rechnungen.map((x: { id: string }) => x.id), [a.id]);
+    await ctx.db!.tx(NUTZER, (c) => storniere(ctx, a.id, "Test Filter", c));
+    assert.deepEqual((await (await liste("?quelle=bestellung&quelleId=F-1")).json()).rechnungen.map((x: { art: string }) => x.art).sort(), ["rechnung", "storno"], "Rechnung und Storno zur Quelle");
+    assert.deepEqual((await (await liste("?quelle=bestellung&quelleId=gibt-es-nicht")).json()).rechnungen, []);
+    assert.equal((await liste("?quelle=bestellung&quelleId=F-1", "")).status, 403);
+    assert.equal((await liste("?quelle=Gross")).status, 400);
+    assert.equal((await liste("?quelleId=F-1&x=1")).status, 400, "strict");
   });
 });

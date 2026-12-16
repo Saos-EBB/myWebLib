@@ -19,6 +19,8 @@ export const Rahmen = z.object({
   logo: BildQuelle.optional(),
   fusszeile: kurzText.optional(),
   navigation: z.array(z.object({ label: kurzText, pfad: z.string().regex(/^(#[a-z][a-z0-9-]{0,50}|\/[a-z0-9/-]{0,80})$/, "Pfad als #anker oder /pfad") }).strict()).max(10).optional(),
+  /** Weitere Links in der Fußzeile neben Impressum und Datenschutz (z. B. Widerruf, Versand), nur `/pfad`. */
+  fusslinks: z.array(z.object({ label: kurzText, pfad: z.string().regex(/^\/[a-z0-9/-]{1,80}$/, "Pfad als /pfad") }).strict()).max(6).optional(),
 }).strict();
 
 /** Angaben für JSON-LD `LocalBusiness` (Suchmaschinen), Port von skeletons/s2-product/web/seo.ts localBusinessJsonLd. */
@@ -258,8 +260,8 @@ export default defineModul({
   status: "live",
   bedarf: { ramMb: 4, cpuKerne: 0.2, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: [],
-  // bestellung liefert die Blöcke Kaufen und Zubehör (Port bloecke_pruefen); ist es nicht aktiv, sind diese Typen nicht erlaubt.
-  nutzt: ["bestellung"],
+  // bestellung (Kaufen, Zubehör) und kontakt (Formular) liefern Blöcke über den Port bloecke_pruefen; ist das Modul nicht aktiv, sind seine Typen nicht erlaubt.
+  nutzt: ["bestellung", "kontakt"],
   config: InhalteConfig,
   rechte: ["inhalte.bearbeiten"],
   routen,

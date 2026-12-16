@@ -16,7 +16,7 @@ export interface OptionWert { readonly wert: string; readonly label: string; rea
 export interface Option { readonly schluessel: string; readonly label: string; readonly werte: readonly OptionWert[] }
 export interface Produkt extends ListenEintrag {
   readonly beschreibung: string; readonly steuersatz: number;
-  readonly optionen?: readonly Option[]; readonly pfandCent?: number | null;
+  readonly optionen?: readonly Option[]; readonly pfandCent?: number | null; readonly fertigungTage?: number | null;
   readonly varianten: readonly Variante[];
   readonly bilder: readonly { readonly id: string; readonly varianten: Readonly<Record<string, string>>; readonly wartet: boolean }[];
 }
@@ -106,19 +106,19 @@ async function bildHochladen(datei: File): Promise<string> {
   return j.id;
 }
 
-const LEER = { sku: "", titel: "", beschreibung: "", kategorie: "", preis: "", steuersatz: "", bestand: "", aktiv: true, pfand: "", optionen: "" };
+const LEER = { sku: "", titel: "", beschreibung: "", kategorie: "", preis: "", steuersatz: "", bestand: "", aktiv: true, pfand: "", fertigung: "", optionen: "" };
 
 export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<SeitenProps> & { api?: Api; start?: Produkt | null }) {
   const id = params?.id && params.id !== "neu" ? params.id : null;
   const [p, setP] = useState<Produkt | null | undefined>(id === null ? null : start);
-  const [f, setF] = useState(() => start ? { sku: start.sku, titel: start.titel, beschreibung: start.beschreibung, kategorie: start.kategorie, preis: alsBetrag(start.preisCent), steuersatz: String(start.steuersatz), bestand: start.bestand === null ? "" : String(start.bestand), aktiv: start.aktiv, pfand: start.pfandCent ? alsBetrag(start.pfandCent) : "", optionen: optionenAlsText(start.optionen) } : LEER);
+  const [f, setF] = useState(() => start ? { sku: start.sku, titel: start.titel, beschreibung: start.beschreibung, kategorie: start.kategorie, preis: alsBetrag(start.preisCent), steuersatz: String(start.steuersatz), bestand: start.bestand === null ? "" : String(start.bestand), aktiv: start.aktiv, pfand: start.pfandCent ? alsBetrag(start.pfandCent) : "", fertigung: start.fertigungTage ? String(start.fertigungTage) : "", optionen: optionenAlsText(start.optionen) } : LEER);
   const [v, setV] = useState<{ label: string; aufpreis: string; bestand: string; merkmale: Record<string, string> }>({ label: "", aufpreis: "0", bestand: "", merkmale: {} });
   const [meldung, setMeldung] = useState("");
   const [fehler, setFehler] = useState("");
 
   const uebernehmen = (x: Produkt) => {
     setP(x);
-    setF({ sku: x.sku, titel: x.titel, beschreibung: x.beschreibung, kategorie: x.kategorie, preis: alsBetrag(x.preisCent), steuersatz: String(x.steuersatz), bestand: x.bestand === null ? "" : String(x.bestand), aktiv: x.aktiv, pfand: x.pfandCent ? alsBetrag(x.pfandCent) : "", optionen: optionenAlsText(x.optionen) });
+    setF({ sku: x.sku, titel: x.titel, beschreibung: x.beschreibung, kategorie: x.kategorie, preis: alsBetrag(x.preisCent), steuersatz: String(x.steuersatz), bestand: x.bestand === null ? "" : String(x.bestand), aktiv: x.aktiv, pfand: x.pfandCent ? alsBetrag(x.pfandCent) : "", fertigung: x.fertigungTage ? String(x.fertigungTage) : "", optionen: optionenAlsText(x.optionen) });
   };
   useEffect(() => {
     if (id === null || start !== undefined) return;
@@ -144,7 +144,9 @@ export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<Sei
       const bestand = f.bestand.trim() === "" ? null : Number(f.bestand);
       const pfandCent = f.pfand.trim() === "" ? null : zuCent(f.pfand);
       if (f.pfand.trim() !== "" && pfandCent === null) throw new Error("Pfand: Zahl wie 6,00 erwartet");
-      const basis = { titel: f.titel, beschreibung: f.beschreibung, kategorie: f.kategorie, preisCent: cent, steuersatz: satz, bestand, aktiv: f.aktiv, optionen: optionenAusText(f.optionen), pfandCent };
+      const fertigungTage = f.fertigung.trim() === "" ? null : Number(f.fertigung);
+      if (fertigungTage !== null && !Number.isInteger(fertigungTage)) throw new Error("Fertigungszeit: ganze Tage erwartet");
+      const basis = { titel: f.titel, beschreibung: f.beschreibung, kategorie: f.kategorie, preisCent: cent, steuersatz: satz, bestand, aktiv: f.aktiv, optionen: optionenAusText(f.optionen), pfandCent, fertigungTage };
       uebernehmen(id === null
         ? await api<Produkt>("/api/katalog/produkte", { body: { ...basis, sku: f.sku } })
         : await api<Produkt>(`/api/katalog/produkte/${id}`, { methode: "PUT", body: basis }));
@@ -186,6 +188,7 @@ export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<Sei
         <Input label="Steuersatz in %" required inputMode="decimal" {...feld("steuersatz")} />
         <Input label="Bestand" hinweis="leer = unbegrenzt" inputMode="numeric" {...feld("bestand")} />
         <Input label="Pfand je Stück" hinweis="leer = kein Pfand" inputMode="decimal" {...feld("pfand")} />
+        <Input label="Fertigungszeit in Tagen" hinweis="leer = sofort lieferbar; nur bei unbegrenztem Bestand" inputMode="numeric" {...feld("fertigung")} />
         <div className="mylib-feld">
           <label htmlFor="katalog-optionen">Optionen</label>
           <textarea id="katalog-optionen" rows={3} placeholder="sorte | Sorte | a=Erste, b=Zweite" {...feld("optionen")} />

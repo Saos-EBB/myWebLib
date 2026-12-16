@@ -20,12 +20,37 @@ export const MAX_BILDER = 8;
 const Waehrung = z.string().regex(/^[A-Z]{3}$/, "ISO-Code mit drei Großbuchstaben");
 const Satz = z.number().min(0).max(100).refine((n) => Math.round(n * 100) / 100 === n, "höchstens 2 Nachkommastellen");
 
+const Pfad = z.string().regex(/^\/[A-Za-z0-9\/_.{}-]{0,200}$/, "Pfad wie /warenkorb");
+const Kurz = (max: number) => z.string().trim().min(1).max(max);
+/** Platzhalter `{id}` und `{slug}` sind erlaubt, andere geschweifte Klammern nicht. */
+const VerweisPfad = Pfad.refine((p) => !/[{}]/.test(p.replace(/\{(id|slug)\}/g, "")), "nur {id} und {slug} als Platzhalter");
+/**
+ * Darstellung der serverseitigen Produktseiten (U-s3, allgemein): nur Anzeige, keine Rechte, Events oder Ports.
+ *  - `warenkorbPfad`: Seite, die `?hinzu=<produktId>[.<variantenId>]` annimmt; dann zeigt die Produktseite ein Formular (GET, ohne JavaScript).
+ *  - `verweise`: Links unter dem Produkt, `{id}` und `{slug}` werden ersetzt (z. B. auf die Bewertungen).
+ *  - `rahmen`: Kopf (Name, Logo, Menü) und Fuß der Seiten, gleiche Form wie `inhalte.rahmen`; ohne: schlichte Seite.
+ */
+export const Produktseite = z.object({
+  warenkorbPfad: Pfad.refine((p) => !p.includes("{"), "kein Platzhalter").optional(),
+  verweise: z.array(z.object({ text: Kurz(60), pfad: VerweisPfad }).strict()).max(5).optional(),
+  rahmen: z.object({
+    name: Kurz(80),
+    logo: Pfad.optional(),
+    navigation: z.array(z.object({ label: Kurz(40), pfad: Pfad }).strict()).max(10).default([]),
+    fusszeile: Kurz(300).optional(),
+    /** Weitere Links im Fuß neben Impressum und Datenschutz (AGB, Versand …). */
+    fusslinks: z.array(z.object({ label: Kurz(40), pfad: Pfad }).strict()).max(6).optional(),
+  }).strict().optional(),
+}).strict();
+export type ProduktseiteT = z.output<typeof Produktseite>;
+
 /** Alles, was nur Saos oder der Mandant festlegt, ist ohne Standard (`null`): Lesen geht, Schreiben nicht, bis es gesetzt ist. */
 export const KatalogConfig = z.object({
   waehrung: Waehrung.nullable().default(null),
   steuersaetze: z.array(Satz).min(1).refine((a) => new Set(a).size === a.length, "Steuersätze doppelt").nullable().default(null),
   /** Meldet `katalog.bestand_niedrig`, wenn der Bestand diesen Wert erreicht oder unterschreitet. null = nie. */
   bestandswarnungAb: z.number().int().min(0).nullable().default(null),
+  produktseite: Produktseite.nullable().default(null),
 }).strict();
 export type KatalogConfig = z.output<typeof KatalogConfig>;
 type Ctx = ModulKontext<KatalogConfig>;
@@ -52,6 +77,7 @@ export const Optionen = z.array(Option).max(5, "optionen: höchstens 5")
   .refine((a) => new Set(a.map((o) => o.schluessel)).size === a.length, "optionen: schluessel doppelt");
 export type OptionenT = z.output<typeof Optionen>;
 const Pfand = z.number().int("pfandCent: ganze Cent").min(1, "pfandCent: mindestens 1").max(100_000_000, "pfandCent: zu groß");
+const Fertigung = z.number().int("fertigungTage: ganze Tage").min(1, "fertigungTage: mindestens 1").max(365, "fertigungTage: höchstens 365");
 const Merkmale = z.record(z.string().max(31), z.string().max(31)).refine((r) => Object.keys(r).length <= 5, "merkmale: höchstens 5");
 
 const Basis = z.object({
@@ -64,9 +90,9 @@ const Basis = z.object({
 /** Anlegen (POST) und eine CSV-Zeile: dasselbe Schema. */
 export const ProduktNeu = Basis.extend({ sku: Sku, slug: Slug.optional(), bestand: Bestand.nullable().default(null), aktiv: z.boolean().default(true) }).strict();
 /** Nur über die API/Admin (nicht in der CSV): Optionen und Pfand. Beim Ersetzen bedeutet „fehlt“: unverändert, `pfandCent: null`: entfernen. */
-export const ProduktAnlegen = ProduktNeu.extend({ optionen: Optionen.default([]), pfandCent: Pfand.nullable().default(null) }).strict();
+export const ProduktAnlegen = ProduktNeu.extend({ optionen: Optionen.default([]), pfandCent: Pfand.nullable().default(null), fertigungTage: Fertigung.nullable().default(null) }).strict();
 /** Ersetzen (PUT): `bestand` und `aktiv` ausdrücklich, damit ein fehlendes Feld nichts stillschweigend zurücksetzt. */
-export const ProduktErsetzen = Basis.extend({ slug: Slug.optional(), bestand: Bestand.nullable(), aktiv: z.boolean(), optionen: Optionen.optional(), pfandCent: Pfand.nullable().optional() }).strict();
+export const ProduktErsetzen = Basis.extend({ slug: Slug.optional(), bestand: Bestand.nullable(), aktiv: z.boolean(), optionen: Optionen.optional(), pfandCent: Pfand.nullable().optional(), fertigungTage: Fertigung.nullable().optional() }).strict();
 export const VarianteBody = z.object({
   label: Text(1, 60, "label"),
   sku: Sku.nullable().default(null),
@@ -166,7 +192,7 @@ export const slugAus = (sku: string) => sku.toLowerCase().replace(/[^a-z0-9]+/g,
 
 interface ProduktZeile {
   id: string; slug: string; sku: string; titel: string; beschreibung: string; kategorie: string;
-  preis_cent: number; steuersatz: number; bestand: number | null; aktiv: boolean; optionen: OptionenT; pfand_cent: number | null;
+  preis_cent: number; steuersatz: number; bestand: number | null; aktiv: boolean; optionen: OptionenT; pfand_cent: number | null; fertigung_tage: number | null;
   erstellt_text: string; geaendert: Date;
   v_anzahl: number; v_min: number | null; v_max: number | null; v_labels: string[] | null; v_lieferbar: boolean | null;
   bild_id: string | null; bild_varianten: string[] | null;
@@ -179,7 +205,7 @@ const lieferbar = (bestand: number | null) => bestand === null || bestand > 0;
 
 /** Produkt mit Varianten-Kennzahlen und erstem sichtbaren Bild. Alias `p`. */
 const LISTE_SELECT = `SELECT p.id, p.slug, p.sku, p.titel, p.beschreibung, p.kategorie, p.preis_cent, p.steuersatz::float8 AS steuersatz,
-       p.bestand, p.aktiv, p.optionen, p.pfand_cent, p.erstellt::text AS erstellt_text, p.geaendert,
+       p.bestand, p.aktiv, p.optionen, p.pfand_cent, p.fertigung_tage, p.erstellt::text AS erstellt_text, p.geaendert,
        v.n AS v_anzahl, v.vmin AS v_min, v.vmax AS v_max, v.labels AS v_labels, v.lief AS v_lieferbar,
        b.medien_id AS bild_id, b.varianten AS bild_varianten
   FROM produkte p
@@ -250,7 +276,7 @@ async function detail(ctx: Ctx, c: PoolClient, wo: "slug" | "id", wert: string, 
   const kopf = listenEintrag(ctx, p, admin);
   return {
     ...kopf,
-    beschreibung: p.beschreibung, steuersatz: p.steuersatz, optionen: p.optionen, pfandCent: p.pfand_cent,
+    beschreibung: p.beschreibung, steuersatz: p.steuersatz, optionen: p.optionen, pfandCent: p.pfand_cent, fertigungTage: p.fertigung_tage,
     ...(admin ? { geaendert: p.geaendert } : { sku: p.sku }),
     varianten: vs.map((v) => varianteAus(v, p.preis_cent, admin)),
     bilder: bs.map((b) => ({ id: b.medien_id, varianten: bildVon(b.medien_id, b.varianten)?.varianten ?? {}, ...(admin ? { wartet: b.wartet } : {}) })),
@@ -282,6 +308,12 @@ export function merkmaleFehler(optionen: OptionenT, merkmale: Record<string, str
 async function optionenLesen(c: PoolClient, id: string): Promise<OptionenT> {
   const { rows } = await c.query<{ optionen: OptionenT }>("SELECT optionen FROM produkte WHERE id = $1", [id]);
   return rows[0]!.optionen;
+}
+
+/** Fertigungszeit gibt es nur bei unbegrenztem Bestand (sonst widersprechen sich „lieferbar“ und „wird gefertigt“). In der tx aufrufen. */
+async function fertigungPruefen(c: PoolClient, id: string): Promise<void> {
+  const { rowCount } = await c.query("SELECT 1 FROM produkte WHERE id = $1 AND fertigung_tage IS NOT NULL AND bestand IS NOT NULL", [id]);
+  if (rowCount) throw new HttpFehler("ungueltig", "fertigungTage geht nur bei unbegrenztem Bestand (bestand: null)");
 }
 
 /** Zeile des Produkts sperren (serialisiert Varianten- und Bilderänderungen). 404, wenn es fehlt. */
@@ -456,11 +488,13 @@ const CSS = readFileSync(join(__dirname, "..", "css", "katalog.css"));
 const HTML_KOPF = {
   "Content-Type": "text/html; charset=utf-8",
   "Cache-Control": "public, max-age=300",
-  "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-} as const;
+  } as const;
+// Das Formular „In den Warenkorb“ (GET an den eigenen Warenkorb) braucht form-action 'self'; Schriften des Themes kommen von der eigenen Adresse.
+const csp = (formular: boolean) => `default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action ${formular ? "'self'" : "'none'"}; frame-ancestors 'none'`;
+const htmlKopf = (formular: boolean) => ({ ...HTML_KOPF, "Content-Security-Policy": csp(formular) });
 
 function seitenOptionen(ctx: Ctx): SeitenOptionen {
-  return { sprache: ctx.text("sprache"), waehrung: ctx.config.waehrung, t: (k, w) => ctx.text(k, w) };
+  return { sprache: ctx.text("sprache"), waehrung: ctx.config.waehrung, t: (k, w) => ctx.text(k, w), seite: ctx.config.produktseite };
 }
 
 function routen(ctx: Ctx): Route<any, any>[] {
@@ -491,10 +525,11 @@ function routen(ctx: Ctx): Route<any, any>[] {
         if (!slug) throw new HttpFehler("ungueltig", "Aus der SKU lässt sich kein Slug bilden, slug angeben");
         const p = await mitKonflikt(() => db(ctx).tx(nutzer!.id, async (c) => {
           const { rows } = await c.query<{ id: string }>(
-            `INSERT INTO produkte (slug, sku, titel, beschreibung, kategorie, preis_cent, steuersatz, bestand, aktiv, optionen, pfand_cent)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11) RETURNING id`,
-            [slug, body.sku, body.titel, body.beschreibung, body.kategorie, body.preisCent, body.steuersatz, body.bestand, body.aktiv, JSON.stringify(body.optionen), body.pfandCent]);
+            `INSERT INTO produkte (slug, sku, titel, beschreibung, kategorie, preis_cent, steuersatz, bestand, aktiv, optionen, pfand_cent, fertigung_tage)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12) RETURNING id`,
+            [slug, body.sku, body.titel, body.beschreibung, body.kategorie, body.preisCent, body.steuersatz, body.bestand, body.aktiv, JSON.stringify(body.optionen), body.pfandCent, body.fertigungTage]);
           const id = rows[0]!.id;
+          await fertigungPruefen(c, id);
           await ctx.audit.log(c, { aktion: "produkt_angelegt", ziel: id });
           await meldeProdukt(ctx, c, id);
           return detail(ctx, c, "id", id, true);
@@ -518,10 +553,13 @@ function routen(ctx: Ctx): Route<any, any>[] {
           const { rowCount } = await c.query(
             `UPDATE produkte SET titel = $2, beschreibung = $3, kategorie = $4, preis_cent = $5, steuersatz = $6, bestand = $7, aktiv = $8,
                                  slug = COALESCE($9, slug), optionen = COALESCE($10::jsonb, optionen),
-                                 pfand_cent = CASE WHEN $11::boolean THEN $12::integer ELSE pfand_cent END, geaendert = now() WHERE id = $1`,
+                                 pfand_cent = CASE WHEN $11::boolean THEN $12::integer ELSE pfand_cent END,
+                                 fertigung_tage = CASE WHEN $13::boolean THEN $14::integer ELSE fertigung_tage END, geaendert = now() WHERE id = $1`,
             [id, body.titel, body.beschreibung, body.kategorie, body.preisCent, body.steuersatz, body.bestand, body.aktiv, body.slug ?? null,
-              body.optionen ? JSON.stringify(body.optionen) : null, body.pfandCent !== undefined, body.pfandCent ?? null]);
+              body.optionen ? JSON.stringify(body.optionen) : null, body.pfandCent !== undefined, body.pfandCent ?? null,
+              body.fertigungTage !== undefined, body.fertigungTage ?? null]);
           if (!rowCount) throw new HttpFehler("nicht_gefunden", "Produkt nicht gefunden");
+          await fertigungPruefen(c, id);
           await ctx.audit.log(c, { aktion: "produkt_geaendert", ziel: id });
           await meldeProdukt(ctx, c, id);
           return detail(ctx, c, "id", id, true);
@@ -622,18 +660,20 @@ function routen(ctx: Ctx): Route<any, any>[] {
       query: ListeQuery.pick({ kategorie: true, nach: true }).strict(),
       handler: async ({ query }) => {
         const d = await db(ctx).tx(null, (c) => liste(ctx, c, { ...query, sortierung: "neu", limit: 24 }, false));
-        return new Antwort(200, Buffer.from(listeHtml(seitenOptionen(ctx), { produkte: d.produkte.map((p) => ({ ...p, bild: p.bild })), weiter: d.weiter, kategorie: query.kategorie ?? null })), HTML_KOPF);
+        return new Antwort(200, Buffer.from(listeHtml(seitenOptionen(ctx), { produkte: d.produkte.map((p) => ({ ...p, bild: p.bild })), weiter: d.weiter, kategorie: query.kategorie ?? null })), htmlKopf(false));
       },
     },
     {
       methode: "GET", pfad: "/katalog/:slug", ...lesen,
       handler: async ({ params }) => {
         const p = await db(ctx).tx(null, (c) => detail(ctx, c, "slug", params.slug!, false));
-        return new Antwort(200, Buffer.from(produktHtml(seitenOptionen(ctx), {
-          slug: p.slug, titel: p.titel, kategorie: p.kategorie, beschreibung: p.beschreibung, steuersatz: p.steuersatz, sku: p.sku ?? "",
+        const o = seitenOptionen(ctx);
+        const html = produktHtml(o, {
+          id: p.id, fertigungTage: p.fertigungTage, slug: p.slug, titel: p.titel, kategorie: p.kategorie, beschreibung: p.beschreibung, steuersatz: p.steuersatz, sku: p.sku ?? "",
           preisCent: p.preisCent, pfandCent: p.pfandCent, preisMinCent: p.preisMinCent, preisMaxCent: p.preisMaxCent, lieferbar: p.lieferbar, bild: p.bild,
           bilder: p.bilder.map((b) => ({ id: b.id, varianten: b.varianten })), varianten: p.varianten,
-        })), HTML_KOPF);
+        });
+        return new Antwort(200, Buffer.from(html), htmlKopf(html.includes('<form class="katalog-kaufen"')));
       },
     },
   ];
@@ -656,10 +696,12 @@ export default defineModul({
     de: {
       sprache: "de", listeTitel: "Produkte", leer: "Noch keine Produkte.", weiter: "Weiter", ab: "ab {preis}", nichtLieferbar: "Nicht lieferbar",
       zurueck: "Alle Produkte", varianten: "Varianten", steuer: "inkl. {satz} % USt.", pfand: "zzgl. {preis} Pfand",
+      fertigung: "Wird nach deiner Bestellung gefertigt, fertig in ca. {tage} Tagen.", kaufen: "In den Warenkorb", variante: "Variante", menue: "Menü", impressum: "Impressum", datenschutz: "Datenschutz",
     },
     en: {
       sprache: "en", listeTitel: "Products", leer: "No products yet.", weiter: "Next", ab: "from {preis}", nichtLieferbar: "Not available",
       zurueck: "All products", varianten: "Variants", steuer: "incl. {satz} % tax", pfand: "plus {preis} deposit",
+      fertigung: "Made to order, ready in about {tage} days.", kaufen: "Add to cart", variante: "Variant", menue: "Menu", impressum: "Legal notice", datenschutz: "Privacy",
     },
   },
   events: {

@@ -104,6 +104,7 @@ describe("Rechtstexte und AGB-Zustimmung gegen Postgres (k11)", { skip }, () => 
     assert.equal(r.status, 200);
     assert.match(r.headers.get("content-type")!, /^text\/html; charset=utf-8/);
     assert.match(r.headers.get("content-security-policy")!, /default-src 'none'/);
+    assert.match(r.headers.get("content-security-policy")!, /font-src 'self'/, "Schriften des Themes kommen von der eigenen Adresse");
     assert.equal(r.headers.get("content-language"), "de");
     const h = await r.text();
     assert.match(h, /<html lang="de">/);

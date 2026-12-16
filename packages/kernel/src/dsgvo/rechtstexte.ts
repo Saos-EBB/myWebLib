@@ -90,7 +90,7 @@ export function rechtstexteRouten(ctx: Ctx, verzeichnis: () => readonly Verzeich
         return new Antwort(200, Buffer.from(html), {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "public, max-age=300",
-          "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          "Content-Security-Policy": "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
           "Content-Language": seite.sprache,
         });
       },

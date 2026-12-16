@@ -1,0 +1,13 @@
+/* rechnungen: Verwaltung (Liste, PDF, Storno). Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.rechnungen-admin { max-width: var(--max); margin: var(--s4) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.rechnungen-admin h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0 0 var(--s3); }
+.rechnungen-tabelle { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.rechnungen-tabelle th, .rechnungen-tabelle td { text-align: left; padding: var(--s2); border-bottom: 1px solid var(--line); vertical-align: middle; }
+.rechnungen-tabelle thead th { color: var(--text-soft); }
+.rechnungen-tabelle td.rechnungen-betrag { text-align: right; white-space: nowrap; }
+.rechnungen-aktionen { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.rechnungen-hinweis { color: var(--text-soft); font-size: var(--fs-small); }
+.rechnungen-storno-art { color: var(--text-soft); }
+.rechnungen-blaettern { display: flex; gap: var(--s2); margin-top: var(--s3); }
+.rechnungen-dialog form { display: grid; gap: var(--s3); }
+.rechnungen-dialog .rechnungen-knoepfe { display: flex; gap: var(--s2); justify-content: flex-end; }

@@ -1,0 +1,183 @@
+{
+  "slug": "maschenwerk",
+  "auslieferung": "kernel",
+  "sprachen": [
+    "de"
+  ],
+  "marke": {
+    "name": "Maschenwerk",
+    "rechtlicherName": "Vorname Nachname",
+    "adresse": "Musterstraße 1, 12345 Musterstadt",
+    "email": "hallo@example.com"
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#f3ebe0",
+      "tint": "#ece2d4",
+      "text": "#2a1d27",
+      "text-soft": "#6b5a63",
+      "accent": "#8c2f45",
+      "on-accent": "#fff6ef",
+      "eyebrow": "#8a6420",
+      "line-strong": "#9a8a90",
+      "glow": "#8c2f45",
+      "font-display": "\"Texturina Variable\", Georgia, serif",
+      "font-body": "\"Figtree Variable\", system-ui, sans-serif"
+    },
+    "dunkel": {
+      "bg": "#0b0e13",
+      "tint": "#131820",
+      "text": "#ece6da",
+      "text-soft": "#b4bcc7",
+      "accent": "#e9e3d6",
+      "on-accent": "#0b0e13",
+      "eyebrow": "#c9d2dd",
+      "line-strong": "#7d8794",
+      "glow": "#e9e3d6"
+    },
+    "schriften": [
+      {
+        "familie": "Figtree Variable",
+        "datei": "/fonts/figtree-latin-wght-normal.woff2",
+        "gewicht": "300 900"
+      },
+      {
+        "familie": "Texturina Variable",
+        "datei": "/fonts/texturina-latin-wght-normal.woff2",
+        "gewicht": "100 900"
+      }
+    ]
+  },
+  "module": {
+    "inhalte": {
+      "startseite": "start",
+      "fremdeBloecke": [
+        "kontakt.formular"
+      ],
+      "rahmen": {
+        "logo": "/logo.svg",
+        "fusszeile": "Von Hand gehäkelt, am liebsten nach Einbruch der Dunkelheit.",
+        "navigation": [
+          {
+            "label": "Shop",
+            "pfad": "/katalog"
+          },
+          {
+            "label": "Wunschstück",
+            "pfad": "/anfrage"
+          },
+          {
+            "label": "Über mich",
+            "pfad": "/ueber-mich"
+          },
+          {
+            "label": "Warenkorb",
+            "pfad": "/bestellung/warenkorb"
+          }
+        ],
+        "fusslinks": [
+          {
+            "label": "Versand",
+            "pfad": "/versand"
+          },
+          {
+            "label": "Widerruf",
+            "pfad": "/widerruf"
+          }
+        ]
+      }
+    },
+    "web-kit": {
+      "consent": false
+    },
+    "medien": {},
+    "katalog": {
+      "waehrung": "EUR",
+      "steuersaetze": null,
+      "bestandswarnungAb": null,
+      "produktseite": {
+        "warenkorbPfad": "/bestellung/warenkorb",
+        "verweise": [
+          {
+            "text": "Bewertungen lesen und schreiben",
+            "pfad": "/bewertungen/{id}"
+          }
+        ],
+        "rahmen": {
+          "name": "Maschenwerk",
+          "logo": "/logo.svg",
+          "navigation": [
+            {
+              "label": "Shop",
+              "pfad": "/katalog"
+            },
+            {
+              "label": "Wunschstück",
+              "pfad": "/anfrage"
+            },
+            {
+              "label": "Über mich",
+              "pfad": "/ueber-mich"
+            },
+            {
+              "label": "Warenkorb",
+              "pfad": "/bestellung/warenkorb"
+            }
+          ],
+          "fusszeile": "Von Hand gehäkelt, am liebsten nach Einbruch der Dunkelheit.",
+          "fusslinks": [
+            {
+              "label": "AGB",
+              "pfad": "/dsgvo/agb"
+            },
+            {
+              "label": "Versand",
+              "pfad": "/versand"
+            },
+            {
+              "label": "Widerruf",
+              "pfad": "/widerruf"
+            }
+          ]
+        }
+      }
+    },
+    "bestellung": {
+      "gastCheckout": true,
+      "versandarten": null,
+      "linkTage": null,
+      "verfallStunden": null,
+      "nachfassStunden": null,
+      "lieferlaender": [
+        "DE"
+      ],
+      "inhaberMail": "hallo@example.com",
+      "basisUrl": "http://localhost:8110"
+    },
+    "zahlung": {
+      "anbieter": "fake",
+      "waehrung": "EUR"
+    },
+    "rechnungen": {
+      "firma": {
+        "name": "Vorname Nachname",
+        "adresse": "Musterstraße 1, 12345 Musterstadt",
+        "email": "hallo@example.com"
+      },
+      "lieferschein": {
+        "schlusssatz": "Danke, dass du kleine Läden unterstützt.",
+        "hinweis": "Jedes Stück ist von Hand gehäkelt, kleine Unterschiede gehören dazu. Pflege: am liebsten von Hand in lauwarmem Wasser waschen, nicht auswringen, liegend trocknen. Stimmt etwas nicht? Schreib mir über den Link in deiner Bestellmail oder an {email}."
+      }
+    },
+    "reklamation": {
+      "fristTage": null
+    },
+    "bewertungen": {},
+    "kontakt": {
+      "empfaenger": "hallo@example.com"
+    },
+    "newsletter": {
+      "basisUrl": "http://localhost:8110"
+    }
+  }
+}

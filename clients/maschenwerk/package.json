@@ -1,0 +1,9 @@
+{
+  "name": "@clients/maschenwerk",
+  "private": true,
+  "description": "Kunde maschenwerk: Steckbrief, Seiten, Schriften. Kein Skelett-Code.",
+  "dependencies": {
+    "@fontsource-variable/figtree": "5.3.1",
+    "@fontsource-variable/texturina": "5.3.1"
+  }
+}

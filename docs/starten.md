@@ -123,7 +123,7 @@ Module: beide `konto, profil, medien, benachrichtigungen, moderation, support, c
 
 ## Was fehlt
 
-- ~~Keine echte Frontend-App, keine Login-Seite~~ (seit U-s2): `packages/web/src/app.tsx` (`starteApp`) und `konto.tsx` (`/konto/anmelden`). `bin/kernel-export.mjs` erzeugt bei `auslieferung: "kernel"` die App-Hülle `app.html`, Caddy liefert sie für `/bestellung/*`, `/konto/*`, `/zahlung/*`, `/admin*`. Die Demo unter `packages/web/demo` bleibt ein Beispiel.
+- ~~Keine echte Frontend-App, keine Login-Seite~~ (seit U-s2): `packages/web/src/app.tsx` (`starteApp`) und `konto.tsx` (`/konto/anmelden`). `bin/kernel-export.mjs` erzeugt bei `auslieferung: "kernel"` die App-Hülle `app.html`, Caddy liefert sie für `/bestellung/*`, `/konto/*`, `/zahlung/*`, `/reklamation*`, `/bewertungen/*`, `/admin*`. Die Demo unter `packages/web/demo` bleibt ein Beispiel.
 - ~~Kein Compose/Caddy für den Kernel~~ (seit U-s1 vorhanden): `packages/betrieb/kernel/` (Compose, Caddy, Dockerfile), `kernel-start.mjs --host 0.0.0.0` im Container, CLI `mylib up|smoke|deploy|admin <slug>` für Kunden mit `tenant.json` (`module`). Noch ohne SPA-App, ohne DB-Sicherung und ohne Rechtstexte in der DB.
 - **Passwort ändern oder zurücksetzen, Zwei-Faktor- und Passkey-Verwaltung** haben keine Seite (die API gibt es).
 - Eine Seite für den ersten Owner (`/setup`) gibt es nicht: `POST /api/konto/setup` mit dem Header `x-setup-token`.

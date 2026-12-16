@@ -36,7 +36,7 @@ describe("Optionen: reine Prüfung", () => {
     assert.match(merkmaleFehler([], { farbe: "rot" })!, /unbekannte Option/);
   });
   test("SSR: Pfand als eigene Zeile, ohne Pfand keine", () => {
-    const basis = { slug: "a", titel: "A", kategorie: "k", beschreibung: "", steuersatz: 10, sku: "A", preisCent: 3600, preisMinCent: 3600, preisMaxCent: 3600, lieferbar: true, bild: null, bilder: [], varianten: [], pfandCent: 600 };
+    const basis = { id: "i", fertigungTage: null, slug: "a", titel: "A", kategorie: "k", beschreibung: "", steuersatz: 10, sku: "A", preisCent: 3600, preisMinCent: 3600, preisMaxCent: 3600, lieferbar: true, bild: null, bilder: [], varianten: [], pfandCent: 600 };
     const o = { sprache: "de", waehrung: "EUR", t: (k: string, w?: Record<string, string>) => (k === "pfand" ? `Pfand ${w!.preis}` : k) };
     assert.match(produktHtml(o as never, basis as never), /class="katalog-pfand">Pfand 6,00/);
     assert.doesNotMatch(produktHtml(o as never, { ...basis, pfandCent: null } as never), /katalog-pfand/);

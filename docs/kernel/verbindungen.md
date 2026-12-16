@@ -6,7 +6,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 
 | Modul | Gruppe | Welle | braucht | nutzt | sendet | hört |
 |---|---|---|---|---|---|---|
-| [`inhalte`](module/inhalte.md) | Seite und Inhalt | 1 | – | `medien` | `inhalte.seite_geaendert` | `studio.freigegeben` |
+| [`inhalte`](module/inhalte.md) | Seite und Inhalt | 1 | – | `medien`, `bestellung`, `kontakt` | `inhalte.seite_geaendert` | `studio.freigegeben` |
 | [`web-kit`](module/web-kit.md) | Seite und Inhalt | 1 | – | – | – | – |
 | [`kontakt`](module/kontakt.md) | Seite und Inhalt | 1 | – | – | `kontakt.anfrage_eingegangen`, `kontakt.angebot_angenommen` | – |
 | [`newsletter`](module/newsletter.md) | Seite und Inhalt | 1 | – | – | `newsletter.angemeldet` | – |
@@ -203,3 +203,7 @@ Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet 
 ## Ergänzung U-s2: `bestellung.bloecke_pruefen`
 
 Port von `bestellung` an `inhalte` (Seiten-Blöcke fremder Module): Eingabe `{ bloecke: [{ typ, daten }] }` (höchstens 200), Ausgabe `{ ok: true }` oder `{ ok: false, fehler: [{ pfad, meldung }] }`. Prüft nur Typen des eigenen Moduls (`bestellung.kaufen`, `bestellung.zubehoer`), andere Typen sind ein Fehler am Pfad `<index>.typ`. `inhalte` ruft ihn über `nutzt: ["bestellung"]` auf; ist `bestellung` nicht aktiv, lehnt `inhalte` die Blöcke selbst ab.
+
+## Ergänzung U-s3: `kontakt.bloecke_pruefen`
+
+Port von `kontakt` an `inhalte`, gleiche Form wie `bestellung.bloecke_pruefen`. Prüft `kontakt.formular` mit den optionalen Beschriftungen `titel`, `platzhalter`, `knopf` (`strict`); andere Typen sind ein Fehler am Pfad `<index>.typ`. `inhalte` ruft ihn über `nutzt: ["kontakt"]` auf; damit kann das Formular auf jeder `inhalte`-Seite stehen, wenn `kontakt.formular` in `fremdeBloecke` steht. Nicht gebaut: `bloecke_pruefen` für `newsletter` und `bewertungen` (der Anmeldeblock hängt der Export weiter ans Ende der Startseite, die Bewertungen hat die App-Seite `/bewertungen/:produktId`).

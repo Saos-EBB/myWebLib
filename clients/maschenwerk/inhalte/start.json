@@ -1,0 +1,30 @@
+{
+  "titel": "Maschenwerk · Handgehäkelt",
+  "beschreibung": "Handgehäkelte Tops, Cardigans und Taschen, viele davon Einzelstücke.",
+  "veroeffentlicht": true,
+  "bloecke": [
+    {
+      "typ": "inhalte.fotobuehne",
+      "daten": {
+        "bilder": [
+          {
+            "src": "/ruinenkapelle-1280.webp",
+            "alt": "Eine Kapellenruine im Nebel, im Fenster steht der Mond"
+          }
+        ],
+        "ueberzeile": "Handgehäkelt · bei Mondlicht",
+        "titel": "Maschenwerk",
+        "text": "Von Hand gehäkelt, am liebsten nach Einbruch der Dunkelheit.",
+        "hinweis": "Bild: mit KI erzeugt"
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "ueberzeile": "Handgehäkelt bei Kerzenschein",
+        "titel": "Kleine Stücke für lange Nächte",
+        "text": "Jedes Teil entsteht bei mir zu Hause, Masche für Masche, meistens wenn es draußen schon dunkel ist. Manche gibt es nur einmal, andere häkle ich auf Bestellung für dich."
+      }
+    }
+  ]
+}

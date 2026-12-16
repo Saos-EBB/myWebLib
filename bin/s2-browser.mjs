@@ -40,7 +40,7 @@ function vorschau(ordner, kernelPort) {
       req.pipe(p);
       return;
     }
-    const app = /^\/(bestellung\/|konto\/|zahlung\/|admin(\/|$))/.test(pfad);
+    const app = /^\/(bestellung\/|konto\/|zahlung\/|reklamation(\/|$)|bewertungen\/|admin(\/|$))/.test(pfad);
     const kandidaten = app ? ["app.html"] : [pfad.slice(1) || "index.html", `${pfad.slice(1)}.html`, `${pfad.slice(1)}/index.html`];
     const datei = kandidaten.filter((k) => !k.includes("..") && !/(^|\/)\./.test(k)).map((k) => join(ordner, k)).find((f) => existsSync(f) && statSync(f).isFile());
     res.setHeader("Content-Security-Policy", CSP);

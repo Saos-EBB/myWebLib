@@ -1,0 +1,23 @@
+{
+  "titel": "Wunschstück anfragen",
+  "beschreibung": "Andere Größe, deine Lieblingsfarbe oder eine ganz eigene Idee? Schreib mir, was du dir vorstellst.",
+  "veroeffentlicht": true,
+  "bloecke": [
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "ueberzeile": "Sonderwunsch",
+        "titel": "Etwas ganz für dich",
+        "text": "Andere Größe, deine Lieblingsfarbe oder eine ganz eigene Idee? Schreib mir, was du dir vorstellst. Ich melde mich per Mail mit einem Vorschlag und Preis."
+      }
+    },
+    {
+      "typ": "kontakt.formular",
+      "daten": {
+        "titel": "Was wünschst du dir?",
+        "platzhalter": "z. B. den Cardigan „Rabenfeder“ in Dunkelgrün, etwas länger",
+        "knopf": "Anfrage senden"
+      }
+    }
+  ]
+}

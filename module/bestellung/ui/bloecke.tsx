@@ -186,7 +186,7 @@ export function Zubehoer({ daten, api, start, speicher }: { daten: ZubehoerDaten
           <li key={p.id} className="bestellung-zubehoer-eintrag">
             <span className="bestellung-zubehoer-name">{p.titel}</span>
             <span className="bestellung-zubehoer-preis">{geld(p.preisCent, p.waehrung ?? "EUR")}</span>
-            {p.optionen.length > 0
+            {p.optionen.length > 0 || p.varianten.length > 0
               ? <a className="bestellung-knopf" href={`/katalog/${encodeURIComponent(p.slug)}`}>Auswählen</a>
               : <button type="button" className="bestellung-knopf" disabled={!p.lieferbar} onClick={() => { inDenKorb(p, null, sp); setDrin(p.id); }}>{drin === p.id ? "Im Warenkorb" : "In den Warenkorb"}</button>}
           </li>

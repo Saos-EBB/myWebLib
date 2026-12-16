@@ -23,7 +23,15 @@ export const RechnungenConfig = z.object({
     uid: z.string().max(30).optional(),
     email: z.email().optional(),
   }).strict(),
-}).strict();
+  /**
+   * Text unten auf dem Lieferschein (U-s3): `schlusssatz` (Dank, Gruß) und `hinweis` (z. B. Pflege oder Kontakt). `{email}` = `firma.email`.
+   * Nur Text; Aussehen und Rechnung bleiben unverändert.
+   */
+  lieferschein: z.object({
+    schlusssatz: z.string().trim().min(1).max(1000).optional(),
+    hinweis: z.string().trim().min(1).max(1000).optional(),
+  }).strict().optional(),
+}).strict().refine((c) => !(c.lieferschein && JSON.stringify(c.lieferschein).includes("{email}")) || !!c.firma.email, { message: "lieferschein nutzt {email}, firma.email fehlt", path: ["lieferschein"] });
 export type RechnungenConfig = z.output<typeof RechnungenConfig>;
 type Ctx = ModulKontext<RechnungenConfig>;
 
@@ -163,6 +171,12 @@ export async function storniere(ctx: Ctx, rechnungId: string, grund: string, c: 
   return { id, nummer, nettoCent: -r.netto_cent, steuerCent: -r.steuer_cent, bruttoCent: -r.brutto_cent, neu: true };
 }
 
+/** Texte des Lieferscheins mit eingesetzter Firmen-Adresse (`{email}`). */
+export function lieferscheinTexte(l: { schlusssatz?: string | undefined; hinweis?: string | undefined }, email: string | undefined): { schlusssatz?: string; hinweis?: string } {
+  const e = (t: string) => t.replaceAll("{email}", email ?? "");
+  return { ...(l.schlusssatz ? { schlusssatz: e(l.schlusssatz) } : {}), ...(l.hinweis ? { hinweis: e(l.hinweis) } : {}) };
+}
+
 /** Lädt eine Rechnung als PDF-Daten. Ohne Treffer: undefined. */
 export async function pdfDaten(ctx: Ctx, id: string): Promise<(PdfDaten & { userId: string | null }) | undefined> {
   const r = (await db(ctx).tx(null, (c) => c.query(
@@ -174,10 +188,15 @@ export async function pdfDaten(ctx: Ctx, id: string): Promise<(PdfDaten & { user
     userId: r.user_id, art: r.art, nummer: r.nummer, bezugNummer: r.bezug_nummer ?? undefined, datum: r.datum_t, faellig: r.faellig_t,
     firma: ctx.config.firma, empfaenger: { name: r.empfaenger.name, adresse: r.empfaenger.adresse ?? "" }, positionen: r.positionen,
     nettoCent: r.netto_cent, steuerCent: r.steuer_cent, bruttoCent: r.brutto_cent, waehrung: r.waehrung,
+    ...(ctx.config.lieferschein ? { lieferschein: lieferscheinTexte(ctx.config.lieferschein, ctx.config.firma.email) } : {}),
   };
 }
 
-const Liste = z.object({ vor: z.string().regex(/^[A-Z0-9-]+$/).optional(), limit: z.coerce.number().int().min(1).max(200).default(50) }).strict();
+const Liste = z.object({
+  vor: z.string().regex(/^[A-Z0-9-]+$/).optional(), limit: z.coerce.number().int().min(1).max(200).default(50),
+  /** Nur Rechnungen und Stornos zu einer Quelle (z. B. `quelle=bestellung&quelleId=<id>`), für Verweise aus anderen Verwaltungsseiten. */
+  quelle: RechnungEingabe.shape.quelle.optional(), quelleId: RechnungEingabe.shape.quelleId.optional(),
+}).strict();
 
 export default defineModul({
   name: "rechnungen",
@@ -228,8 +247,9 @@ export default defineModul({
         const r = await db(ctx).tx(a.nutzer!.id, (c) => c.query(
           `SELECT r.id, r.nummer, r.art, r.empfaenger->>'name' AS name, r.brutto_cent, r.waehrung, r.datum::text, r.faellig::text, (s.rechnung_id IS NOT NULL) AS gesperrt
            FROM rechnungen r LEFT JOIN sperren s ON s.rechnung_id = r.id
-           WHERE ($1::text IS NULL OR r.nummer < $1) ORDER BY r.nummer DESC LIMIT $2`,
-          [q.vor ?? null, q.limit],
+           WHERE ($1::text IS NULL OR r.nummer < $1) AND ($3::text IS NULL OR r.quelle = $3) AND ($4::text IS NULL OR r.quelle_id = $4)
+           ORDER BY r.nummer DESC LIMIT $2`,
+          [q.vor ?? null, q.limit, q.quelle ?? null, q.quelleId ?? null],
         ));
         // Gesperrte (Art. 17) nur mit Nummer und Betrag, ohne Namen.
         const zeilen = r.rows.map((x) => ({ id: x.id, nummer: x.nummer, art: x.art, name: x.gesperrt ? null : x.name, bruttoCent: x.brutto_cent, waehrung: x.waehrung, datum: x.datum, faellig: x.faellig, gesperrt: x.gesperrt }));
@@ -238,7 +258,7 @@ export default defineModul({
     },
   ],
   migrationen: join(__dirname, "..", "sql"),
-  ui: {},
+  ui: { admin: "./ui/admin", navigation: [{ label: "Rechnungen", pfad: "/admin/rechnungen", recht: "rechnungen.lesen" }] },
   events: {
     hoert: {
       // Idempotent: gleiche Bestellung = dieselbe Rechnung. Kaputte Daten werfen (Job landet nach 5 Versuchen in kernel.tot).

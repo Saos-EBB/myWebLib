@@ -1,4 +1,5 @@
-import { ApiFehler, Button, Card, Input, erstelleApi, zeigeToast, type AdminSeiteDef, type Api, type SeitenProps } from "@mylib/web";
+import { ApiFehler, Button, Card, Input, erstelleApi, useRouterOderNull, useWert, zeigeToast, type AdminSeiteDef, type Api, type SeitenProps } from "@mylib/web";
+import type { SpaRouter } from "@mylib/web";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { STATUS_TEXT, geld, zeitAnzeige } from "./seiten";
 
@@ -20,6 +21,39 @@ export interface Rabatt {
 }
 
 const STATI = ["offen", "bezahlt", "versendet", "verfallen", "erstattet"] as const;
+
+/**
+ * Verweise auf Rechnung, Storno und Lieferschein der Bestellung (U-s3). Nur mit dem Recht `rechnungen.lesen` (das gibt es nur, wenn das
+ * Modul aktiv ist): `GET /api/rechnungen?quelle=bestellung&quelleId=<id>`. Ohne Recht, ohne Treffer oder bei einem Fehler steht nichts da.
+ */
+export function RechnungsVerweise({ api, router, id }: { api: Api; router: SpaRouter; id: string }) {
+  const darf = useWert(router.zugang).rechte.includes("rechnungen.lesen");
+  const [liste, setListe] = useState<readonly { id: string; nummer: string; art: "rechnung" | "storno" }[]>([]);
+  useEffect(() => {
+    if (!darf) return;
+    const ab = new AbortController();
+    api<{ rechnungen: { id: string; nummer: string; art: "rechnung" | "storno" }[] }>("/api/rechnungen", { query: { quelle: "bestellung", quelleId: id, limit: 10 }, signal: ab.signal })
+      .then((r) => setListe(r.rechnungen), () => { /* ohne Anzeige */ });
+    return () => ab.abort();
+  }, [api, darf, id]);
+  if (!darf || liste.length === 0) return null;
+  return (
+    <p className="bestellung-dokumente">
+      {liste.map((r) => (
+        <span key={r.id}>
+          <a href={`/api/rechnungen/${r.id}/pdf`} target="_blank" rel="noopener">{r.art === "storno" ? "Storno" : "Rechnung"} {r.nummer}</a>
+          {r.art === "rechnung" && <> · <a href={`/api/rechnungen/${r.id}/lieferschein`} target="_blank" rel="noopener">Lieferschein</a></>}{" "}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Dokumente({ api, id, status }: { api: Api; id: string; status: string }) {
+  const router = useRouterOderNull();
+  if (!router || !["bezahlt", "versendet", "erstattet"].includes(status)) return null;
+  return <RechnungsVerweise api={api} router={router} id={id} />;
+}
 
 /** `POST /api/bestellung/:id/versendet`. 409 (nicht bezahlt oder schon versendet) kommt als Text zurück. */
 export async function markiereVersendet(api: Api, id: string, sendungsnummer: string): Promise<{ ok: true } | { ok: false; text: string }> {
@@ -127,6 +161,7 @@ export function DetailSeite({ api = erstelleApi(), params, start }: Partial<Seit
       {d.notiz && <p>Anmerkung: {d.notiz}</p>}
       {d.zahlungId && <p className="bestellung-hinweis">Zahlung: {d.zahlungId}</p>}
       {d.sendungsnummer && <p>Sendungsnummer: <strong>{d.sendungsnummer}</strong></p>}
+      <Dokumente api={api} id={d.id} status={d.status} />
       {d.status === "bezahlt" && (
         <form onSubmit={(e) => { e.preventDefault(); void versende(); }}>
           <Input label="Sendungsnummer (optional)" value={nummer} maxLength={100} onChange={(e) => setNummer(e.target.value)} />

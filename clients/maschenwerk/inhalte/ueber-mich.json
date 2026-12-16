@@ -1,0 +1,61 @@
+{
+  "titel": "Über mich",
+  "beschreibung": "Ich häkle, seit ich denken kann, und irgendwann wurde aus dem Hobby ein kleiner Laden. Jedes Stück hier ist bei mir entstanden, meistens abends bei Kerzenlicht, mit Tee und einer düsteren Serie im Hintergrund.",
+  "veroeffentlicht": true,
+  "bloecke": [
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "ueberzeile": "Über mich",
+        "titel": "Hallo, schön dass du da bist",
+        "text": "Ich häkle, seit ich denken kann, und irgendwann wurde aus dem Hobby ein kleiner Laden. Jedes Stück hier ist bei mir entstanden, meistens abends bei Kerzenlicht, mit Tee und einer düsteren Serie im Hintergrund."
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Wie alles anfing",
+        "text": "Das erste Top habe ich für mich selbst gehäkelt, weil ich keins gefunden habe, das mir gefiel. Dann wollten Freundinnen auch eins. So ging es los.\n\nHier kommt deine eigene Geschichte hin: Wer hat dir das Häkeln gezeigt, was magst du daran?"
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Wie ich arbeite",
+        "text": "Ich verwende vor allem Baumwolle und Leinen, gern aus recyceltem Garn. Viele Teile häkle ich erst, wenn du bestellst, dann passen sie genau. Einzelstücke gibt es nur einmal.\n\nKleine Unterschiede zwischen Foto und Stück sind kein Fehler, sondern Handarbeit."
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Pflege",
+        "text": "Am liebsten von Hand in lauwarmem Wasser waschen, nicht auswringen und liegend trocknen. So bleibt die Form schön."
+      }
+    },
+    {
+      "typ": "inhalte.fakten",
+      "daten": {
+        "eintraege": [
+          {
+            "label": "Häkelt seit",
+            "wert": "2019"
+          },
+          {
+            "label": "Lieblingsfarbe",
+            "wert": "Schwarz, natürlich"
+          },
+          {
+            "label": "Stunden pro Top",
+            "wert": "ca. 12"
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "text": "Bleib gemütlich, und danke, dass du kleine Läden unterstützt."
+      }
+    }
+  ]
+}

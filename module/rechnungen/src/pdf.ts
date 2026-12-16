@@ -26,6 +26,8 @@ export interface PdfDaten {
   readonly firma: { readonly name: string; readonly adresse: string; readonly uid?: string; readonly email?: string };
   readonly empfaenger: { readonly name: string; readonly adresse: string };
   readonly positionen: readonly PdfPosition[];
+  /** Zusatztexte nur für den Lieferschein (Config `lieferschein`, `{email}` schon eingesetzt). */
+  readonly lieferschein?: { readonly schlusssatz?: string; readonly hinweis?: string };
   readonly nettoCent: number;
   readonly steuerCent: number;
   readonly bruttoCent: number;
@@ -123,6 +125,13 @@ export function lieferscheinPdf(d: PdfDaten, opt: { komprimieren?: boolean } = {
   };
   zeile("Bezeichnung", "Menge", true);
   for (const p of d.positionen) zeile(p.bezeichnung, String(p.menge));
+  const l = d.lieferschein;
+  if (l?.hinweis || l?.schlusssatz) {
+    doc.moveDown(2);
+    doc.font("Helvetica").fontSize(9);
+    if (l.hinweis) { doc.text(l.hinweis, links, doc.y, { width: breite }); doc.moveDown(); }
+    if (l.schlusssatz) doc.font("Helvetica-Bold").fontSize(10).text(l.schlusssatz, links, doc.y, { width: breite });
+  }
   doc.end();
   return fertig;
 }

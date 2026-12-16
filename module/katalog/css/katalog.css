@@ -11,6 +11,18 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--
 .katalog-kategorie, .katalog-hinweis, .katalog-pfand { color: var(--text-soft); font-size: var(--fs-small); margin: 0; }
 .katalog-preis { font-weight: 600; margin: var(--s1) 0; }
 .katalog-varianten { padding-left: var(--s4); }
+/* Kopf, Fuß und Kaufen (nur mit Config produktseite) */
+.katalog-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); max-width: var(--max); margin: 0 auto; padding: var(--s3) var(--gutter); border-bottom: 1px solid var(--line); }
+.katalog-marke { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text); font-family: var(--font-display, var(--font-body)); font-size: var(--fs-h3, var(--fs-body)); text-decoration: none; }
+.katalog-marke img { height: 2rem; width: auto; }
+.katalog-kopf ul, .katalog-fuss nav { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s3); margin: 0; padding: 0; }
+.katalog-kopf a, .katalog-fuss a { color: var(--text-soft); }
+.katalog-fuss { max-width: var(--max); margin: 0 auto; padding: var(--s4) var(--gutter); border-top: 1px solid var(--line); color: var(--text-soft); font-size: var(--fs-small); }
+.katalog-fertigung { color: var(--text-soft); margin: 0 0 var(--s2); }
+.katalog-kaufen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: var(--s3) 0; }
+.katalog-kaufen select { font: inherit; padding: var(--s1) var(--s2); background: var(--bg); color: var(--text); border: 1px solid var(--line-strong, var(--line)); border-radius: var(--s1); }
+.katalog-kaufen button { font: inherit; cursor: pointer; padding: var(--s2) var(--s4); background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--s1); }
+.katalog-verweise { display: flex; flex-wrap: wrap; gap: var(--s3); }
 /* Verwaltung */
 .katalog-admin { max-width: var(--max); margin: var(--s4) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
 .katalog-admin h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0 0 var(--s3); }

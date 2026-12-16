@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ApiFehler, type Api } from "@mylib/web";
-import { admin, DetailSeite, ListeSeite, markiereVersendet, RabatteSeite, zuCent, type Detail, type Liste, type Rabatt } from "./admin";
+import { admin, DetailSeite, RechnungsVerweise, ListeSeite, markiereVersendet, RabatteSeite, zuCent, type Detail, type Liste, type Rabatt } from "./admin";
 import {
   bestelle, fehlerText, fuegeHinzu, geld, holeSchluessel, KasseSeite, kasseBody, leseKorb, nehmeToken, parseHinzu, schreibeKorb, seiten, setzeMenge, StatusSeite, WarenkorbSeite,
   type KasseDaten, type KorbPosition, type Speicher, type StatusAnsicht, type Vorschau,
@@ -253,6 +253,15 @@ describe("bestellung: Verwaltung", () => {
     assert.match(h, /Erstattung/);
     assert.match(h, /Anna &lt;b&gt;/);
     for (const s of ["offen", "versendet", "erstattet"]) assert.doesNotMatch(renderToStaticMarkup(<DetailSeite params={{ id: ID }} api={fake({}).api} start={detail(s)} />), /<button/, s);
+  });
+
+  test("Rechnungs-Verweise (U-s3): ohne Router und ohne Recht nichts; mit Recht Aufruf mit quelle und quelleId", () => {
+    const h = renderToStaticMarkup(<DetailSeite params={{ id: ID }} api={fake({}).api} start={detail("bezahlt")} />);
+    assert.doesNotMatch(h, /bestellung-dokumente/, "ohne Router keine Verweise");
+    const router = { zugang: { value: { angemeldet: true, rechte: [] }, subscribe: () => () => {} } } as never;
+    const f = fake({ rechnungen: [] });
+    assert.equal(renderToStaticMarkup(<RechnungsVerweise api={f.api} router={router} id={ID} />), "");
+    assert.deepEqual(f.aufrufe, [], "ohne Recht kein Aufruf");
   });
 
   test("Versand: POST an /:id/versendet, 409 als Text", async () => {

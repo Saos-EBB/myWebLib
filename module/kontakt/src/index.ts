@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { z } from "zod";
 import { Antwort, defineModul, HttpFehler, type ModulKontext, type Route } from "@mylib/kernel";
+import { PruefAus, PruefEin, pruefeBloecke } from "./bloecke";
 
 /**
  * Modul `kontakt`: Kontaktformular, Anfragen, Angebote (Handoff docs/kernel/module/kontakt.md).
@@ -159,6 +160,8 @@ export default defineModul({
     },
   },
   ports: {
+    // Für inhalte (U-s3): prüft die Daten von `kontakt.formular` auf einer Seite.
+    bloecke_pruefen: { ein: PruefEin, aus: PruefAus, fn: (ein: z.output<typeof PruefEin>) => pruefeBloecke(ein.bloecke) },
     // Für automation: Text einer Anfrage, die das Event nur als ID meldet. Prüft keine Nutzerrechte (Aufrufer verantwortlich).
     anfrage_lesen: {
       ein: z.object({ id: z.uuid() }).strict(),

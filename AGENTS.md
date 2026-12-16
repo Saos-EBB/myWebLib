@@ -27,10 +27,12 @@ halde, kern und zirbn sind Kernel-Kunden (`tenant.json` mit Schlüssel `module`)
 3. `node bin/mylib.mjs smoke <slug>`. Muss grün sein. Browser-Abnahme: `bin/s2-browser.mjs` (Dateikopf).
 Die Umstellung eines alten S2-Kunden (client.json → Kernel) macht `bin/s2-umstellen.mjs` (`dateien`, `daten`). `client.json` und `skeletons/s2-product` bleiben bis U-loeschen liegen.
 
-## Ablauf neuer Kunde (S3, Shop, alt, bis zur Umstellung)
-1. `node bin/mylib.mjs new <slug> --from maschenwerk --port <frei>`
-2. `clients/<slug>/site.json` (Name, Rechtliches, Sprache, Hell/Dunkel, Design `theme`, Texte `texts`), Logo und Favicon ersetzen, `about.json` und Bilder in `public/`, `client.json → name` gleich setzen. Ohne `theme`/`texts` ist der Shop neutral; Felder: `skeletons/s3-shop/AGENTS.md`
-3. `node bin/mylib.mjs up <slug>`, `mylib admin <slug> <mail>`, `mylib smoke <slug>`. Produkte pflegt die Inhaberin in der Verwaltung.
+## Ablauf neuer Kunde (S3, Shop; seit U-s3 auf dem Kernel)
+maschenwerk ist Kernel-Kunde (`tenant.json` mit Schlüssel `module`: inhalte, web-kit, medien, katalog, bestellung, zahlung, rechnungen, reklamation, bewertungen, kontakt, newsletter), `mylib new <slug> --from maschenwerk --port <frei>` nimmt darum den Kernel-Ablauf von oben.
+1. `clients/<slug>/tenant.json` (Marke, Rechtliches, `theme.tokens` hell, `theme.dunkel`, Schriften, `module`), `inhalte/*.json` (Start, Über mich, Wunschstück mit `kontakt.formular`, Widerruf, Versand), `rechtstexte/{impressum,datenschutz,agb}.json`, Logo, Favicon und Bilder in `public/`, Schriften in `package.json`, dann `npm install`. `module.katalog.produktseite` gibt den Produktseiten (`/katalog/:slug`) Kopf, Fuß, Kaufen-Formular und Verweise.
+2. `node bin/mylib.mjs check <slug>`, `up <slug>`, `admin <slug> <mail>`. Produkte, Varianten, Fertigungszeit und Fotos legt die Inhaberin unter `/admin/katalog` an, Bestellungen, Rabatte, Rechnungen (Storno), Reklamationen und Bewertungen unter `/admin/…`. Saos-Werte (Steuersätze, Versandarten, Link-/Verfall-/Nachfass-Fristen, Reklamationsfrist) stehen `null` in der `tenant.json`, bis sie festgelegt sind; ohne sie ist die Kasse „nicht eingerichtet“.
+3. `node bin/mylib.mjs smoke <slug>`. Muss grün sein. Browser-Abnahme: `bin/s3-browser.mjs` (Dateikopf).
+Die Umstellung eines alten S3-Kunden (site.json, about.json und alte Datenbank → Kernel) macht `bin/s3-umstellen.mjs` (`dateien`, `daten`, Muster `s2-umstellen`). `client.json`, `site.json`, `about.json` und `skeletons/s3-shop` bleiben bis U-loeschen liegen.
 
 ## Ablauf neuer Kunde (S4, Community, auf dem Kernel)
 `clients/kiez` und `clients/campus-match` laufen seit U-s4 nur über Kernel + Module (`bin/kernel-start.mjs`, App `packages/web/app`); das Skelett `skeletons/s4-community` bleibt bis U-loeschen liegen, wird aber nicht mehr gebraucht.
@@ -40,7 +42,7 @@ Die Umstellung eines alten S2-Kunden (client.json → Kernel) macht `bin/s2-umst
 4. Daten aus einem alten S4-Stack: `node bin/umzug-s4.mjs` (siehe `docs/starten.md`, echte Daten nur mit Saos' OK).
 
 ## Prüfen
-- `npm test` (core, payment, Kernel, Module, bin-Tests zu `messen`, Export und CLI für Kernel-Kunden, `umzug-s4`), `npm run typecheck`. Hardwarebedarf der Module: `npm run messen` (trägt `bedarf` in die Manifeste ein, danach `npm run katalog`), Ollama-Modelle: `npm run messen:modelle`
+- `npm test` (core, payment, Kernel, Module, bin-Tests zu `messen`, Export und CLI für Kernel-Kunden, Umstellung und Kauf-Durchlauf der S2-/S3-Kunden, `umzug-s4`), `npm run typecheck`. Hardwarebedarf der Module: `npm run messen` (trägt `bedarf` in die Manifeste ein, danach `npm run katalog`), Ollama-Modelle: `npm run messen:modelle`
 - Smoke-Test gegen den laufenden Stack (s. o.)
 - CI (`.github/workflows/ci.yml`) macht dasselbe bei Push/PR auf `main`: lib (typecheck, test, S2-Build je S1- und S2-Kunde), s2-smoke (`halde`, Postgres, `vite preview` mit `.github/ci/s2-preview.config.ts`), s3 (Backend `jest` + typecheck + lint + Integrationstest gegen Postgres, Frontend `tsc` + lint + test), s4 (Backend `jest` + typecheck über `tsconfig.build.json` + Integrationstests gegen PostGIS, Frontend `tsc`; Lint beider läuft als nicht-blockierender Bericht, da noch offene Meldungen). Alte S1-/S2-Kunden mit `client.json` werden automatisch mitgebaut. Kernel-Kunden (`tenant.json`, ohne `client.json`) baut diese Schleife nicht; für sie prüft nur die smoke-Matrix die Konfiguration, ihren Static Export baut die CI nicht (offen, siehe `docs/plan/status/U-s1.md`).
 

@@ -8,7 +8,7 @@ import /etc/caddy/sicher.caddy
 		import dateien
 	}
 	# Seiten der Module (Warenkorb, Kasse, Status, Testkasse, Anmeldung, Verwaltung): eine App-Hülle, die SPA liest den Pfad (U-s2)
-	@app path /bestellung/* /konto/* /zahlung/* /admin /admin/*
+	@app path /bestellung/* /konto/* /zahlung/* /reklamation /reklamation/* /bewertungen/* /admin /admin/*
 	handle @app {
 		rewrite * /app.html
 		import dateien

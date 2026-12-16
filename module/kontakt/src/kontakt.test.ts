@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { defineModul, erstelleHost, ladeKernel, modulImporte, PortFehler, pruefeManifest, type AltchaAufgabe, type Host, type Kernel, type ModulKontext } from "@mylib/kernel";
 import { admin, testDb, TEST_PG, type TestDb } from "@mylib/kernel/dist/testdb";
+import { pruefeBloecke } from "./bloecke";
 import kontakt, { loescheAbgelaufene, type KontaktConfig } from "./index";
 
 const portNutzer = defineModul({
@@ -31,6 +32,18 @@ describe("kontakt ohne DB", () => {
     const env = { KERNEL_ALTCHA_SCHLUESSEL: ALTCHA };
     await assert.rejects(ladeKernel({ manifeste: [kontakt], tenant: { module: { kontakt: {} } }, env, log: () => {} }), /kontakt[^\n]*empfaenger/);
     await assert.rejects(ladeKernel({ manifeste: [kontakt], tenant: { module: { kontakt: { empfaenger: EMPF } } }, env: {}, log: () => {} }), /ALTCHA/i);
+  });
+
+  test("Port bloecke_pruefen (U-s3): Formular mit Beschriftungen ok, Tippfehler und fremde Typen mit Pfad", async () => {
+    assert.deepEqual(pruefeBloecke([{ typ: "kontakt.formular", daten: {} }, { typ: "kontakt.formular", daten: { titel: "Wunschstück", platzhalter: "z. B. in Grün", knopf: "Senden" } }]), { ok: true });
+    assert.deepEqual(pruefeBloecke([{ typ: "kontakt.formular", daten: undefined }]), { ok: true });
+    const f = pruefeBloecke([{ typ: "kontakt.formular", daten: { platzhaler: "x" } }, { typ: "kontakt.formular", daten: { knopf: "" } }, { typ: "newsletter.anmelden", daten: {} }]);
+    assert.equal(f.ok, false);
+    assert.deepEqual(!f.ok && f.fehler.map((x) => x.pfad), ["0.daten", "1.daten.knopf", "2.typ"]);
+    const k = await ladeKernel({ manifeste: [kontakt, portNutzer], tenant: { module: { kontakt: { empfaenger: EMPF }, portnutzer: {} } }, env: { KERNEL_ALTCHA_SCHLUESSEL: ALTCHA }, log: () => {} });
+    const r = await (k.module.find((m) => m.manifest.name === "portnutzer")!.kontext as any).ports.kontakt.bloecke_pruefen({ bloecke: [{ typ: "kontakt.formular", daten: { x: 1 } }] });
+    assert.equal(r.ok, false);
+    await k.stoppen();
   });
 
   test("Mail-Vorlage: Betreff mit Name, Felder escaped im HTML, Text ohne Telefonzeile", async () => {

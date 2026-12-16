@@ -27,6 +27,12 @@ const TEXT = { typ: "inhalte.text", daten: { text: "Hallo" } };
 const BUEHNE = (bloecke: unknown[]) => ({ typ: "inhalte.buehne3d", daten: { szene: "x", label: "X", schritte: [{ titel: "Eins" }, { titel: "Zwei", bloecke }] } });
 
 describe("inhalte: Config und Schema (U-s2)", () => {
+  test("rahmen.fusslinks (U-s3): nur /pfad, höchstens 6, strict", () => {
+    assert.ok(InhalteConfig.safeParse({ rahmen: { fusslinks: [{ label: "Widerruf", pfad: "/widerruf" }] } }).success);
+    for (const falsch of [[{ label: "x", pfad: "#anker" }], [{ label: "x", pfad: "https://fremd.example/" }], [{ label: "x", pfad: "/a", extra: 1 }], Array.from({ length: 7 }, (_, i) => ({ label: "x", pfad: `/a${i}` }))]) {
+      assert.ok(!InhalteConfig.safeParse({ rahmen: { fusslinks: falsch } }).success, JSON.stringify(falsch));
+    }
+  });
   test("fremdeBloecke: Standard leer, Format <modul>.<name>, keine Doppelten", () => {
     assert.deepEqual(InhalteConfig.parse({}).fremdeBloecke, []);
     assert.ok(InhalteConfig.safeParse({ fremdeBloecke: ["bestellung.kaufen"], rahmen: { navigation: [{ label: "Sorten", pfad: "#story-2" }], fusszeile: "Demo" } }).success);

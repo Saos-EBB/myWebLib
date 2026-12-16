@@ -15,3 +15,4 @@ Kontaktformular, Anfragen, Angebote. Handoff: `docs/kernel/module/kontakt.md`. S
 UI (U-s2): Block `kontakt.formular` (`ui/bloecke.tsx`, Altcha-Löser aus `@mylib/web`, die App hängt ihn ans Seitenende) und `/admin/kontakt` (`ui/admin.tsx`, nur Lesen mit Status-Filter, Recht `kontakt.lesen`). Angebote schreiben und Entscheidung eintragen gehen nur per API.
 
 Noch nicht: Angebots-Aktionen in der Verwaltung, Bestätigungsmail an die anfragende Person (nicht im Handoff). Frist rechtlich offen.
+- Port `bloecke_pruefen` (U-s3): prüft `kontakt.formular` für `inhalte` (Daten `{ titel?, platzhalter?, knopf? }`, `strict`), damit das Formular auf jeder `inhalte`-Seite stehen kann (`fremdeBloecke`); ohne Daten wie vorher.
