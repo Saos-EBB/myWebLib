@@ -1,6 +1,6 @@
 # Modul `orgs`
 
-Gruppe: Community · Bauwelle 2 · Beleg: Nachr. 41 (#18)
+Gruppe: Community · Bauwelle 1 (Plan ziel-kernel.md) · Beleg: Nachr. 41 (#18)
 
 Organisationen und Care (Betreuer, Mitglieder).
 
@@ -25,7 +25,7 @@ export default defineModul({
   routen: './routen.ts',
   migrationen: './sql/',
   ui: { seiten: './ui/seiten', navigation: [/* … */] },
-  events: { sendet: ['orgs.mitglied_hinzugefuegt'], hoert: ['konto.geloescht'] },
+  events: { sendet: ['orgs.mitglied_hinzugefuegt'], hoert: ['konto.geloescht', 'profil.geaendert'] },
   daten: [
     { tabelle: 'mitgliedschaften', personenbezug: 'user_id, rolle', zweck: 'Organisationsverwaltung', aufbewahrung: 'bis Austritt' },
   ],
@@ -45,6 +45,7 @@ export default defineModul({
 - organisationen
 - mitgliedschaften
 - betreuung
+- namen (Snapshot des Anzeigenamens aus `profil.geaendert`, profil hat keinen Port)
 
 **UI:** Org-Seite, Mitglieder
 
@@ -63,6 +64,7 @@ Sendet:
 
 Hört:
 - `konto.geloescht` ← `kernel`
+- `profil.geaendert` ← `profil` (pflegt `namen`)
 
 ## Jobs und Secrets
 

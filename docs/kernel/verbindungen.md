@@ -22,7 +22,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`benachrichtigungen`](module/benachrichtigungen.md) | Community | 1 | – | – | – | `chat.nachricht_gesendet`, `matching.treffer`, `support.antwort`, `board.antwort` |
 | [`matching`](module/matching.md) | Community | 2 | `profil` | `orte` | `matching.treffer` | `konto.geloescht`, `moderation.gesperrt` |
 | [`board`](module/board.md) | Community | 2 | `profil` | `moderation`, `orte` | `board.antwort`, `board.gemeldet` | `konto.geloescht` |
-| [`orgs`](module/orgs.md) | Community | 2 | `profil` | – | `orgs.mitglied_hinzugefuegt` | `konto.geloescht` |
+| [`orgs`](module/orgs.md) | Community | 1 | `profil` | – | `orgs.mitglied_hinzugefuegt` | `konto.geloescht`, `profil.geaendert` |
 | [`moderation`](module/moderation.md) | Community | 1 | – | – | `moderation.gesperrt` | `chat.gemeldet`, `board.gemeldet`, `bewertungen.eingegangen` |
 | [`support`](module/support.md) | Community | 1 | – | – | `support.antwort` | `konto.geloescht` |
 | [`orte`](module/orte.md) | Community | 1 | – | – | – | – |
@@ -138,7 +138,7 @@ graph LR
 | `reklamation.erstattung_angefordert` | `reklamation` | `zahlung` |
 | `bewertungen.eingegangen` | `bewertungen` | `moderation` |
 | `guthaben.gebucht` | `guthaben` | – |
-| `profil.geaendert` | `profil` | `chat` |
+| `profil.geaendert` | `profil` | `chat`, `orgs` |
 | `chat.nachricht_gesendet` | `chat` | `benachrichtigungen` |
 | `chat.gemeldet` | `chat` | `moderation` |
 | `matching.treffer` | `matching` | `benachrichtigungen` |
