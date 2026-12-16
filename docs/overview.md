@@ -2,7 +2,7 @@
 
 Bibliothek für Kundenseiten, Shops und Webapps: ein kleiner **Kernel** mit **Modulen** (je Kunde per `tenant.json` gewählt) und ein Frontend-Baukasten. Ziel ist, dass jeder Beispielkunde nur noch aus Kernel + Modulen läuft und die alten Skelette gelöscht werden ([Ziel](plan/ziel-kernel.md)).
 
-Stand 2026-12-16, nach Welle 1: 29 Module, davon 25 `live`, 4 `in-arbeit` (board, kalender, orte, termine). Werte in [`katalog.json`](../katalog.json).
+Stand 2026-12-16, nach Welle 1: 29 Module, davon 26 `live`, 3 `in-arbeit` (board, kalender, orte). Werte in [`katalog.json`](../katalog.json).
 
 ## Loslegen
 
@@ -28,7 +28,7 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). A
 | Module: Seiten | inhalte, medien, upload, virenscan, web-kit, studio, suche | [Specs](kernel/module/) |
 | Module: Kontakt | kontakt, newsletter, support, benachrichtigungen, chat | [Specs](kernel/module/) |
 | Module: Geld | zahlung, rechnungen, guthaben, katalog, mitglieder, belege | [Specs](kernel/module/) |
-| Module: Termine | termine, kalender (beide `in-arbeit`) | [Specs](kernel/module/) |
+| Module: Termine | termine (`live`), kalender (`in-arbeit`) | [Specs](kernel/module/) |
 | Module: Community | profil, moderation, board, matching, orgs, orte, spiele | [Specs](kernel/module/) |
 | Module: KI | llm, wissen (belege nutzt ebenfalls ein lokales Modell) | [wissen](kernel/module/wissen.md) |
 | `skeletons/` | Alte Stacks S2 (Vite + Nest), S3 Shop, S4 Community; werden nach der Umstellung gelöscht. | [u04](kernel/umstellung/u04-s1-aufraeumen.md) |

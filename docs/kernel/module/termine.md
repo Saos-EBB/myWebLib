@@ -1,6 +1,6 @@
 # Modul `termine`
 
-Gruppe: Arbeit und Automatisierung · A3 · Status in Arbeit
+Gruppe: Arbeit und Automatisierung · A3 · Status live
 
 Terminbuchung für Praxis, Salon, Werkstatt: freie Slots aus Öffnungszeiten, Buchung ohne Konto, Warteliste, Erinnerung, No-Show-Zähler. Das Modul `kalender` bleibt unverändert (persönliche Kalender); `termine` ist die öffentliche Buchung.
 
@@ -42,3 +42,5 @@ Felder und Routen: `module/termine/AGENTS.md`.
 | termin | name, email, nutzer_id | Terminbuchung | 365 Tage (Löschjob nicht gebaut) |
 | warteliste | name, email, nutzer_id | Warteliste | 365 Tage (Löschjob nicht gebaut) |
 | no_show | email | Zähler | 365 Tage (Löschjob nicht gebaut) |
+
+Gebaut (F-termine): Seiten `/termine`, `/termine/storno|angebot|bestaetigen` (öffentlich, POST erst beim Klick), Admin `/admin/termine` (Anwesenheit), Leserouten `GET /api/termine/ressourcen` und `GET /api/termine/verwaltung`. Siehe `module/termine/AGENTS.md`.

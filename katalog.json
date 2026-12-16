@@ -377,7 +377,7 @@
     "name": "termine",
     "beschreibung": "Terminbuchung mit Warteliste, Erinnerung und No-Show-Zähler.",
     "abhaengigkeiten": [],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
       "ramMb": 5,
       "cpuKerne": 0,

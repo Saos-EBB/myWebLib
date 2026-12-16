@@ -35,7 +35,7 @@ export const TermineConfig = z.object({
   tokenTage: z.number().int().min(1).max(365).default(30),
   /** Für Links in Mails, z. B. https://praxis.example. Ohne: relative Pfade im Text (nur für Tests/Entwicklung). */
   basisUrl: z.url().optional(),
-  /** Drosselung der öffentlichen POST-Routen je IP. */
+  /** Drosselung der öffentlichen Routen je IP (POST und GET slots/ressourcen). */
   rate: z.object({ max: z.number().int().min(1).max(10_000).default(60), fensterSek: z.number().int().min(1).max(86_400).default(600) }).strict().prefault({}),
   ressourcen: z.array(Ressource).min(1).max(100).refine((r) => new Set(r.map((x) => x.id)).size === r.length, "doppelte Ressourcen-ID"),
 }).strict();
@@ -183,13 +183,13 @@ export default defineModul({
   name: "termine",
   version: "0.1.0",
   zweck: "Terminbuchung mit Warteliste, Erinnerung und No-Show-Zähler.",
-  status: "in-arbeit",
+  status: "live",
   bedarf: { ramMb: 5, cpuKerne: 0, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: [],
   config: TermineConfig,
   rechte: ["termine.verwalten"],
   migrationen: join(__dirname, "../sql"),
-  ui: {},
+  ui: { seiten: "./ui/seiten", admin: "./ui/admin", navigation: [{ label: "Termin buchen", pfad: "/termine" }] },
   daten: [
     { tabelle: "termin", personenbezug: ["name", "email", "nutzer_id"], zweck: "Terminbuchung", aufbewahrung: { tage: 365 } },
     { tabelle: "warteliste", personenbezug: ["name", "email", "nutzer_id"], zweck: "Warteliste für freiwerdende Termine", aufbewahrung: { tage: 365 } },
@@ -319,6 +319,28 @@ export default defineModul({
     {
       methode: "GET", pfad: "/api/termine/slots", oeffentlich: true, rate, query: SlotsQuery,
       handler: async ({ query }) => freieSlots(ctx, query.ressource, query.von, query.bis),
+    },
+    {
+      // Für das Buchungsformular: nur Namen, keine DB, keine Personendaten.
+      methode: "GET", pfad: "/api/termine/ressourcen", oeffentlich: true, rate,
+      handler: async () => ctx.config.ressourcen.map((r) => ({ id: r.id, name: r.name })),
+    },
+    {
+      // Liste für die Verwaltung (Anwesenheit braucht die Termin-ID). `noShow` = Zähler der Adresse.
+      methode: "GET", pfad: "/api/termine/verwaltung", recht: "termine.verwalten", query: SlotsQuery,
+      handler: async ({ query }) => {
+        ressource(ctx, query.ressource);
+        const { rows } = await db(ctx).tx(null, (c) => c.query<{ id: string; ressource_id: string; beginn: Date; ende: Date; status: string; name: string; email: string; bestaetigt: boolean; anzahl: number | null }>(
+          `SELECT t.id, t.ressource_id, lower(t.zeitraum) AS beginn, upper(t.zeitraum) AS ende, t.status, t.name, t.email,
+                  t.teilnahme_bestaetigt IS NOT NULL AS bestaetigt, n.anzahl
+             FROM termin t LEFT JOIN no_show n ON n.email = lower(t.email)
+            WHERE t.ressource_id = $1 AND t.zeitraum && tstzrange($2, $3)
+            ORDER BY lower(t.zeitraum), t.id`, [query.ressource, query.von, query.bis]));
+        return rows.map((r) => ({
+          id: r.id, ressourceId: r.ressource_id, beginn: r.beginn.toISOString(), ende: r.ende.toISOString(), status: r.status,
+          name: r.name, email: r.email, teilnahmeBestaetigt: r.bestaetigt, noShow: r.anzahl ?? 0,
+        }));
+      },
     },
     {
       methode: "POST", pfad: "/api/termine/buchung", oeffentlich: true, rate,

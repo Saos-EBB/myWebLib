@@ -32,6 +32,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`automation`](module/automation.md) | Arbeit und Automatisierung | 2 | `llm` | – | `automation.eingestuft`, `automation.aktion` | `mail-eingang.eingegangen`, `kontakt.anfrage_eingegangen` |
 | [`mail-eingang`](module/mail-eingang.md) | Arbeit und Automatisierung | 3 | `automation` | – | `mail-eingang.eingegangen`, `mail-eingang.entwurf_erstellt` | `automation.aktion` |
 | [`kalender`](module/kalender.md) | Arbeit und Automatisierung | 1 | – | – | `kalender.termin_angelegt`, `kalender.erinnerung` | `automation.aktion` |
+| [`termine`](module/termine.md) | Arbeit und Automatisierung | 1 | – | – | – | – |
 | [`auftraege`](module/auftraege.md) | Arbeit und Automatisierung | 3 | `automation` | `kalender` | `auftraege.zugewiesen`, `auftraege.abgeschlossen`, `auftraege.engpass` | `automation.eingestuft` |
 | [`mitglieder`](module/mitglieder.md) | Arbeit und Automatisierung | 2 | `rechnungen` | – | – | – |
 | [`suche`](module/suche.md) | Arbeit und Automatisierung | 1 | – | – | – | `katalog.produkt_geaendert`, `inhalte.seite_geaendert`, `board.antwort` |
