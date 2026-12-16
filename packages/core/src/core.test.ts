@@ -223,7 +223,7 @@ test("s3-Kunde braucht nur slug, tier, name", () => {
   assert.throws(() => validateClient({ slug: "laden", tier: "s2", name: "Laden" }), /owner/);
 });
 
-test("s4-Kunde braucht nur slug, tier, name; Beispiele passen zu ihrer tenant.json", () => {
+test("s4-Kunde braucht nur slug, tier, name; Beispiele passen zu ihrer tenant.json (Kernel-Format, marke.name)", () => {
   assert.equal(validateClient({ slug: "verein", tier: "s4", name: "Verein" }).slug, "verein");
   assert.throws(() => validateClient({ slug: "verein", tier: "s4" }), /name/);
   assert.throws(() => validateClient({ slug: "verein", tier: "s5", name: "Verein" }), /tier/);
@@ -233,7 +233,7 @@ test("s4-Kunde braucht nur slug, tier, name; Beispiele passen zu ihrer tenant.js
     const c = loadClient(dir) as unknown as ShellClient;
     // smoke vergleicht den Namen aus GET /tenant mit client.json → beide müssen gleich sein
     assert.equal(c.tier, "s4");
-    assert.equal(c.name, tenant.brand.name);
+    assert.equal(c.name, tenant.marke.name);
     assert.equal(tenant.slug, slug);
   }
 });

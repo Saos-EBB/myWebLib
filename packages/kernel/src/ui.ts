@@ -31,6 +31,8 @@ export interface UiAntwort {
   readonly rechte: readonly string[];
   /** f02: Layout aus tenant.json (`<modul>.<name>`), sonst fehlt das Feld und das Frontend nimmt sein Standard-Layout. */
   readonly layout?: string;
+  /** Offene Registrierung an (Config `konto.registrierung`): das Frontend zeigt dann die Seite „Registrieren“. */
+  readonly registrierung?: boolean;
 }
 
 const LAYOUT = /^([a-z][a-z0-9-]*)\.([a-z][a-z0-9-]*)$/;
@@ -46,7 +48,7 @@ export function pruefeLayout(layout: unknown, manifeste: readonly ModulManifest<
   return [];
 }
 
-export function erstelleUi(manifeste: readonly ModulManifest<any>[], nutzer: Nutzer | null, layout?: string): UiAntwort {
+export function erstelleUi(manifeste: readonly ModulManifest<any>[], nutzer: Nutzer | null, layout?: string, registrierung?: boolean): UiAntwort {
   const darf = (recht?: string) => recht === undefined || (nutzer?.rechte.has(recht) ?? false);
   return {
     module: manifeste.map((m) => ({
@@ -62,9 +64,10 @@ export function erstelleUi(manifeste: readonly ModulManifest<any>[], nutzer: Nut
     angemeldet: nutzer !== null,
     rechte: nutzer ? [...nutzer.rechte].sort() : [],
     ...(layout ? { layout } : {}),
+    ...(registrierung ? { registrierung } : {}),
   };
 }
 
-export function uiRoute(manifeste: readonly ModulManifest<any>[], layout?: string): Route {
-  return { methode: "GET", pfad: "/api/kernel/ui", oeffentlich: true, handler: (a) => erstelleUi(manifeste, a.nutzer, layout) };
+export function uiRoute(manifeste: readonly ModulManifest<any>[], layout?: string, registrierung?: boolean): Route {
+  return { methode: "GET", pfad: "/api/kernel/ui", oeffentlich: true, handler: (a) => erstelleUi(manifeste, a.nutzer, layout, registrierung) };
 }

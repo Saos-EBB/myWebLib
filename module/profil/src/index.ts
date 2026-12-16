@@ -144,7 +144,7 @@ export default defineModul({
   config: ProfilConfig,
   rechte: [MODERIEREN],
   migrationen: join(__dirname, "..", "sql"),
-  ui: { seiten: "./ui/seiten" },
+  ui: { seiten: "./ui/seiten", navigation: [{ label: "Profil", pfad: "/profil/bearbeiten" }] },
   events: {
     sendet: { "profil.geaendert": ProfilGeaendert },
     hoert: {

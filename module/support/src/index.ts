@@ -61,7 +61,7 @@ export default defineModul({
   config: SupportConfig,
   rechte: [BEARBEITEN],
   migrationen: join(__dirname, "..", "sql"),
-  ui: {},
+  ui: { seiten: "./ui/seiten", admin: "./ui/admin", navigation: [{ label: "Support", pfad: "/support" }] },
   mails: {
     antwort: {
       daten: AntwortMail,

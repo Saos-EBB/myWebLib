@@ -1,0 +1,7 @@
+/* Modul benachrichtigungen: Liste. Nur Tokens. */
+.neuigkeiten { display: grid; gap: var(--s3); max-width: 40rem; margin: var(--s5) auto; padding: 0 var(--gutter); font-family: var(--font-body); color: var(--text); }
+.neuigkeiten h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0; }
+.neuigkeiten-liste { list-style: none; padding: 0; display: grid; gap: var(--s2); }
+.neuigkeiten-neu .mylib-card { border-color: var(--accent); }
+.neuigkeiten-punkt { color: var(--accent); }
+.neuigkeiten-zaehler { margin: 0; color: var(--text-soft); }

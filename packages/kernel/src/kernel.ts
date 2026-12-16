@@ -276,7 +276,8 @@ export async function ladeKernel(opt: LadeOptionen): Promise<Kernel> {
     if (kernelPool) router.add(auditRoute(kernelPool));
     for (const r of einstellungen.routen()) router.add(r);
     // f01: aktive Module und Navigation fürs Frontend
-    router.add(uiRoute(geladen.map((g) => g.manifest), typeof tenant.layout === "string" ? tenant.layout : undefined));
+    router.add(uiRoute(geladen.map((g) => g.manifest), typeof tenant.layout === "string" ? tenant.layout : undefined,
+      (geladen.find((g) => g.manifest.name === KONTO)!.kontext as ModulKontext<KontoConfig>).config.registrierung));
     router.add(smokeRoute(() => fuehreSmokeAus(geladen)));
     router.add(themeRoute(theme));
     router.add(texteRoute(texte));

@@ -105,6 +105,8 @@ export interface UiDaten {
   readonly rechte: readonly string[];
   /** Layout aus tenant.json, `<modul>.<name>`. */
   readonly layout?: string;
+  /** Offene Registrierung (konto.registrierung). */
+  readonly registrierung?: boolean;
 }
 
 export const ladeUi = (api: Api, signal?: AbortSignal) => api<UiDaten>("/api/kernel/ui", { signal });

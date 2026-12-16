@@ -102,7 +102,7 @@ export default defineModul({
   config: ModerationConfig,
   rechte: [BEARBEITEN],
   migrationen: join(__dirname, "..", "sql"),
-  ui: {},
+  ui: { admin: "./ui/admin" },
   events: {
     sendet: { "moderation.gesperrt": Gesperrt, "moderation.entsperrt": Entsperrt },
     hoert: {

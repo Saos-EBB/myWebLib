@@ -63,6 +63,12 @@ Stand: f01 fertig (Router + Seiten aus Manifesten, Wächter + fetch-Wrapper, Nav
 - Ausnahme nur pro Zeile mit Grund: `/* token-lint: erlaubt <Grund> */`.
 - Modul-Ordner mit UI kommen später dazu: ihren Pfad an `lint:tokens` anhängen.
 
+## App für Kernel-Kunden (`app/`, U-s4)
+- Eine App für alle Mandanten: `app/main.tsx` lädt per `import.meta.glob("../../../module/*/ui/…")` die Seiten, Admin-Seiten, Blöcke und Layouts der Module, die `GET /api/kernel/ui` als aktiv meldet, dazu `kontoSeiten`/`kontoAdmin`, `kernelAdmin`, `ZustimmungsHinweis`, `<Toasts />`, Navigation (Gäste: Anmelden/Registrieren, Angemeldete: Konto, Verwaltung, Abmelden), Fußzeile mit Links auf `/dsgvo/impressum|datenschutz|agb`. `/` leitet auf den ersten Navigationseintrag, den die Besucherin sehen darf.
+- Mandant nur über `MYLIB_TENANT=<slug>` (`app/vite.config.ts`): Marke aus `clients/<slug>/tenant.json`, `logo.svg` und `favicon.png` aus dem Kundenordner (nur diese zwei Dateien), UI und CSS inaktiver Module kommen leer ins Bundle. `npm run app:build -w packages/web` → `app/dist/<slug>`, `npm run app:preview -w packages/web`. Proxy `/api`, `/medien`, `/dsgvo` an `KERNEL_PORT`. Kein Kundencode in `app/`.
+- Browser-Prüfung je Kunde: `app/e2e-kunde.mjs <slug>` (siehe `docs/starten.md`).
+- Altcha im Browser: `altchaNutzlast(api)` (`src/altcha.ts`) holt `/api/kernel/altcha`, löst die Aufgabe und liefert den Wert für den Header `X-Altcha`.
+
 ## Demo und E2E (`demo/`)
 - `demo/server.ts`: Kernel mit `blog`, `design` (aktiv) und `shop` (inaktiv), `DEMO_LAYOUT` wie `tenant.json` `layout`, Demo-Anmeldung per Cookie `demo=autor|chef|leser`. `demo/main.tsx`: App wie oben.
 - `npm run build -w packages/web && npm run demo:build -w packages/web && npm run e2e -w packages/web`: echter Kernel + `vite preview` + Chromium. Braucht ein installiertes `playwright` (keine Paket-Abhängigkeit).
@@ -85,7 +91,14 @@ Preact-Umstellung.
 
 ## Altcha-Löser (`src/altcha.ts`, U-s2)
 - `holeAltcha()` holt `GET /api/kernel/altcha`, löst SHA-256 per WebCrypto in Stücken (500 parallel, dann Pause) und gibt die Nutzlast für den Header `X-Altcha` zurück. `loeseAufgabe(aufgabe)` ist der reine Teil. Fehler `AltchaFehler` ohne Interna. Eigener Code, keine Abhängigkeit.
+- `altchaNutzlast(api, signal?)` (U-s4): dasselbe über eine `Api` aus `erstelleApi` (Support-Seiten); Fehler `AltchaFehler`.
 
 ## Anmeldeseite und Mandanten-App (`src/konto.tsx`, `src/app.tsx`, U-s2)
 - `AnmeldeSeite` (`/konto/anmelden`): E-Mail und Passwort, bei aktivem zweiten Faktor der Code (`/api/konto/anmelden/zweiter-faktor` mit dem Ticket). Danach `location.assign(zielNachAnmeldung(suche))`: `zurueck` nur als eigener Pfad (`sichererZurueck`), ohne Angabe `/admin`. Fehler ohne Hinweis, ob die Adresse existiert. Passkeys kommen mit `rpId`/`origin` der echten Domain.
 - `starteApp({ rahmen, quellen })`: ein Einstieg für alle Kernel-Kunden mit Modul-Seiten (Warenkorb, Kasse, Status, Verwaltung). `GET /api/kernel/ui` sagt, welche Module aktiv sind; geladen werden nur deren `ui.seiten`, `ui.admin` und `ui.bloecke`. Eigene Seiten: `/konto/anmelden`, `/admin`. Kopf, Fuß und Menü wie die Export-Seiten (`StandardLayout`), Anker der Startseite werden zu `/#anker`. Den Einstieg erzeugt `bin/kernel-export.mjs` (kein Modul-Import hier).
+
+## Konto-Seiten (`src/konto-seiten.tsx`, `css/konto.css`, U-s4)
+- Feste Seiten der App, wie `kernelAdmin` (kein Modul-UI): `ladeSeiten({ eigene: [...kontoSeiten, ...], festeAdmin: { kernel: kernelAdmin, konto: kontoAdmin } })`.
+- `/konto/anmelden` (E-Mail + Passwort, bei aktivem zweiten Faktor danach der Code; Ziel nur über `sichererZurueck`, danach Seite neu laden, damit `/api/kernel/ui` die Rechte kennt), `/konto/registrieren` (Formular nur, wenn `/api/kernel/ui` `registrierung: true` meldet; Antwort ist immer „Konto angelegt, wenn die Adresse gültig ist“), `/konto/abmelden`, `/konto/daten` (k06: Export anfordern und herunterladen, Einwilligungen, Konto löschen mit Passwort und Bestätigung).
+- Admin (Recht `konto.admin`): `/admin/konto/nutzer` (Suche, Rollen setzen, sperren/entsperren, jeweils mit Grund) und `/admin/konto/rollen` (anlegen/ändern/löschen, zeigt die vergebbaren Rechte). Der Kernel prüft alles (Owner-Regeln, unbekannte Rechte); die Seite zeigt nur seine Meldung.
+- Nicht gebaut: Passwort ändern/zurücksetzen, Zwei-Faktor- und Passkey-Verwaltung, Nutzer anlegen im Admin (API gibt es), Mail ändern.

@@ -32,6 +32,8 @@ export interface KontoOptionen {
 export const KontoConfig = z.object({
   /** Offene Registrierung. Aus: Konten legt nur der Owner an (Admin, Schritt 5). */
   registrierung: z.boolean().default(false),
+  /** Rollen, die ein neu registriertes Konto bekommt (leer = keine). Die Rolle selbst legt der Owner an; unbekannte Rolle → Warnung, Konto ohne Rolle. */
+  standardRollen: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   /** Neue Passwörter gegen Pwned Passwords prüfen (nur 5 Zeichen des SHA-1 gehen raus). */
   hibp: z.boolean().default(true),
   sitzungTage: z.number().int().min(1).max(90).default(14),
@@ -253,7 +255,14 @@ export function kontoModul(opt: KontoOptionen) {
           const r = await c.query<{ id: string }>(
             "INSERT INTO nutzer (email, name, passwort) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING RETURNING id",
             [body.email, body.name, hash]);
-          if (r.rows[0]) await ctx.events.senden(c, "konto.angelegt", { id: r.rows[0].id });
+          if (r.rows[0]) {
+            if (ctx.config.standardRollen.length) {
+              const ok = (await c.query<{ name: string }>("SELECT name FROM rollen WHERE name = ANY ($1)", [ctx.config.standardRollen])).rows.map((x) => x.name);
+              for (const rolle of ctx.config.standardRollen) if (!ok.includes(rolle)) ctx.log("warn", "Standardrolle unbekannt, Konto ohne Rolle", { rolle });
+              if (ok.length) await c.query("INSERT INTO nutzer_rollen (nutzer_id, rolle) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING", [r.rows[0].id, ok]);
+            }
+            await ctx.events.senden(c, "konto.angelegt", { id: r.rows[0].id });
+          }
         });
         // Gleiche Antwort, ob neu oder schon da (Reusable registrierung-ohne-konto-enumeration).
         return new Antwort(202, REGISTRIERT);

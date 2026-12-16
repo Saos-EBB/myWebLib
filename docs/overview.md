@@ -51,7 +51,7 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). A
 - **mail-eingang:** der Smoke öffnet das Postfach, ohne erreichbaren IMAP-Server ist er rot (im Messlauf 503); Antworten gehen von `KERNEL_MAIL_VON`, ohne Threading. → [N-mail-eingang](plan/status/N-mail-eingang.md), [Messung](plan/messung.md)
 - **Saos-Werte bleiben `null`** (Preise, Schwellen, Fristen, Bankformate), nie erfinden. → [Entscheidungen](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
 - **CI läuft nicht** (Actions-Abrechnung): geprüft wird lokal, Beleg im PR. → [Ziel](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
-- **Kunden laufen heute noch über die Skelette;** `clients/kiez` und `campus-match` haben das alte `tenant.json`-Format und starten nicht mit `kernel-start`. → [starten](starten.md#4-starten)
+- **Kunden laufen teils noch über die Skelette;** `clients/kiez` und `campus-match` laufen seit U-s4 auf dem Kernel (`kernel-start`, App `packages/web/app`, Datenumzug `bin/umzug-s4.mjs`). → [starten](starten.md#s4-kunden-kiez-und-campus-match-auf-dem-kernel-u-s4)
 - **`packages/mail` ist abgelöst:** neue Module nutzen `ctx.mail`. → [mail](../packages/mail/AGENTS.md)
 - **Lizenzen:** nur MIT, Apache-2.0, BSD, ISC; Copyleft nur nach Rückfrage. → [Regeln](../AGENTS.md#grundregeln)
 

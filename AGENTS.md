@@ -32,13 +32,15 @@ Die Umstellung eines alten S2-Kunden (client.json → Kernel) macht `bin/s2-umst
 2. `clients/<slug>/site.json` (Name, Rechtliches, Sprache, Hell/Dunkel, Design `theme`, Texte `texts`), Logo und Favicon ersetzen, `about.json` und Bilder in `public/`, `client.json → name` gleich setzen. Ohne `theme`/`texts` ist der Shop neutral; Felder: `skeletons/s3-shop/AGENTS.md`
 3. `node bin/mylib.mjs up <slug>`, `mylib admin <slug> <mail>`, `mylib smoke <slug>`. Produkte pflegt die Inhaberin in der Verwaltung.
 
-## Ablauf neuer Kunde (S4, Community, alt, bis zur Umstellung)
-1. `node bin/mylib.mjs new <slug> --from kiez --port <frei>`
-2. `clients/<slug>/tenant.json` (Marke, Farben, Layout, Sprachen, Tier, Module, Impressum; Felder in `skeletons/s4-community/docs/tenants.md`), Logo und Favicon, `client.json → name` = `brand.name`
-3. `node bin/mylib.mjs up <slug>`, sofort `mylib admin <slug> <mail>` (`/setup` verlangt `SETUP_TOKEN` aus der `.env`, `mylib admin` schickt ihn mit), `mylib smoke <slug>`
+## Ablauf neuer Kunde (S4, Community, auf dem Kernel)
+`clients/kiez` und `clients/campus-match` laufen seit U-s4 nur über Kernel + Module (`bin/kernel-start.mjs`, App `packages/web/app`); das Skelett `skeletons/s4-community` bleibt bis U-loeschen liegen, wird aber nicht mehr gebraucht.
+1. Neuer Kunde von Hand: `clients/<slug>/` mit `client.json`, `tenant.json` im Kernel-Format (`marke`, `theme` mit `tokens`/`dunkel`/`standardLook`, `sprachen`, `module`; Beispiel `clients/kiez/tenant.json`), `logo.svg`, `favicon.png`.
+2. Eigene Postgres-DB mit PostGIS (Modul `orte`), Umgebung wie in `docs/starten.md`, `node bin/kernel-start.mjs --tenant <slug>`, ersten Owner per `POST /api/konto/setup` anlegen.
+3. App: `MYLIB_TENANT=<slug> npm run app:build -w packages/web`, ausliefern `packages/web/app/dist/<slug>`. `npm run smoke -- --tenant <slug> --module bin/kernel-module.mjs` muss grün sein.
+4. Daten aus einem alten S4-Stack: `node bin/umzug-s4.mjs` (siehe `docs/starten.md`, echte Daten nur mit Saos' OK).
 
 ## Prüfen
-- `npm test` (core, payment, Kernel, Module, bin-Tests zu `messen`, Export und CLI für Kernel-Kunden), `npm run typecheck`. Hardwarebedarf der Module: `npm run messen` (trägt `bedarf` in die Manifeste ein, danach `npm run katalog`), Ollama-Modelle: `npm run messen:modelle`
+- `npm test` (core, payment, Kernel, Module, bin-Tests zu `messen`, Export und CLI für Kernel-Kunden, `umzug-s4`), `npm run typecheck`. Hardwarebedarf der Module: `npm run messen` (trägt `bedarf` in die Manifeste ein, danach `npm run katalog`), Ollama-Modelle: `npm run messen:modelle`
 - Smoke-Test gegen den laufenden Stack (s. o.)
 - CI (`.github/workflows/ci.yml`) macht dasselbe bei Push/PR auf `main`: lib (typecheck, test, S2-Build je S1- und S2-Kunde), s2-smoke (`halde`, Postgres, `vite preview` mit `.github/ci/s2-preview.config.ts`), s3 (Backend `jest` + typecheck + lint + Integrationstest gegen Postgres, Frontend `tsc` + lint + test), s4 (Backend `jest` + typecheck über `tsconfig.build.json` + Integrationstests gegen PostGIS, Frontend `tsc`; Lint beider läuft als nicht-blockierender Bericht, da noch offene Meldungen). Alte S1-/S2-Kunden mit `client.json` werden automatisch mitgebaut. Kernel-Kunden (`tenant.json`, ohne `client.json`) baut diese Schleife nicht; für sie prüft nur die smoke-Matrix die Konfiguration, ihren Static Export baut die CI nicht (offen, siehe `docs/plan/status/U-s1.md`).
 

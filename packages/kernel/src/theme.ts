@@ -51,6 +51,8 @@ const bekannt = (namen: readonly string[]) => z.record(z.string(), Wert).superRe
 });
 
 export const ThemeSchema = z.object({
+  /** Look ohne Wahl der Besucherin: `hell` (Standard) oder `dunkel`. `dunkel` gilt für :root, bis `data-look="hell"` umschaltet (bewusst kein `prefers-color-scheme`-Umschalter). */
+  standardLook: z.enum(["hell", "dunkel"]).optional(),
   tokens: bekannt(ALLE_NAMEN).optional(),
   dunkel: bekannt(FARBNAMEN).optional(),
   /** Selbst gehostete Schriften (keine Google-Fonts-Anfrage, DSGVO). Datei liegt im Frontend unter /fonts/. */
@@ -86,14 +88,17 @@ export function baueTheme(t: Theme = {}): ThemeErgebnis {
   const hellFarben = Object.fromEntries(FARBNAMEN.map((f) => [f, hell[f]!]));
   const fonts = (t.schriften ?? []).map((s) =>
     `@font-face{font-family:"${s.familie}";src:url("${s.datei}") format("woff2");font-weight:${s.gewicht ?? "400"};font-style:${s.stil ?? "normal"};font-display:swap}`);
-  const css = [
-    ...fonts,
-    block(":root", allgemein),
-    block(':root,:root[data-look="hell"]', hellFarben),
-    `@media (prefers-color-scheme:dark){${block(':root:not([data-look="hell"])', dunkelFarben)}}`,
-    block(':root[data-look="dunkel"]', dunkelFarben),
-    "",
-  ].join("\n");
+  const farbBloecke = t.standardLook === "dunkel"
+    ? [
+      block(':root,:root[data-look="dunkel"]', dunkelFarben),
+      block(':root[data-look="hell"]', hellFarben),
+    ]
+    : [
+      block(':root,:root[data-look="hell"]', hellFarben),
+      `@media (prefers-color-scheme:dark){${block(':root:not([data-look="hell"])', dunkelFarben)}}`,
+      block(':root[data-look="dunkel"]', dunkelFarben),
+    ];
+  const css = [...fonts, block(":root", allgemein), ...farbBloecke, ""].join("\n");
   const etag = `"${createHash("sha256").update(css).digest("base64url").slice(0, 22)}"`;
   return { hell, dunkel: { ...hell, ...dunkelFarben }, css, etag };
 }

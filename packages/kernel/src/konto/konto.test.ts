@@ -623,3 +623,37 @@ describe("Admin: Nutzer, Rollen, Sperren, Drossel gegen Postgres", { skip }, () 
     }
   });
 });
+
+describe("Standardrollen bei Registrierung (U-s4)", { skip }, () => {
+  const DB2 = "kernel_konto_standardrollen";
+  test("bekannte Rolle wird vergeben, unbekannte → Warnung und keine Rolle; ohne Feld wie bisher", async () => {
+    const t2 = await testDb(DB2, ["konto"]);
+    const warnungen: string[] = [];
+    const starte = async (konto: Record<string, unknown>) => {
+      const k2 = await ladeKernel({
+        manifeste: [], db: t2.db, log: (s, n, d) => { if (s === "warn") warnungen.push(`${n} ${JSON.stringify(d ?? {})}`); },
+        tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000, ...konto } } },
+      });
+      const h = erstelleHost({ router: k2.router, log: () => {} });
+      const u = `http://127.0.0.1:${(await h.starten(0)).port}`;
+      const reg = (email: string) => fetch(`${u}/api/konto/registrieren`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, passwort: "langes-passwort-1" }),
+      });
+      return { reg, ende: async () => { await h.stoppen(); await k2.stoppen(); } };
+    };
+    try {
+      const a = await starte({ standardRollen: ["mitglied", "gibtsnicht"] });
+      await admin("INSERT INTO konto.rollen (name, rechte) VALUES ('mitglied', '{}')", DB2);
+      assert.equal((await a.reg("neu@example.at")).status, 202);
+      await a.ende();
+      const r = await admin("SELECT nr.rolle FROM konto.nutzer n LEFT JOIN konto.nutzer_rollen nr ON nr.nutzer_id = n.id WHERE n.email = 'neu@example.at'", DB2);
+      assert.deepEqual(r.rows.map((x) => x.rolle), ["mitglied"]);
+      assert.ok(warnungen.some((w) => w.includes("Standardrolle unbekannt") && w.includes("gibtsnicht")));
+      const b = await starte({});
+      assert.equal((await b.reg("ohne@example.at")).status, 202);
+      await b.ende();
+      const o = await admin("SELECT count(*)::int AS n FROM konto.nutzer_rollen nr JOIN konto.nutzer n ON n.id = nr.nutzer_id WHERE n.email = 'ohne@example.at'", DB2);
+      assert.equal(o.rows[0].n, 0);
+    } finally { await t2.abraeumen(); }
+  });
+});

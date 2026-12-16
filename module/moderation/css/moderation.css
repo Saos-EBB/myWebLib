@@ -1,0 +1,6 @@
+/* Modul moderation: Verwaltung. Nur Tokens. */
+.moderation-admin { display: grid; gap: var(--s3); max-width: 44rem; margin: var(--s5) auto; padding: 0 var(--gutter); font-family: var(--font-body); color: var(--text); }
+.moderation-admin h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0; }
+.moderation-liste { list-style: none; padding: 0; display: grid; gap: var(--s3); }
+.moderation-text { white-space: pre-wrap; }
+.moderation-aktionen { display: flex; gap: var(--s2); flex-wrap: wrap; }

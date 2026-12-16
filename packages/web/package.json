@@ -14,11 +14,13 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p demo/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p demo/tsconfig.json && tsc -p app/tsconfig.json",
     "test": "node --test \"dist/**/*.test.js\" && npm run lint:tokens",
     "demo:build": "vite build -c demo/vite.config.ts",
     "e2e": "node demo/e2e.ts",
-    "lint:tokens": "node dist/token-lint-cli.js src css demo"
+    "lint:tokens": "node dist/token-lint-cli.js src css demo app",
+    "app:build": "vite build -c app/vite.config.ts",
+    "app:preview": "vite preview -c app/vite.config.ts"
   },
   "dependencies": {
     "@preact/signals-core": "1.14.5",

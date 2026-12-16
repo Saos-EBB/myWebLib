@@ -16,3 +16,8 @@ Stand: Schritt 1 (Meldungen), Schritt 2 (Sperren, Auto-Sperre). Schritt 3 (Wortf
 - `POST /api/moderation/sperre { userId, grund, stunden? }` ersetzt eine laufende Sperre, `POST /api/moderation/sperre/:userId/aufheben { grund }`, `GET /api/moderation/sperren` (aktive). Sich selbst sperren 400.
 - Audit (k07, `ctx.audit.log` in derselben tx): `meldung_erledigt`/`meldung_verworfen`, `gesperrt` (Grund, `details.bis`, `details.automatisch`; bei der Auto-Sperre ist der Akteur die meldende Person), `entsperrt` (Grund).
 - Auto-Sperre (`config.autoSperre = { schwelle, stunden=72 }`, ohne Angabe aus): bei einer neuen Meldung, wenn verschiedene Melder mit offener Meldung ≥ schwelle und keine Sperre läuft; in derselben Transaktion, Advisory-Lock je Person. Kein Job nötig. Grenze: Alter/Bestätigung der Melder-Konten und Rolle der gemeldeten Person (Owner) kann das Modul nicht sehen (liegt in `konto`).
+
+## UI (U-s4)
+- `ui/admin.tsx` (Recht `moderation.bearbeiten`): `/admin/moderation` (offene Meldungen mit Grund, Text, Quelle, Zahl offener Meldungen gegen dieselbe Person, Link auf Brett-Inhalte; „Erledigt“/„Verwerfen“ mit Notiz) und `/admin/moderation/sperren` (aktive Sperren, aufheben mit Grund, Person per Nutzer-ID sperren, Stunden leer = bis zur Aufhebung).
+- `css/moderation.css`, nur Tokens. Das Melden selbst bauen die Module mit Inhalt (board, chat).
+- Nicht gebaut: Suche/Filter nach Person oder Status, abgeschlossene Meldungen ansehen, Namen statt Nutzer-ID (das Modul kennt keine Namen), Strikes.

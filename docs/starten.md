@@ -51,7 +51,7 @@ node bin/kernel-start.mjs --tenant docs/kernel/beispiele/halde.json
 # → Kernel läuft auf http://127.0.0.1:8790 mit: konto, dsgvo, inhalte, kontakt, medien, newsletter, web-kit, zahlung
 ```
 
-- `--tenant <slug>` heißt `clients/<slug>/tenant.json`, sonst Pfad zur Datei. Die heutigen `clients/kiez|campus-match/tenant.json` sind noch das alte S4-Format (`modules`) und starten nicht.
+- `--tenant <slug>` heißt `clients/<slug>/tenant.json`, sonst Pfad zur Datei. `clients/kiez` und `clients/campus-match` sind seit U-s4 Kernel-Kunden (siehe „S4-Kunden: App und Datenumzug“).
 - `--ohne-db` startet ohne Postgres (nur Config prüfen, Ablaufplan, UI-Liste).
 - Stoppen mit Strg+C. Neustart auf derselben DB ist normal, Migrationen laufen nur einmal.
 - Startet ein Modul nicht, listet der Kernel alle Fehler und beendet sich mit Exit 2, z. B. `tenant.json module.kontakt: empfaenger: … expected string`.
@@ -102,19 +102,31 @@ Später anmelden: `POST /api/konto/anmelden` mit `{ email, passwort }`.
 
 ## Frontend
 
-Es gibt noch keine echte App, nur die Demo in `packages/web/demo`:
+Es gibt eine App für Kernel-Kunden: `packages/web/app/` (Vite + React). Sie lädt die Seiten, Admin-Seiten, Blöcke und Layouts aller aktiven Module (`module/*/ui`, Liste aus `GET /api/kernel/ui`), dazu die festen Konto-Seiten (`/konto/anmelden`, `/konto/registrieren`, `/konto/daten`, `/admin/konto/…`) und die Kernel-Admin-Seiten. Der Mandant kommt nur über `MYLIB_TENANT=<slug>`: Marke aus `clients/<slug>/tenant.json`, Logo und Favicon aus `clients/<slug>/logo.svg` und `favicon.png`. UI und CSS inaktiver Module kommen leer ins Bundle.
 
 ```sh
-npm run build -w packages/web && npm run demo:build -w packages/web
-cd packages/web && node ../../node_modules/vite/bin/vite.js preview -c demo/vite.config.ts --port 4790
+MYLIB_TENANT=kiez npm run app:build -w packages/web        # Ausgabe packages/web/app/dist/kiez
+cd packages/web && MYLIB_TENANT=kiez node ../../node_modules/vite/bin/vite.js preview -c app/vite.config.ts --port 4801
 ```
 
-Vite leitet `/api` an `127.0.0.1:$KERNEL_PORT` weiter. Mit dem echten Kernel dahinter laufen die Kernel-Admin-Seiten (`/admin/kernel/ablaufplan`, `…/einstellungen`, `…/audit`), geprüft mit Chromium. Ohne echten Kernel: `node packages/web/demo/server.ts` (Demo-Module blog/design/shop, Login per Cookie `demo=chef`).
+Vite leitet `/api`, `/medien` und `/dsgvo` an `127.0.0.1:$KERNEL_PORT` weiter; im Betrieb macht das Caddy. Der Kernel schreibt nur von Seiten, die in `KERNEL_ORIGINS` stehen (z. B. `http://localhost:4801`). Zusätzlich gibt es die Demo in `packages/web/demo` (Blog/Design/Shop-Beispielmodule, `npm run demo:build -w packages/web`).
+
+## S4-Kunden: kiez und campus-match auf dem Kernel (U-s4)
+
+`clients/kiez` und `clients/campus-match` laufen nur noch über Kernel + Module. Start wie oben (`node bin/kernel-start.mjs --tenant kiez`), Postgres mit PostGIS (Modul `orte`: `module/orte/sql/superuser.sql` einmal als Superuser) und `KERNEL_ALTCHA_SCHLUESSEL` (Modul `support`). Die Medien liegen unter `clients/<slug>/daten/medien` (nicht im Git). Ersten Owner anlegen wie oben; neue Mitglieder registrieren sich selbst (`konto.registrierung`) und bekommen die Rolle `mitglied` (`standardRollen`), die der Owner unter `/admin/konto/rollen` mit Rechten füllt (z. B. `medien.hochladen`).
+
+Module: beide `konto, profil, medien, benachrichtigungen, moderation, support, chat, orte`; kiez dazu `board`, campus-match dazu `matching`. Die Ortsdaten (`orte.datenquelle`) bleiben `null`, bis Saos die Quelle festlegt; ohne sie finden Umkreisfilter keinen Ort.
+
+**Datenumzug** (alte YourBrand-Datenbank → Module): `node bin/umzug-s4.mjs --tenant kiez --von <alte-DB-URL> [--demo-passwort <pw>]`. Voraussetzung: Kernel lief einmal mit der neuen `tenant.json`; `KERNEL_MODUL_URL` und `KERNEL_DB_MODULE_SECRET` wie beim Kernel, `S4_APP_ENCRYPTION_KEY` (der alte `APP_ENCRYPTION_KEY`) in der Umgebung. Die Quelle wird nur gelesen (`READ ONLY`). Alte UUIDs bleiben, ein zweiter Lauf ändert nichts. Der Bericht zeigt je Schritt gelesen, geschrieben und übersprungen (mit Grund), nie Mails, Namen oder Texte. Übernommen werden Konten (Mail entschlüsselt), Profile (Name, „Über mich“, Sichtbarkeit), Chats mit Nachrichten (Direktchats), Aushänge, Swipes und Treffer, Meldungen, Sperren, Support-Anfragen. Nicht übernommen: Medien (Bilder, Audio), Passwörter (bcrypt ist im Kernel nicht prüfbar, die Konten haben kein Passwort; es gibt noch kein „Passwort vergessen“), Kontaktanfragen, Blocks, Benachrichtigungen. `--demo-passwort` setzt für alle Konten dasselbe Passwort und ist nur für Demo-Kopien gedacht. Echte Daten (z. B. das Backup von kiez) nur mit Saos' Freigabe. Die Test-Demo-Datenbank bauen `bin/umzug-s4/alt-schema.sql` und `bin/umzug-s4/demo-alt.mjs`.
+
+**Browser-Prüfung** je Kunde: `packages/web/app/e2e-kunde.mjs <slug>` (Kernel + App laufen, `KERNEL_TEST_PG`, `PLAYWRIGHT_MODULE`). Er prüft Theme, Owner-Setup, Demo-Umzug mit Anmeldung eines Hero-Kontos, Registrieren, Profil mit Bild, Chat live, kiez: Aushang/Antwort/Benachrichtigung/Meldung im Admin, campus-match: Like → Treffer, Support-Ticket als Gast, DSGVO-Export, Nutzer-Admin.
 
 ## Was fehlt
 
 - ~~Keine echte Frontend-App, keine Login-Seite~~ (seit U-s2): `packages/web/src/app.tsx` (`starteApp`) und `konto.tsx` (`/konto/anmelden`). `bin/kernel-export.mjs` erzeugt bei `auslieferung: "kernel"` die App-Hülle `app.html`, Caddy liefert sie für `/bestellung/*`, `/konto/*`, `/zahlung/*`, `/admin*`. Die Demo unter `packages/web/demo` bleibt ein Beispiel.
 - ~~Kein Compose/Caddy für den Kernel~~ (seit U-s1 vorhanden): `packages/betrieb/kernel/` (Compose, Caddy, Dockerfile), `kernel-start.mjs --host 0.0.0.0` im Container, CLI `mylib up|smoke|deploy|admin <slug>` für Kunden mit `tenant.json` (`module`). Noch ohne SPA-App, ohne DB-Sicherung und ohne Rechtstexte in der DB.
+- **Passwort ändern oder zurücksetzen, Zwei-Faktor- und Passkey-Verwaltung** haben keine Seite (die API gibt es).
+- Eine Seite für den ersten Owner (`/setup`) gibt es nicht: `POST /api/konto/setup` mit dem Header `x-setup-token`.
 
 ## Kunden mit Kernel (U-s1)
 `node bin/mylib.mjs new <slug> --from pizzeria --port 8080`, `mylib check|up|smoke <slug>`; Static Export allein: `node bin/kernel-export.mjs --tenant <slug> --aus <ordner> [--url https://…]`. Ablauf in `AGENTS.md` (Abschnitt Kernel).

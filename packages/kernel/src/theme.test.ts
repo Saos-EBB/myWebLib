@@ -36,6 +36,20 @@ describe("Theme (k12)", () => {
     assert.deepEqual(kontrastWarnungen(baueTheme({ tokens: { bg: "#ffffff", muted: "#444444", tint: "#eeeeee" } })).filter((x) => /muted/.test(x)), []);
   });
 
+  test("standardLook dunkel: :root dunkel (auch bei hellem System), nur data-look hell schaltet um; ohne Feld unverändert", () => {
+    const d = baueTheme({ standardLook: "dunkel" });
+    assert.match(d.css, /^:root,:root\[data-look="dunkel"\]\{--bg:#121212;/m);
+    assert.doesNotMatch(d.css, /prefers-color-scheme/);
+    assert.match(d.css, /^:root\[data-look="hell"\]\{--bg:#f7f7f5;/m);
+    assert.equal(baueTheme({ standardLook: "hell" }).css, baueTheme().css);
+    assert.equal(baueTheme({}).etag, baueTheme().etag);
+  });
+
+  test("standardLook ungültig → Startfehler", async () => {
+    await assert.rejects(ladeKernel({ manifeste: [], log: () => {}, tenant: { module: {}, theme: { standardLook: "bunt" } } }),
+      (e: unknown) => e instanceof KernelStartFehler && /theme\.standardLook/.test(e.fehler.join("\n")));
+  });
+
   test("Mandant überschreibt; ohne dunkel bleibt seine Marke auch im Dunkel-Look; Schrift selbst gehostet", () => {
     const t = baueTheme({ tokens: { accent: "#c0392b", s3: "18px" }, schriften: [{ familie: "Inter", datei: "/fonts/inter.woff2", gewicht: "100 900" }] });
     assert.equal(t.hell.accent, "#c0392b");

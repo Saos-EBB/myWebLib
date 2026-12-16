@@ -14,6 +14,15 @@ const blog = m("blog", { rechte: ["blog.schreiben"], ui: { seiten: "./ui/seiten"
 const shop = m("shop", { ui: { seiten: "./ui/seiten", navigation: [{ label: "Shop", pfad: "/shop" }] } });
 
 describe("GET /api/kernel/ui", () => {
+  test("registrierung nur mit konto.registrierung", async () => {
+    for (const [cfg, erwartet] of [[{ registrierung: true }, true], [{}, undefined]] as const) {
+      const k = await ladeKernel({ manifeste: [], tenant: { module: { konto: cfg } }, log: () => {} });
+      const host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: async () => null });
+      const { port } = await host.starten(0);
+      try { assert.equal((await (await fetch(`http://127.0.0.1:${port}/api/kernel/ui`)).json()).registrierung, erwartet); } finally { await host.stoppen(); await k.stoppen(); }
+    }
+  });
+
   test("nur aktive Module, Navigation nach Recht, Rechte des Nutzers", async () => {
     const k = await ladeKernel({ manifeste: [blog, shop], tenant: { module: { blog: {} } }, log: () => {} });
     let nutzer: Nutzer | null = null;

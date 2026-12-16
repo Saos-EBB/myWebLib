@@ -12,7 +12,7 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - Den Host baut die App: `erstelleHost({ router: kernel.router, … })`.
 
 ## Konto (`src/konto/`, `db/konto/`, Handoff k05)
-- Gebaut als Modul `konto` (eigenes Schema und Rolle, Events `konto.angelegt`/`konto.geloescht`). `ladeKernel` lädt es immer und zuerst; ein fremdes Modul namens `konto` lädt nicht. Config optional unter `tenant.module.konto` (`registrierung` aus, `hibp` an, `sitzungTage` 14, `cookieUnsicher` aus). Module dürfen `konto` in `braucht` nennen.
+- Gebaut als Modul `konto` (eigenes Schema und Rolle, Events `konto.angelegt`/`konto.geloescht`). `ladeKernel` lädt es immer und zuerst; ein fremdes Modul namens `konto` lädt nicht. Config optional unter `tenant.module.konto` (`registrierung` aus, `standardRollen` leer: Rollen für neu registrierte Konten, unbekannte → Warnung und keine Rolle, `hibp` an, `sitzungTage` 14, `cookieUnsicher` aus). Module dürfen `konto` in `braucht` nennen.
 - Sitzung: Cookie `mylib_sitzung` (HttpOnly, SameSite=Lax, Secure) mit 32-Byte-Zufallstoken, in `konto.sitzungen` nur dessen SHA-256. Kein JWT: Abmelden wirkt sofort. Abgelaufene löscht der Job `sitzungen-aufraeumen` (03:17).
 - Host verdrahten: `erstelleHost({ router: kernel.router, authentifiziere: kernel.authentifiziere })`.
 - Passwort: scrypt N=2^15 aus `node:crypto`, Format `scrypt$N$salt$hash`. Unbekannte Mail rechnet einen Dummy-Hash (gleich schnell, gleiche Meldung). Registrierung: Hash zuerst, gleiche Antwort 202 für neu und vorhanden, HIBP fail-open mit 2 s Timeout.
@@ -128,7 +128,7 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 - SSRF-Schutz in `sendeWebhook`: nur http(s), keine Zugangsdaten in der URL, Ziel muss öffentlich sein (`istGesperrteIp`: privat, Loopback, Link-local/Cloud-Metadaten, CGNAT, Multicast, reserviert, IPv4 in IPv6 verpackt). Hostnamen prüft ein eigener `lookup` beim Verbinden; verbunden wird genau die geprüfte Adresse (kein DNS-Rebinding). 3xx = Fehler. `{ erlaubePrivat: true }` nur für Tests oder bewusst interne Ziele.
 
 ## Theme (`src/theme.ts`, Handoff k12)
-- `tenant.json` `theme`: `{ tokens?, dunkel?, schriften? }`. Namen ohne `--`, nur die aus `webLab/design/tokens.css` (Farben `bg text text-soft accent glow on-accent`, dazu Schrift, Größen, Abstände `s1–s7`, `gutter`, `max`, `line`). Unbekannter Name, `; { } < > \ @`, `url()` → Kernel startet nicht. `dunkel` nur Farben.
+- `tenant.json` `theme`: `{ standardLook?, tokens?, dunkel?, schriften? }`. `standardLook: "dunkel"` setzt die dunklen Werte auf `:root`, unabhängig vom System (`prefers-color-scheme` zählt dann nicht); nur `<html data-look="hell">` schaltet um. Standard `hell` (folgt dem System). Namen ohne `--`, nur die aus `webLab/design/tokens.css` (Farben `bg text text-soft accent glow on-accent`, dazu Schrift, Größen, Abstände `s1–s7`, `gutter`, `max`, `line`). Unbekannter Name, `; { } < > \ @`, `url()` → Kernel startet nicht. `dunkel` nur Farben.
 - Ohne `dunkel` behält der Dunkel-Look die Farben, die der Mandant hell gesetzt hat; der Rest kommt aus dem Standard-Dunkel.
 - `schriften: [{ familie, datei: "/fonts/x.woff2", gewicht?, stil? }]` → `@font-face` mit `font-display: swap`, nur selbst gehostet.
 - `GET /api/kernel/theme.css` (öffentlich, `Cache-Control: public, max-age=300`, ETag/304), `kernel.theme.css`. Ohne Flackern: per `<link>` im `<head>`, hell/dunkel über `prefers-color-scheme`, `<html data-look>` überschreibt, kein Skript nötig.

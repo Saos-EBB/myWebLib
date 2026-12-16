@@ -1,3 +1,5 @@
+import type { Api } from "./api.js";
+
 /**
  * Altcha-Löser für öffentliche Formulare (u01 Schritt 5): holt `GET /api/kernel/altcha`, sucht die Zahl mit
  * SHA-256(salt + zahl) = challenge per WebCrypto (in Stücken, der Browser bleibt bedienbar) und gibt die Nutzlast für den
@@ -53,4 +55,17 @@ export async function holeAltcha(opt: { abruf?: typeof fetch; signal?: AbortSign
   const a = (await r.json().catch(() => null)) as AltchaAufgabe | null;
   if (!a || typeof a.challenge !== "string" || typeof a.salt !== "string" || typeof a.signature !== "string") throw new AltchaFehler("Prüfung unlesbar");
   return loeseAufgabe(a, opt.signal ? { signal: opt.signal } : {});
+}
+
+/** Gleiche Aufgabe wie `AltchaAufgabe` (Name aus U-s4). */
+export type AltchaAufgabeDaten = AltchaAufgabe;
+
+/** Aufgabe über eine `Api` holen und lösen (U-s4, Support-Seiten): Wert für den Header `X-Altcha`. */
+export async function altchaNutzlast(api: Api, signal?: AbortSignal): Promise<string> {
+  const aufgabe = await api<AltchaAufgabe>("/api/kernel/altcha", { signal });
+  try {
+    return await loeseAufgabe(aufgabe, signal ? { signal } : {});
+  } catch {
+    throw new AltchaFehler("Prüfung konnte nicht gelöst werden");
+  }
 }

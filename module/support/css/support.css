@@ -1,0 +1,10 @@
+/* Modul support: Formular, Tickets, Verlauf. Nur Tokens. */
+.support-seite, .support-admin { display: grid; gap: var(--s3); max-width: 44rem; margin: var(--s5) auto; padding: 0 var(--gutter); font-family: var(--font-body); color: var(--text); }
+.support-seite h1, .support-admin h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0; }
+.support-form textarea, .support-seite textarea, .support-seite select, .support-admin select { font: inherit; font-size: var(--fs-body); padding: var(--s2) var(--s3); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--s1); }
+.support-liste, .support-verlauf { list-style: none; padding: 0; display: grid; gap: var(--s2); }
+.support-status { font-size: var(--fs-small); padding: var(--s1) var(--s2); border: 1px solid var(--line); border-radius: var(--s1); color: var(--text-soft); }
+.support-status--offen { color: var(--accent); border-color: var(--accent); }
+.support-text { white-space: pre-wrap; margin: var(--s2) 0 0; }
+.support-aktionen { display: flex; gap: var(--s2); }
+.support-link { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; min-height: 44px; }

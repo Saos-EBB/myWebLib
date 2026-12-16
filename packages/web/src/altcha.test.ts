@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { z } from "zod";
 import { Altcha, erstelleHost, ladeKernel, type ModulManifest } from "@mylib/kernel";
-import { AltchaFehler, holeAltcha, loeseAufgabe } from "./altcha.js";
+import { AltchaFehler, altchaNutzlast, holeAltcha, loeseAufgabe } from "./altcha.js";
+import type { Api } from "./api.js";
 
 const SCHLUESSEL = "k".repeat(40);
 
@@ -47,5 +48,13 @@ describe("Altcha-Löser (u01 Schritt 5)", () => {
     const ab = new AbortController();
     ab.abort();
     await assert.rejects(loeseAufgabe({ algorithm: "SHA-256", challenge: "0".repeat(64), maxnumber: 5000, salt: "s", signature: "x" }, { signal: ab.signal }), /abgebrochen/);
+  });
+
+  test("altchaNutzlast holt die Aufgabe über die API; kaputte Aufgabe → Fehler (U-s4)", async () => {
+    const k = new Altcha({ schluessel: "y".repeat(40), maxZahl: 500 });
+    const api = (async (pfad: string) => { assert.equal(pfad, "/api/kernel/altcha"); return k.aufgabe(); }) as unknown as Api;
+    assert.equal(k.pruefe(await altchaNutzlast(api)), true);
+    const kaputt = (async () => ({ algorithm: "SHA-256", challenge: "00", maxnumber: 5, salt: "s", signature: "x" })) as unknown as Api;
+    await assert.rejects(altchaNutzlast(kaputt), (e: Error) => e instanceof AltchaFehler && /nicht gelöst/.test(e.message));
   });
 });

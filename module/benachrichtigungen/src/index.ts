@@ -78,7 +78,7 @@ export default defineModul({
   config: BenachrichtigungenConfig,
   rechte: [],
   migrationen: join(__dirname, "..", "sql"),
-  ui: {},
+  ui: { seiten: "./ui/seiten", navigation: [{ label: "Neuigkeiten", pfad: "/benachrichtigungen" }] },
   events: {
     hoert: {
       ...Object.fromEntries(NAMEN.map((n) => [n, hoerer(n)])),

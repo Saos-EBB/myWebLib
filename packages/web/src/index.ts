@@ -12,6 +12,7 @@ export { ladeLayouts, StandardLayout, waehleLayout, type FussDaten, type KopfDat
 export { AuditSeite, EinstellungenSeite, auditQuery, feldArt, wertAusEingabe, type AuditEintrag, type AuditFilter, type EinstellungsFeld, type EinstellungsModul, type FeldArt } from "./kernel-admin.js";
 export { alarmText, hoereAlarme, verbindeEchtzeit, type EchtzeitHoerer, type EchtzeitVerbindung, type Quelle } from "./echtzeit.js";
 export { ZustimmungsHinweis, type OffeneZustimmung } from "./zustimmung.js";
-export { AltchaFehler, holeAltcha, loeseAufgabe, type AltchaAufgabe } from "./altcha.js";
+export { AltchaFehler, altchaNutzlast, holeAltcha, loeseAufgabe, type AltchaAufgabe, type AltchaAufgabeDaten } from "./altcha.js";
 export { AnmeldeSeite, meldeAn, pruefeCode, zielNachAnmeldung } from "./konto.js";
 export { navigationFuerApp, starteApp, type AppOptionen, type RahmenAngaben } from "./app.js";
+export { AbmeldenSeite, AnmeldenSeite, DatenSeite, NutzerAdminSeite, RegistrierenSeite, RollenAdminSeite, kontoAdmin, kontoSeiten, listeAusText, type EinwilligungEintrag, type ExportEintrag, type NutzerEintrag, type RolleEintrag } from "./konto-seiten.js";
