@@ -2,7 +2,7 @@
 
 Schwarzes Brett: Beiträge und Antworten. Handoff: `docs/kernel/module/board.md`, Status: `docs/plan/status/N-board.md`.
 
-Stand: Schritte 1 und 2 (Manifest, Tabellen, Routen, Snapshots, Melden) und Seiten gebaut. Offen: `orte` (Port `orte.im_umkreis` noch nicht eingebunden), `messen` und `katalog`, Status steht noch auf `in-arbeit`.
+Stand: Schritte 1 und 2 (Manifest, Tabellen, Routen, Snapshots, Melden) und Seiten gebaut. Offen: `orte` (Port `orte.im_umkreis` noch nicht eingebunden), darum Status weiter `in-arbeit`; `bedarf` gemessen (2026-12-16).
 
 - Herkunft: `skeletons/s4-community/backend/src/modules/core/board` (Kiez). Keyset-Cursor nach Reusable `keyset-pagination-opaker-cursor`.
 - Routen (alle zod-geprüft): `GET /api/board?kategorie&vor&limit` (öffentlich; Gäste nur `oeffentlich`, ohne `autor.id`; `limit` ≤ 50, Standard 20; Antwort `{ kategorien, beitraege, weiter }`), `GET /api/board/:id` (Sichtbarkeit wie Liste, sonst 404, mit höchstens 200 Antworten), `POST /api/board` (Sitzung; 400 bei unbekannter Kategorie, ohne Profil-Snapshot oder ohne Zustimmung bei `oeffentlich` (`details.code = zustimmung_noetig`), 403 gesperrt, 429 über der Stundengrenze), `POST /api/board/:id/antwort`, `DELETE /api/board/:id` und `DELETE /api/board/antwort/:id` (eigene immer, fremde nur mit `board.moderieren` und `?grund=`, Audit `beitrag_entfernt`/`antwort_entfernt`, sonst 403), `POST /api/board/:id/melden` (nur mit aktiver moderation, sonst 404; sich selbst 400).

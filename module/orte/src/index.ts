@@ -127,6 +127,7 @@ export default defineModul({
   version: "0.1.0",
   zweck: "Städte, Suche nach Namen und Umkreissuche mit PostGIS.",
   status: "in-arbeit",
+  bedarf: { ramMb: null, cpuKerne: null, diskMb: null, gpu: false, gemessenAm: null, messMaschine: null },
   braucht: [],
   config: OrteConfig,
   rechte: ["orte.verwalten"],

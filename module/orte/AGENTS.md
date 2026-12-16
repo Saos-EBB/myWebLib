@@ -1,6 +1,6 @@
 # @mylib/modul-orte
 
-Städte, Suche nach Namen, Umkreissuche mit PostGIS. Spec: `docs/kernel/module/orte.md`, Plan `docs/plan/status/N-orte.md`. Stand: `status: "in-arbeit"`, `bedarf` noch nicht gemessen.
+Städte, Suche nach Namen, Umkreissuche mit PostGIS. Spec: `docs/kernel/module/orte.md`, Plan `docs/plan/status/N-orte.md`. Stand: `status: "in-arbeit"`, `bedarf` noch nicht gemessen (`npm run messen` braucht eine Instanz mit PostGIS, die Standard-Test-Instanz hat keins).
 
 - Manifest: `src/index.ts`. Schema/Rolle `orte`, Tabelle `ort`, Recht `orte.verwalten`, keine Events, Jobs, Secrets. `daten: "keine"` (Ortsdaten, kein Personenbezug), darum kein `export`/`loeschen`.
 - Config (`tenant.module.orte`, strict): `laender` (Namen wie in der Quelle, z. B. `Austria`; `null` = alle) und `datenquelle` (Serverpfad zu einer CSV `name,country,region,population,lat,lng,is_capital`, Kopfzeile Pflicht; `null` = kein Import). Werte legt der Betrieb je Kunde fest.

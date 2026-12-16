@@ -1,0 +1,57 @@
+# myWebLib – Übersicht
+
+Bibliothek für Kundenseiten, Shops und Webapps: ein kleiner **Kernel** mit **Modulen** (je Kunde per `tenant.json` gewählt) und ein Frontend-Baukasten. Ziel ist, dass jeder Beispielkunde nur noch aus Kernel + Modulen läuft und die alten Skelette gelöscht werden ([Ziel](plan/ziel-kernel.md)).
+
+Stand 2026-12-16, nach Welle 1: 29 Module, davon 25 `live`, 4 `in-arbeit` (board, kalender, orte, termine). Werte in [`katalog.json`](../katalog.json).
+
+## Loslegen
+
+```sh
+npm ci
+npm test                      # baut packages/ und testet alles (DB-Tests nur mit KERNEL_TEST_PG)
+npm run typecheck
+npm run katalog               # baut packages/ und module/, schreibt katalog.json
+# Kernel ohne Postgres probestarten (prüft Config, zeigt Module):
+NODE_ENV=development KERNEL_ALTCHA_SCHLUESSEL=$(openssl rand -hex 32) node bin/kernel-start.mjs --tenant docs/kernel/beispiele/halde.json --ohne-db
+KERNEL_TEST_PG=postgres://… npm run messen   # Hardwarebedarf je Modul + Katalog, nur gegen eine Test-Postgres
+```
+
+Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). Alte Stacks S1–S4 (`node bin/mylib.mjs up <slug>`): [einstieg.md](einstieg.md).
+
+## Aufbau
+
+| Teil | Was | Link |
+|---|---|---|
+| `packages/kernel` | Lädt Module, migriert ihre Schemas, HTTP, Konto, DSGVO, Events/Queue, Mail, Theme, Smoke. | [AGENTS](../packages/kernel/AGENTS.md), [Vertrag](kernel/manifest.md) |
+| `packages/web` | Frontend für alle Mandanten: Vite + React, Router, Atome, Block-Registry, Layouts. | [AGENTS](../packages/web/AGENTS.md), [f02](kernel/frontend/f02-baukasten.md) |
+| `packages/core`, `payment`, `mail`, `betrieb` | Steckbrief-Schema; Stripe/Testkasse; alte Mails (abgelöst); Backup, Monitoring, Updates. | [core](../packages/core/AGENTS.md), [betrieb](../packages/betrieb/AGENTS.md) |
+| Module: Seiten | inhalte, medien, upload, virenscan, web-kit, studio, suche | [Specs](kernel/module/) |
+| Module: Kontakt | kontakt, newsletter, support, benachrichtigungen, chat | [Specs](kernel/module/) |
+| Module: Geld | zahlung, rechnungen, guthaben, katalog, mitglieder, belege | [Specs](kernel/module/) |
+| Module: Termine | termine, kalender (beide `in-arbeit`) | [Specs](kernel/module/) |
+| Module: Community | profil, moderation, board, matching, orgs, orte, spiele | [Specs](kernel/module/) |
+| Module: KI | llm, wissen (belege nutzt ebenfalls ein lokales Modell) | [wissen](kernel/module/wissen.md) |
+| `skeletons/` | Alte Stacks S2 (Vite + Nest), S3 Shop, S4 Community; werden nach der Umstellung gelöscht. | [u04](kernel/umstellung/u04-s1-aufraeumen.md) |
+| `clients/` | 9 Beispielkunden, nur Daten (`client.json`, `tenant.json`/`site.json`, Szene, Logo). | [Regeln](../AGENTS.md) |
+| `bin/` | `mylib.mjs` (alte Stacks), `kernel-start.mjs`, `messen*.mjs`, `katalog.mjs`, Backup-/Update-Skripte. | [starten](starten.md) |
+| `webLab/` | Wissen und Helfer zum Kopieren in Seiten (Checkliste, Design, Rechtstexte, Smoke), keine Abhängigkeit. | [README](../webLab/README.md) |
+
+## ⚠ Besonderheiten
+
+- **Eine Postgres-Instanz pro Kunde und pro Testlauf:** Modul-Rollen heißen wie das Modul und gelten instanzweit. → [Kernel DB](../packages/kernel/AGENTS.md#db-srcdb-db)
+- **pgvector und PostGIS** kommen nicht über den Migrator, sondern einmal als Superuser per `sql/superuser.sql`. → [Kernel DB](../packages/kernel/AGENTS.md#db-srcdb-db)
+- **orte braucht PostGIS**, das Standard-Testimage (pgvector) hat keins: DB-Tests überspringen sichtbar, `messen` scheitert für orte. → [N-orte](plan/status/N-orte.md)
+- **`npm run messen` löscht `messen_*`-Datenbanken:** nur gegen eine Test-Postgres laufen lassen. → [README](../README.md#aufbau)
+- **Kein Modul importiert ein anderes** (Strukturtest); Austausch nur über Port, Event oder Snapshot. → [Regeln](kernel/manifest.md#regeln)
+- **Saos-Werte bleiben `null`** (Preise, Schwellen, Fristen, Bankformate), nie erfinden. → [Entscheidungen](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
+- **CI läuft nicht** (Actions-Abrechnung): geprüft wird lokal, Beleg im PR. → [Ziel](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
+- **Kunden laufen heute noch über die Skelette;** `clients/kiez` und `campus-match` haben das alte `tenant.json`-Format und starten nicht mit `kernel-start`. → [starten](starten.md#4-starten)
+- **`packages/mail` ist abgelöst:** neue Module nutzen `ctx.mail`. → [mail](../packages/mail/AGENTS.md)
+- **Lizenzen:** nur MIT, Apache-2.0, BSD, ISC; Copyleft nur nach Rückfrage. → [Regeln](../AGENTS.md#grundregeln)
+
+## Wo steht was
+
+- Plan und Merge-Reihenfolge: [ziel-kernel.md](plan/ziel-kernel.md); Stand je Paket: [plan/status/](plan/status/)
+- Kernel-Entscheidungen und Teile: [kernel/README.md](kernel/README.md); Modul-Vertrag: [manifest.md](kernel/manifest.md)
+- Spec je Modul: [kernel/module/](kernel/module/); Umstellung der Kunden: [kernel/umstellung/](kernel/umstellung/)
+- Messwerte: [plan/messung.md](plan/messung.md); Betrieb: [betrieb.md](betrieb.md); Verlauf: [build-log.md](build-log.md)

@@ -73,7 +73,7 @@ Pflicht-Config der vorhandenen Module (alle anderen gehen mit `{}`):
 | `rechnungen` | `firma: { name, adresse }` |
 | `zahlung` | `anbieter`: `"fake"` (nur mit `NODE_ENV=development`/`test`) oder `"stripe"` (dann `erfolgUrl`, `abbruchUrl`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) |
 
-Vorhanden sind: benachrichtigungen, guthaben, inhalte, kalender, kontakt, llm, medien, moderation, newsletter, profil, rechnungen, suche, support, web-kit, zahlung.
+Vorhanden sind (Stand 2026-12-16, `module/`): belege, benachrichtigungen, board, chat, guthaben, inhalte, kalender, katalog, kontakt, llm, matching, medien, mitglieder, moderation, newsletter, orgs, orte, profil, rechnungen, spiele, studio, suche, support, termine, upload, virenscan, web-kit, wissen, zahlung. Welche `live` sind, steht in `katalog.json`.
 
 ## Die vier Beispiel-Kernels
 

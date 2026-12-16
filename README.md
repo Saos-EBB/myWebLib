@@ -1,7 +1,7 @@
 # myLib
 
 Bibliothek aus Skeletten und Modulen für Webseiten, Shops und Webapps. Ziel: Kundenseite in einem Durchgang erzeugen, ein Tag Debugging, nach 2–3 Tagen live.
-Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md). Starten und zurechtfinden: [docs/einstieg.md](docs/einstieg.md), Kernel mit Modulen: [docs/starten.md](docs/starten.md).
+**Überblick in 5 Minuten: [docs/overview.md](docs/overview.md).** Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md). Starten und zurechtfinden: [docs/einstieg.md](docs/einstieg.md), Kernel mit Modulen: [docs/starten.md](docs/starten.md).
 
 ## Stufen
 

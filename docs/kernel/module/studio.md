@@ -104,4 +104,4 @@ Gebaut nach dem Vorschlag aus Nachr. 43, Umfang durch „Alle 14“ (2026-12-16)
 ## Offen
 
 - Aufbewahrung von `entwuerfe` und `versionen` (Vorschlag 12 Monate, Wert von Saos). Bis dahin `bis-loeschung`, kein Aufräum-Job.
-- `bedarf` messen (`npm run messen`), danach `status: live`.
+- `bedarf` gemessen (2026-12-16), `status: live`.

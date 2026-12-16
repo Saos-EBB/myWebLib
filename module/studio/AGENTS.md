@@ -1,6 +1,6 @@
 # @mylib/modul-studio
 
-Owner-Editor: Seiten und Stil, Entwurf → Vorschau → Freigeben, Zurückrollen. Handoff: `docs/kernel/module/studio.md`. Status `in-arbeit`, `bedarf` noch nicht gemessen.
+Owner-Editor: Seiten und Stil, Entwurf → Vorschau → Freigeben, Zurückrollen. Handoff: `docs/kernel/module/studio.md`. Status `live`, `bedarf` gemessen (2026-12-16, `docs/plan/messung.md`).
 
 Der Owner bearbeitet nur Daten, nie Code: alle Routen liegen unter `/api/studio`, jeder Body ist `strict` (ein Schlüssel wie `module` oder `code` gibt 400), keine Route nimmt Modulnamen oder Dateipfade.
 

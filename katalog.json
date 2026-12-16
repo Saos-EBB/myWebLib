@@ -8,12 +8,12 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 10,
-      "cpuKerne": 0.1,
+      "ramMb": 54,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64",
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64",
       "modelle": [
         {
           "modell": "qwen2.5vl:7b",
@@ -32,12 +32,46 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 0,
+      "ramMb": 12,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "board",
+    "name": "board",
+    "beschreibung": "Schwarzes Brett: Beiträge und Antworten.",
+    "abhaengigkeiten": [
+      "profil"
+    ],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": 11,
+      "cpuKerne": 0.1,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "chat",
+    "name": "chat",
+    "beschreibung": "Direkt- und Gruppennachrichten.",
+    "abhaengigkeiten": [
+      "profil"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 21,
+      "cpuKerne": 0.1,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -47,12 +81,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 1,
+      "ramMb": 11,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -62,12 +96,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 2,
+      "ramMb": 4,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -77,12 +111,29 @@
     "abhaengigkeiten": [],
     "status": "in-arbeit",
     "bedarf": {
-      "ramMb": 1,
+      "ramMb": 10,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "katalog",
+    "name": "katalog",
+    "beschreibung": "Produkte, Varianten, Bilder, Preise und CSV-Import.",
+    "abhaengigkeiten": [
+      "medien"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 14,
+      "cpuKerne": 0.1,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -92,12 +143,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 1,
+      "ramMb": 10,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -107,12 +158,29 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 0,
+      "ramMb": 1,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "matching",
+    "name": "matching",
+    "beschreibung": "Entdecken/Swipen, gegenseitige Treffer.",
+    "abhaengigkeiten": [
+      "profil"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 19,
+      "cpuKerne": 0.1,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -122,12 +190,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 8,
-      "cpuKerne": 0.1,
+      "ramMb": 12,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -139,12 +207,12 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 7,
-      "cpuKerne": 0.1,
+      "ramMb": 17,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -154,12 +222,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 1,
+      "ramMb": 4,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -169,12 +237,44 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 1,
+      "ramMb": 5,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "orgs",
+    "name": "orgs",
+    "beschreibung": "Organisationen mit Mitgliedern und Rollen, optional Betreuung (Care).",
+    "abhaengigkeiten": [
+      "profil"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 4,
+      "cpuKerne": 0.1,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "orte",
+    "name": "orte",
+    "beschreibung": "Städte, Suche nach Namen und Umkreissuche mit PostGIS.",
+    "abhaengigkeiten": [],
+    "status": "in-arbeit",
+    "bedarf": {
+      "ramMb": null,
+      "cpuKerne": null,
+      "diskMb": null,
+      "gpu": false,
+      "gemessenAm": null,
+      "messMaschine": null
     }
   },
   {
@@ -184,12 +284,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 1,
-      "cpuKerne": 0.1,
+      "ramMb": 3,
+      "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -199,12 +299,47 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 6,
+      "ramMb": 21,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "spiele",
+    "name": "spiele",
+    "beschreibung": "Spielerei: Beef, Teeth, Badges.",
+    "abhaengigkeiten": [
+      "profil",
+      "guthaben"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 12,
+      "cpuKerne": 0.1,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
+    }
+  },
+  {
+    "id": "studio",
+    "name": "studio",
+    "beschreibung": "Owner-Editor: Seiten, Farben und Layout im Rahmen, Entwurf, Freigabe, Zurückrollen.",
+    "abhaengigkeiten": [
+      "inhalte"
+    ],
+    "status": "live",
+    "bedarf": {
+      "ramMb": 24,
+      "cpuKerne": 0.1,
+      "diskMb": 1,
+      "gpu": false,
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -214,12 +349,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 1,
+      "ramMb": 4,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -229,12 +364,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 1,
+      "ramMb": 3,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -244,12 +379,12 @@
     "abhaengigkeiten": [],
     "status": "in-arbeit",
     "bedarf": {
-      "ramMb": 2,
+      "ramMb": 5,
       "cpuKerne": 0,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -259,12 +394,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 8,
+      "ramMb": 18,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -274,12 +409,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 2,
-      "cpuKerne": 0.1,
+      "ramMb": 3,
+      "cpuKerne": 0,
       "diskMb": 0,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -287,14 +422,14 @@
     "name": "web-kit",
     "beschreibung": "Frontend-Bausteine ohne eigene Fachdaten: Consent-Banner, Motion, Lightbox, Scroll-Effekte.",
     "abhaengigkeiten": [],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
-      "ramMb": 1,
+      "ramMb": 2,
       "cpuKerne": 0,
       "diskMb": 0,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   },
   {
@@ -306,12 +441,12 @@
     ],
     "status": "live",
     "bedarf": {
-      "ramMb": 9,
+      "ramMb": 13,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64",
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64",
       "modelle": [
         {
           "modell": "bge-m3",
@@ -337,12 +472,12 @@
     "abhaengigkeiten": [],
     "status": "live",
     "bedarf": {
-      "ramMb": 3,
+      "ramMb": 20,
       "cpuKerne": 0.1,
       "diskMb": 1,
       "gpu": false,
-      "gemessenAm": "2026-12-11",
-      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.6-200.fc44.x86_64"
+      "gemessenAm": "2026-12-16",
+      "messMaschine": "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64"
     }
   }
 ]
