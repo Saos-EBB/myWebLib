@@ -1,6 +1,6 @@
 # Modul `auftraege`
 
-Gruppe: Arbeit und Automatisierung · Bauwelle 3 · Beleg: Nachr. 13 und 15 (Trennung Einstufen/Zuweisen, verbotene Daten), umbau-konzept „Aufträge sortieren + verteilen“
+Gruppe: Arbeit und Automatisierung · Bauwelle 2 (Plan ziel-kernel.md) · Beleg: Nachr. 13 und 15 (Trennung Einstufen/Zuweisen, verbotene Daten), umbau-konzept „Aufträge sortieren + verteilen“
 
 Aufträge einstufen (KI) und nach Regeln verteilen (keine KI), Warnung bei Unterbelegung.
 
@@ -9,7 +9,13 @@ Aufträge einstufen (KI) und nach Regeln verteilen (keine KI), Warnung bei Unter
 - braucht: `automation`
 - nutzt, wenn aktiv: `kalender`
 - wird gebraucht von: –
-- Kernel-Dienste: `ctx.db`, `ctx.events`, `ctx.audit`, `ctx.jobs`
+- Kernel-Dienste: `ctx.db`, `ctx.events`, `ctx.audit`, `ctx.jobs`, `ctx.einstellungen`, `ctx.ports`
+
+**Gebaut (N-auftraege), Abweichungen vom Entwurf unten:** Stand und Begründungen in `docs/plan/status/N-auftraege.md`, Beschreibung des Moduls in `module/auftraege/AGENTS.md`. Der Entwurf unten bleibt als Beleg stehen.
+
+1. Einstufen ruft den Port `automation.ausloesen` (`quelle = auftraege`, `ref = Auftrags-ID`), kein Hörer `automation.eingestuft`: das Event trägt keinen Text.
+2. Zusätzlich: Tabelle `personen` (Team), Recht `auftraege.bearbeiten` (zugewiesene Person: zurückgeben, abschließen), Routen `abschliessen`, `kategorie`, `meine`, `:id`, `:id/verlauf`, `team`. Die Route heißt `zurueckgeben`.
+3. `config`: `reihenfolge`, `anforderungen` (beide per `laufzeit` änderbar), `aufbewahrungTage` (Standard `null`, Saos-Wert). Hört `konto.geloescht` statt `automation.eingestuft`.
 
 ## Manifest (Entwurf)
 

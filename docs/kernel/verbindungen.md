@@ -33,7 +33,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`mail-eingang`](module/mail-eingang.md) | Arbeit und Automatisierung | 3 | `automation` | – | `mail-eingang.eingegangen`, `mail-eingang.entwurf_erstellt` | `automation.aktion` |
 | [`kalender`](module/kalender.md) | Arbeit und Automatisierung | 1 | – | – | `kalender.termin_angelegt`, `kalender.erinnerung` | `automation.aktion` |
 | [`termine`](module/termine.md) | Arbeit und Automatisierung | 1 | – | – | – | – |
-| [`auftraege`](module/auftraege.md) | Arbeit und Automatisierung | 3 | `automation` | `kalender` | `auftraege.zugewiesen`, `auftraege.abgeschlossen`, `auftraege.engpass` | `automation.eingestuft` |
+| [`auftraege`](module/auftraege.md) | Arbeit und Automatisierung | 3 | `automation` | `kalender` | `auftraege.zugewiesen`, `auftraege.abgeschlossen`, `auftraege.engpass` | `konto.geloescht` |
 | [`mitglieder`](module/mitglieder.md) | Arbeit und Automatisierung | 2 | `rechnungen` | – | – | – |
 | [`suche`](module/suche.md) | Arbeit und Automatisierung | 1 | – | – | – | `katalog.produkt_geaendert`, `inhalte.seite_geaendert`, `board.antwort` |
 | [`studio`](module/studio.md) | Owner | 2 | `inhalte` | `medien` | `studio.freigegeben` | – |
@@ -156,7 +156,7 @@ graph LR
 | `spiele.beef_beendet` | `spiele` | – |
 | `medien.hochgeladen` | `medien` | `profil`, `katalog`, `chat` |
 | `llm.missbrauch_verdacht` | `llm` | – |
-| `automation.eingestuft` | `automation` | `auftraege` |
+| `automation.eingestuft` | `automation` | – (`auftraege` ruft den Port `automation.ausloesen`, das Event trägt keinen Text) |
 | `automation.aktion` | `automation` | `mail-eingang`, `kalender` |
 | `mail-eingang.eingegangen` | `mail-eingang` | – (der Text kommt über den Port `automation.ausloesen`) |
 | `mail-eingang.entwurf_erstellt` | `mail-eingang` | – |
@@ -169,7 +169,7 @@ graph LR
 
 ## Ports (synchron)
 
-Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP), `upload.lesen`, `rechnungen.offen_anlegen` (A4r, Nutzer: `mitglieder`), `orte.im_umkreis` (N-orte), `guthaben.abbuchen` und `guthaben.gutschreiben` (Nutzer: `spiele`), `llm.einstufen`, `llm.erzeugen`, `kontakt.anfrage_lesen`, `automation.ausloesen` und `automation.korrigieren` (Nutzer: `automation`, später `mail-eingang`, `auftraege`); bisher in den Handoffs genannt:
+Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet ein Modul einen Port an, der Kernel reicht ihn durch (`ctx.ports.<modul>.<name>`), ohne Import. Gebaut ist der Mechanismus (AP), `upload.lesen`, `rechnungen.offen_anlegen` (A4r, Nutzer: `mitglieder`), `orte.im_umkreis` (N-orte), `guthaben.abbuchen` und `guthaben.gutschreiben` (Nutzer: `spiele`), `llm.einstufen`, `llm.erzeugen`, `kontakt.anfrage_lesen`, `automation.ausloesen` und `automation.korrigieren` (Nutzer: `automation`, `auftraege`, später `mail-eingang`); bisher in den Handoffs genannt:
 
 - `guthaben.abbuchen` (gebaut, mit `guthaben.gutschreiben`)
 - `kalender.verfuegbar` (gebaut, F-kalender; Nutzer: `auftraege`)

@@ -1,0 +1,15 @@
+/* auftraege: Aufträge, Begründung, Team. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.auftraege-seite { max-width: var(--max); margin: var(--s5) auto; display: grid; gap: var(--s4); color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.auftraege-seite h1, .auftraege-seite h2 { font-family: var(--font-display); margin: 0 0 var(--s2); }
+.auftraege-seite h1 { font-size: var(--fs-h2); }
+.auftraege-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.auftraege-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.auftraege-grund { margin: var(--s2) 0; }
+.auftraege-hinweis { color: var(--text-soft); font-size: var(--fs-small); }
+.auftraege-warnung { color: var(--danger); font-size: var(--fs-small); }
+.auftraege-knoepfe { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2); }
+.auftraege-verlauf { margin: var(--s2) 0; padding-left: var(--s4); display: grid; gap: var(--s1); }
+.auftraege-tabelle { width: 100%; border-collapse: collapse; margin-bottom: var(--s3); }
+.auftraege-tabelle th, .auftraege-tabelle td { text-align: left; vertical-align: top; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--line); }
+.auftraege-tabelle th { font-size: var(--fs-small); color: var(--text-soft); }
+.auftraege-engpass { border-left: 3px solid var(--danger); padding-left: var(--s2); }

@@ -261,7 +261,6 @@ Mails einstufen, Entwürfe, Termine, Aufträge verteilen, Rechnungen. Kein beste
 **Event-Fluss**
 
 - `kontakt.anfrage_eingegangen` → `automation`
-- `automation.eingestuft` → `auftraege`
 - `automation.aktion` → `mail-eingang`, `kalender`
 - `auftraege.abgeschlossen` → `rechnungen`
 - `studio.freigegeben` → `inhalte`
@@ -274,7 +273,7 @@ Mails einstufen, Entwürfe, Termine, Aufträge verteilen, Rechnungen. Kein beste
 - `kalender`: CalDAV-Sync
 - `kontakt`: abgelaufene Anfragen löschen (täglich)
 - `automation`: nächtlicher Bench: Kandidat gegen aktiv, nur auf Prüfset
-- `auftraege`: Engpass-Prüfung (täglich)
+- `auftraege`: Einstufen (Queue), Engpass-Prüfung und Aufräumen (täglich)
 - `mail-eingang`: IMAP abholen (Polling, Queue)
 - `medien`: Varianten erzeugen (sharp, Queue)
 - `rechnungen`: PDF erzeugen und mailen (Queue)
@@ -287,8 +286,9 @@ Mails einstufen, Entwürfe, Termine, Aufträge verteilen, Rechnungen. Kein beste
 - `llm.urteile_cache`: Text-Hash, kein Klartext (Vorschlag 30 Tage)
 - `automation.laeufe`: Referenz-IDs, kein Klartext (Vorschlag 90 Tage)
 - `automation.labels`: Text des Falls (Frist aus config)
-- `auftraege.zuweisungen`: person_id, regel (Frist aus config)
+- `auftraege.zuweisungen`: person_id, regel, grund, rueckgabe_grund (bis Löschung, solange `aufbewahrungTage` leer ist)
 - `auftraege.qualifikationen`: person_id, qualifikation (bis Austritt)
+- `auftraege.personen`: person_id, Anzeigename (bis Austritt)
 - `mail-eingang.received_mails`: absender, betreff, text (Frist aus config)
 - `medien.medien`: besitzer_id, ggf. Personen auf Bildern (bis Löschung durch Besitzer)
 - `rechnungen.rechnungen`: name, adresse, email (gesetzlich: nicht löschen, nur sperren)
@@ -306,7 +306,6 @@ graph LR
   inhalte --> studio
   medien --> studio
   kontakt -. anfrage_eingegangen .-> automation
-  automation -. eingestuft .-> auftraege
   automation -. aktion .-> mail_eingang
   automation -. aktion .-> kalender
   auftraege -. abgeschlossen .-> rechnungen
