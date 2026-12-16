@@ -137,7 +137,7 @@
     "abhaengigkeiten": [
       "rechnungen"
     ],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
       "ramMb": 7,
       "cpuKerne": 0.1,
@@ -212,7 +212,7 @@
     "name": "suche",
     "beschreibung": "Volltextsuche über die Inhalte anderer Module, Treffer nur mit Leserecht.",
     "abhaengigkeiten": [],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
       "ramMb": 1,
       "cpuKerne": 0,
@@ -304,7 +304,7 @@
     "abhaengigkeiten": [
       "upload"
     ],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
       "ramMb": 9,
       "cpuKerne": 0.1,

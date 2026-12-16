@@ -94,3 +94,10 @@ Snippets aus Reusable:
 ## Offen
 
 –
+
+## Wie gebaut (Abweichungen vom Entwurf, es gilt die Codebase)
+
+- Tabelle heißt `eintraege` (`index` ist ein SQL-Schlüsselwort), dazu `terme` für BM25. Aufbewahrung `bis-loeschung` (der Kernel kennt nur `gesetzlich`, `bis-loeschung`, `{tage}`).
+- `inhalte.seite_geaendert` trägt keinen Text. Darum meldet jede Quelle den Port `<quelle>.suchindex` (Vertrag: `module/suche/AGENTS.md`); das Event ist nur der Auslöser, suche fragt den aktuellen Stand ab.
+- Hörer für `katalog.produkt_geaendert` und `board.antwort` kommen mit den Modulen `katalog` und `board` (je eine Hörer-Zeile plus Eintrag in `nutzt`), weil es sie und ihre Event-Schemas noch nicht gibt.
+- Neuaufbau ohne Cron (ein Zeitpunkt wäre ein Saos-Wert), ausgelöst über `POST /api/suche/neuaufbau` (Recht `suche.verwalten`).

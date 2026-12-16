@@ -20,3 +20,4 @@ Noch nicht:
 - `nutzt: ["medien"]`: der Kernel lehnt unbekannte Namen in `nutzt` ab, kommt sobald `medien` gemergt ist.
 - `hoert: studio.freigegeben`: studio ist Welle 2 und nicht bestätigt.
 - Schritt 2 (öffentlich lesen, SSR, Sitemap): der Kernel erlaubt Routen nur unter `/api/inhalte` und `/inhalte`; SSR auf `/<pfad>` und `/sitemap.xml` braucht eine Kernel-Entscheidung oder ein Caddy-Rewrite.
+- Port `suchindex` (für `suche`, Vertrag in `module/suche/AGENTS.md`): liefert nur veröffentlichte Seiten als `{ refId: pfad, titel, text, pfad: "/<pfad>", sichtbarkeit: "oeffentlich", besitzer: null }`. `text` = Beschreibung + Lesetext der Blöcke (`src/suchtext.ts`, reine Funktion). Mit `id` eine Seite (sonst `[]`), ohne `id` seitenweise (200) mit `nach`/`weiter`. Keine Migration, kein neues Event.

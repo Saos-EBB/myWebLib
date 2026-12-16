@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { defineModul, HttpFehler, type ModulKontext, type Route } from "@mylib/kernel";
 import { BLOCK_TYPEN, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";
+import { suchtext } from "./suchtext";
 
 /**
  * Modul `inhalte`: Seiten aus Blöcken (Handoff docs/kernel/module/inhalte.md).
@@ -38,6 +39,15 @@ function db(ctx: ModulKontext<InhalteConfig>) {
   if (!ctx.db) throw new HttpFehler("intern", "inhalte läuft ohne DB");
   return ctx.db;
 }
+
+/** Port `suchindex` (Vertrag: module/suche/AGENTS.md): veröffentlichte Seiten als Suchtext, mit `id` eine, sonst seitenweise alle. */
+const SuchEin = z.object({ id: z.string().min(1).max(200).optional(), nach: z.string().min(1).max(200).optional() }).strict();
+const SuchEintrag = z.object({
+  refId: z.string().min(1).max(200), titel: z.string(), text: z.string(), pfad: z.string(),
+  sichtbarkeit: z.literal("oeffentlich"), besitzer: z.null(),
+});
+const SuchAus = z.object({ eintraege: z.array(SuchEintrag).max(500), weiter: z.string().nullable() });
+const SUCH_SEITE = 200;
 
 function pfadAus(params: Readonly<Record<string, string>>): string {
   const p = params.pfad ?? "";
@@ -107,6 +117,24 @@ export default defineModul({
   routen,
   migrationen: join(__dirname, "..", "sql"),
   ui: { bloecke: "./ui/bloecke" },
+  ports: {
+    suchindex: {
+      ein: SuchEin,
+      aus: SuchAus,
+      fn: async ({ id, nach }: z.output<typeof SuchEin>, ctx) => {
+        // Gespeicherte Blöcke sind beim Speichern geprüft; ein Eintrag, der nicht mehr lesbar ist, bleibt draußen.
+        const r = await db(ctx).tx(null, (c) => id !== undefined
+          ? c.query(`SELECT ${SPALTEN} FROM seiten WHERE pfad = $1 AND veroeffentlicht`, [id])
+          : c.query(`SELECT ${SPALTEN} FROM seiten WHERE veroeffentlicht AND ($1::text IS NULL OR pfad > $1) ORDER BY pfad LIMIT $2`, [nach ?? null, SUCH_SEITE + 1]));
+        const mehr = id === undefined && r.rows.length > SUCH_SEITE;
+        const seiten = r.rows.slice(0, SUCH_SEITE).map(zeile);
+        return {
+          eintraege: seiten.map((s) => ({ refId: s.pfad, titel: s.titel, text: [s.beschreibung, suchtext(s.bloecke)].filter(Boolean).join("\n"), pfad: `/${s.pfad}`, sichtbarkeit: "oeffentlich" as const, besitzer: null })),
+          weiter: mehr ? seiten[seiten.length - 1]!.pfad : null,
+        };
+      },
+    },
+  },
   events: { sendet: { "inhalte.seite_geaendert": SeiteGeaendert } },
   // Seiten enthalten keine Personendaten (Handoff): kein export/loeschen nötig.
   daten: "keine",
@@ -116,4 +144,5 @@ export default defineModul({
   },
 });
 
+export { suchtext } from "./suchtext";
 export { BLOCK_SCHEMAS, BLOCK_TYPEN, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";

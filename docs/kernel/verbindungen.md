@@ -172,4 +172,5 @@ Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet 
 - `moderation.text_pruefen`
 - `orte.im_umkreis`
 - `profil.snapshot`
+- `<quelle>.suchindex` (Quellen für `suche`: Seiten, später Produkte und Beiträge; gebaut für `inhalte`, Vertrag in `module/suche/AGENTS.md`)
 - `zahlung.starten`
