@@ -28,8 +28,17 @@ describe("Navigation", () => {
     assert.equal(html.match(/aria-current/g)?.length, 1);
   });
 
+  test("Anker-Einträge sind einfache Links; ohne RouterProvider (Static Export) gilt das für alle", () => {
+    const html = renderToString(<Navigation eintraege={[{ label: "Karte", pfad: "#karte" }, { label: "Impressum", pfad: "/dsgvo/impressum" }]} />);
+    assert.match(html, /<a href="#karte">Karte<\/a>/);
+    assert.match(html, /<a href="\/dsgvo\/impressum">Impressum<\/a>/);
+    const r = new SpaRouter([], fakeUmgebung("/blog"));
+    const mit = renderToString(<RouterProvider router={r}><Navigation eintraege={[{ label: "Karte", pfad: "#karte" }]} /></RouterProvider>);
+    assert.match(mit, /<a href="#karte">Karte<\/a>/);
+  });
+
   test("CSS nur mit Tokens: keine festen Farben", () => {
-    for (const datei of ["navigation.css", "admin.css", "atome.css"]) {
+    for (const datei of ["navigation.css", "admin.css", "atome.css", "layout.css"]) {
       const css = readFileSync(new URL(`../css/${datei}`, import.meta.url), "utf8");
       assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i, datei);
     }

@@ -1,0 +1,16 @@
+/* @mylib/web StandardLayout: Kopf mit Marke, Fußzeile. Nur Tokens (webLab/design/tokens.css). */
+.mylib-kopf { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s2) var(--gutter); background: var(--bg); border-bottom: 1px solid var(--line); font-family: var(--font-body); }
+.mylib-marke { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text); text-decoration: none; font-family: var(--font-display); font-size: calc(var(--fs-body) * 1.3); }
+.mylib-marke img { flex: none; }
+.mylib-marke:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 601px) {
+  .mylib-kopf .mylib-nav { position: static; border-bottom: 0; background: transparent; }
+  .mylib-kopf .mylib-nav ul { margin: 0; padding: 0; max-width: none; }
+}
+.mylib-fuss { border-top: 1px solid var(--line); padding: var(--s4) var(--gutter); color: var(--text-soft); font-family: var(--font-body); font-size: var(--fs-small); }
+.mylib-fuss-innen { max-width: var(--max); margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2) var(--s4); }
+.mylib-fuss ul { display: flex; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.mylib-fuss a { color: var(--text-soft); }
+.mylib-fuss a:hover { color: var(--text); }
+/* Seitengrund aus den Tokens (der Kernel liefert nur die Variablen) */
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-body); }

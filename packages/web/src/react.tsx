@@ -17,6 +17,11 @@ export function RouterProvider({ router, children }: { router: SpaRouter; childr
   return <RouterKontext.Provider value={router}>{children}</RouterKontext.Provider>;
 }
 
+/** Wie `useRouter`, aber `null` ohne Provider (Static Export: Seiten ohne SPA-Router). */
+export function useRouterOderNull(): SpaRouter | null {
+  return useContext(RouterKontext);
+}
+
 export function useRouter(): SpaRouter {
   const r = useContext(RouterKontext);
   if (!r) throw new Error("useRouter ohne <RouterProvider>");

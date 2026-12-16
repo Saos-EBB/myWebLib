@@ -20,9 +20,13 @@ export const BildQuelle = z.string().max(500).refine(
   "Bild nur als Pfad unter / oder https-URL",
 ).refine((s) => !/[\s"'<>\\]/.test(s), "Bildpfad ohne Leerzeichen, Anführungszeichen, <, > oder \\");
 
-const Bild = z.object({ src: BildQuelle, alt: z.string().trim().max(300), beschriftung: kurz.optional() }).strict();
+export const Bild = z.object({ src: BildQuelle, alt: z.string().trim().max(300), beschriftung: kurz.optional() }).strict();
+
+/** Sprung-Anker eines Blocks (`#karte`): wird `id` im HTML, darum nur Kleinbuchstaben, Ziffern, Bindestrich. */
+export const ANKER = /^[a-z][a-z0-9-]{0,40}$/;
 
 export const TextBlock = z.object({
+  ueberzeile: kurz.optional(),
   titel: kurz.optional(),
   text: lang,
 }).strict();
@@ -30,7 +34,9 @@ export const TextBlock = z.object({
 export const BildBlock = Bild;
 
 export const GalerieBlock = z.object({
+  ueberzeile: kurz.optional(),
   titel: kurz.optional(),
+  text: lang.optional(),
   bilder: z.array(Bild).min(1).max(60),
 }).strict();
 
@@ -52,8 +58,12 @@ const Kategorie = z.object({
 }).strict();
 
 export const SpeisekarteBlock = z.object({
+  ueberzeile: kurz.optional(),
   titel: kurz.optional(),
+  text: lang.optional(),
   hinweis: lang.optional(),
+  /** Filter nach Kategorie, Merkmal (`tags`) und „ohne Allergen“. Erscheinen erst nach dem Hydrieren, ohne JS ist alles sichtbar. */
+  filter: z.boolean().optional(),
   /** Legende, z. B. AT-Codes A–R. */
   allergene: z.array(z.object({ code: z.string().regex(/^[A-Z]{1,3}$/), label: kurz }).strict()).max(30).optional(),
   kategorien: z.array(Kategorie).min(1).max(50),
@@ -76,6 +86,7 @@ const Fakt = z.object({ label: kurz, wert: kurz }).strict();
 
 /** Liste von Angaben wie „Gewicht: 410 g“ (S2 page.specs, Block facts). */
 export const FaktenBlock = z.object({
+  ueberzeile: kurz.optional(),
   titel: kurz.optional(),
   eintraege: z.array(Fakt).min(1).max(40),
 }).strict();
@@ -98,6 +109,19 @@ export const Buehne3dBlock = z.object({
   schritte: z.array(Schritt).min(1).max(20),
 }).strict();
 
+/**
+ * Fester Kopf mit Fotos (S1 `page.stage` + erster Schritt, Port von skeletons/s2-product/web/src/hero.ts):
+ * Bilder wechseln von selbst, `deko` ist ein kleines Zierbild (Logo). Ohne JS bleibt das erste Bild stehen.
+ */
+export const FotobuehneBlock = z.object({
+  bilder: z.array(Bild).min(1).max(10),
+  ueberzeile: kurz.optional(),
+  titel: kurz,
+  text: lang.optional(),
+  hinweis: kurz.optional(),
+  deko: Bild.optional(),
+}).strict();
+
 export const BLOCK_SCHEMAS = {
   "inhalte.text": TextBlock,
   "inhalte.bild": BildBlock,
@@ -105,14 +129,15 @@ export const BLOCK_SCHEMAS = {
   "inhalte.speisekarte": SpeisekarteBlock,
   "inhalte.buehne3d": Buehne3dBlock,
   "inhalte.fakten": FaktenBlock,
+  "inhalte.fotobuehne": FotobuehneBlock,
 } as const;
 
 export type BlockTyp = keyof typeof BLOCK_SCHEMAS;
 export const BLOCK_TYPEN = Object.keys(BLOCK_SCHEMAS) as BlockTyp[];
 
-export type Block = { [T in BlockTyp]: { typ: T; daten: z.output<(typeof BLOCK_SCHEMAS)[T]> } }[BlockTyp];
+export type Block = { [T in BlockTyp]: { typ: T; daten: z.output<(typeof BLOCK_SCHEMAS)[T]>; anker?: string } }[BlockTyp];
 
-const Huelle = z.object({ typ: z.string(), daten: z.unknown() }).strict();
+const Huelle = z.object({ typ: z.string(), daten: z.unknown(), anker: z.string().regex(ANKER, "Anker: a-z 0-9 -, mit Buchstaben beginnend, höchstens 41 Zeichen").optional() }).strict();
 
 /**
  * Prüft `{ typ, daten }` gegen das Schema des Typs. Unbekannter oder nicht erlaubter Typ = Fehler mit Pfad `typ`,
@@ -129,7 +154,14 @@ export function bloeckeSchema(erlaubt: readonly BlockTyp[] = BLOCK_TYPEN) {
       for (const i of r.error.issues) ctx.addIssue({ code: "custom", message: i.message, path: ["daten", ...(i.path as (string | number)[])] });
       return z.NEVER;
     }
-    return { typ: v.typ, daten: r.data } as Block;
+    return { typ: v.typ, daten: r.data, ...(v.anker ? { anker: v.anker } : {}) } as Block;
   });
-  return z.array(block).max(100);
+  return z.array(block).max(100).superRefine((liste, ctx) => {
+    const gesehen = new Set<string>();
+    liste.forEach((b, i) => {
+      if (!b.anker) return;
+      if (gesehen.has(b.anker)) ctx.addIssue({ code: "custom", path: [i, "anker"], message: `Anker '${b.anker}' kommt auf der Seite doppelt vor` });
+      gesehen.add(b.anker);
+    });
+  });
 }

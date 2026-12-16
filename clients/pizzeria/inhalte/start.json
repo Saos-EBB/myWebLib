@@ -1,0 +1,514 @@
+{
+  "titel": "Pizzeria Muster · Pizza, Pasta, Grill",
+  "beschreibung": "Platzhalter: Pizzeria Muster: Pizza, Pasta und Grillgerichte in familiärer Atmosphäre. Speisekarte, Fotos und Öffnungszeiten.",
+  "bloecke": [
+    {
+      "typ": "inhalte.fotobuehne",
+      "daten": {
+        "bilder": [
+          {
+            "src": "/buehne/1.webp",
+            "alt": "Pizza in Stücken mit Tomaten, Oliven und Kräutern"
+          },
+          {
+            "src": "/buehne/2.webp",
+            "alt": "Holzofen mit Feuer"
+          },
+          {
+            "src": "/buehne/3.webp",
+            "alt": "Gedeckter Tisch mit Antipasti und Basilikum"
+          }
+        ],
+        "ueberzeile": "Pizzeria",
+        "titel": "Willkommen in der Pizzeria.",
+        "text": "Pizza aus dem Ofen, Pasta, Gegrilltes und Fisch, in familiärer Atmosphäre.",
+        "hinweis": "Nur Barzahlung. Keine 200- und 500-Euro-Scheine.",
+        "deko": {
+          "src": "/logo.svg",
+          "alt": ""
+        }
+      }
+    },
+    {
+      "typ": "inhalte.speisekarte",
+      "anker": "karte",
+      "daten": {
+        "ueberzeile": "Speisekarte",
+        "titel": "Unsere Karte",
+        "text": "Platzhalter: Gerichte und Preise sind Beispiele und noch nicht von der Pizzeria übernommen.",
+        "hinweis": "Platzhalter: Allergene laut Aushang im Lokal, ohne Gewähr. Bei Unverträglichkeiten bitte nachfragen. Alle Preise in Euro inkl. MwSt. Nur Barzahlung, keine 200- und 500-Euro-Scheine.",
+        "filter": true,
+        "allergene": [
+          {
+            "code": "A",
+            "label": "Gluten"
+          },
+          {
+            "code": "B",
+            "label": "Krebstiere"
+          },
+          {
+            "code": "C",
+            "label": "Ei"
+          },
+          {
+            "code": "D",
+            "label": "Fisch"
+          },
+          {
+            "code": "E",
+            "label": "Erdnuss"
+          },
+          {
+            "code": "F",
+            "label": "Soja"
+          },
+          {
+            "code": "G",
+            "label": "Milch"
+          },
+          {
+            "code": "H",
+            "label": "Schalenfrüchte"
+          },
+          {
+            "code": "L",
+            "label": "Sellerie"
+          },
+          {
+            "code": "M",
+            "label": "Senf"
+          },
+          {
+            "code": "N",
+            "label": "Sesam"
+          },
+          {
+            "code": "O",
+            "label": "Sulfite"
+          },
+          {
+            "code": "P",
+            "label": "Lupinen"
+          },
+          {
+            "code": "R",
+            "label": "Weichtiere"
+          }
+        ],
+        "kategorien": [
+          {
+            "titel": "Vorspeisen",
+            "gerichte": [
+              {
+                "name": "Bruschetta",
+                "text": "Geröstetes Brot, Tomaten, Knoblauch, Basilikum",
+                "preisCent": 650,
+                "tags": [
+                  "vegetarisch"
+                ],
+                "allergene": [
+                  "A"
+                ]
+              },
+              {
+                "name": "Vitello tonnato",
+                "text": "Kalbfleisch, Thunfischsauce, Kapern",
+                "preisCent": 1250,
+                "allergene": [
+                  "C",
+                  "D",
+                  "M"
+                ]
+              },
+              {
+                "name": "Antipasto misto",
+                "text": "Gemischte Vorspeisen vom Haus",
+                "preisCent": 1390,
+                "allergene": [
+                  "A",
+                  "D",
+                  "G",
+                  "O"
+                ]
+              }
+            ]
+          },
+          {
+            "titel": "Suppen & Salate",
+            "gerichte": [
+              {
+                "name": "Minestrone",
+                "text": "Gemüsesuppe",
+                "preisCent": 590,
+                "tags": [
+                  "vegetarisch"
+                ],
+                "allergene": [
+                  "A",
+                  "L"
+                ]
+              },
+              {
+                "name": "Insalata mista",
+                "text": "Gemischter Salat",
+                "preisCent": 650,
+                "tags": [
+                  "vegan"
+                ],
+                "allergene": []
+              },
+              {
+                "name": "Insalata della casa",
+                "text": "Blattsalat, Rucola, Parmesan, Balsamico",
+                "preisCent": 1090,
+                "tags": [
+                  "vegetarisch"
+                ],
+                "allergene": [
+                  "G",
+                  "O"
+                ]
+              }
+            ]
+          },
+          {
+            "titel": "Pizza",
+            "spalten": [
+              "Ø 30",
+              "Ø 40"
+            ],
+            "gerichte": [
+              {
+                "name": "Margherita",
+                "text": "Tomaten, Mozzarella, Basilikum",
+                "preisCent": [
+                  950,
+                  1290
+                ],
+                "tags": [
+                  "vegetarisch"
+                ],
+                "allergene": [
+                  "A",
+                  "G"
+                ]
+              },
+              {
+                "name": "Salami",
+                "text": "Tomaten, Mozzarella, Salami",
+                "preisCent": [
+                  1090,
+                  1450
+                ],
+                "allergene": [
+                  "A",
+                  "G"
+                ]
+              },
+              {
+                "name": "Prosciutto e funghi",
+                "text": "Tomaten, Mozzarella, Schinken, Champignons",
+                "preisCent": [
+                  1150,
+                  1490
+                ],
+                "allergene": [
+                  "A",
+                  "G"
+                ]
+              },
+              {
+                "name": "Quattro stagioni",
+                "text": "Schinken, Champignons, Artischocken, Oliven",
+                "preisCent": [
+                  1250,
+                  1590
+                ],
+                "allergene": [
+                  "A",
+                  "G"
+                ]
+              },
+              {
+                "name": "Diavola",
+                "text": "Scharfe Salami, Pfefferoni",
+                "preisCent": [
+                  1190,
+                  1550
+                ],
+                "tags": [
+                  "scharf"
+                ],
+                "allergene": [
+                  "A",
+                  "G"
+                ]
+              }
+            ]
+          },
+          {
+            "titel": "Burger",
+            "gerichte": [
+              {
+                "name": "Classic Burger",
+                "text": "Rindfleisch, Salat, Tomate, Zwiebel, Pommes",
+                "preisCent": 1390,
+                "allergene": [
+                  "A",
+                  "C",
+                  "G",
+                  "M",
+                  "N"
+                ]
+              }
+            ]
+          },
+          {
+            "titel": "Pasta",
+            "gerichte": [
+              {
+                "name": "Spaghetti aglio, olio e peperoncino",
+                "preisCent": 990,
+                "tags": [
+                  "vegan"
+                ],
+                "allergene": [
+                  "A"
+                ]
+              },
+              {
+                "name": "Penne all'arrabbiata",
+                "preisCent": 1050,
+                "tags": [
+                  "vegetarisch",
+                  "scharf"
+                ],
+                "allergene": [
+                  "A"
+                ]
+              },
+              {
+                "name": "Spaghetti carbonara",
+                "preisCent": 1250,
+                "allergene": [
+                  "A",
+                  "C",
+                  "G"
+                ]
+              }
+            ]
+          },
+          {
+            "titel": "Teigwaren",
+            "gerichte": [
+              {
+                "name": "Lasagne al forno",
+                "preisCent": 1290,
+                "allergene": [
+                  "A",
+                  "C",
+                  "G",
+                  "L"
+                ]
+              },
+              {
+                "name": "Tortellini panna e prosciutto",
+                "preisCent": 1250,
+                "allergene": [
+                  "A",
+                  "C",
+                  "G"
+                ]
+              }
+            ]
+          },
+          {
+            "titel": "Gemischte Platten",
+            "gerichte": [
+              {
+                "name": "Grillplatte für 2",
+                "text": "Gemischtes vom Grill, Beilagen",
+                "preisCent": 3490,
+                "allergene": [
+                  "L",
+                  "M"
+                ]
+              }
+            ]
+          },
+          {
+            "titel": "Grillgerichte",
+            "gerichte": [
+              {
+                "name": "Rumpsteak",
+                "text": "Mit Kräuterbutter und Beilage",
+                "preisCent": 2490,
+                "allergene": [
+                  "G"
+                ]
+              },
+              {
+                "name": "Hühnerbrust vom Grill",
+                "preisCent": 1690,
+                "allergene": []
+              }
+            ]
+          },
+          {
+            "titel": "Fischgerichte & Fornos",
+            "gerichte": [
+              {
+                "name": "Calamari fritti",
+                "preisCent": 1590,
+                "allergene": [
+                  "A",
+                  "C",
+                  "R"
+                ]
+              },
+              {
+                "name": "Lachsfilet",
+                "text": "Mit Gemüse und Kartoffeln",
+                "preisCent": 2190,
+                "allergene": [
+                  "D",
+                  "G"
+                ]
+              }
+            ]
+          },
+          {
+            "titel": "Desserts & Kaffees",
+            "gerichte": [
+              {
+                "name": "Tiramisu",
+                "preisCent": 590,
+                "tags": [
+                  "vegetarisch"
+                ],
+                "allergene": [
+                  "A",
+                  "C",
+                  "G"
+                ]
+              },
+              {
+                "name": "Panna cotta",
+                "preisCent": 550,
+                "tags": [
+                  "vegetarisch"
+                ],
+                "allergene": [
+                  "G"
+                ]
+              },
+              {
+                "name": "Espresso",
+                "preisCent": 280,
+                "allergene": []
+              }
+            ]
+          },
+          {
+            "titel": "Getränke",
+            "gerichte": [
+              {
+                "name": "Mineral 0,5 l",
+                "preisCent": 390,
+                "allergene": []
+              },
+              {
+                "name": "Hauswein 1/8 l",
+                "preisCent": 350,
+                "allergene": [
+                  "O"
+                ]
+              },
+              {
+                "name": "Bier 0,5 l",
+                "preisCent": 480,
+                "allergene": [
+                  "A"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.galerie",
+      "anker": "galerie",
+      "daten": {
+        "ueberzeile": "Galerie",
+        "titel": "Bei uns",
+        "text": "Platzhalter: Beispielfotos (CC0), bis eigene Fotos der Pizzeria da sind.",
+        "bilder": [
+          {
+            "src": "/galerie/1.webp",
+            "alt": "Pizza mit Prosciutto",
+            "beschriftung": "Pizza Prosciutto"
+          },
+          {
+            "src": "/galerie/2.webp",
+            "alt": "Bruschetta mit Tomaten und Basilikum",
+            "beschriftung": "Bruschetta"
+          },
+          {
+            "src": "/galerie/3.webp",
+            "alt": "Pizza mit Pilzen und Käse auf dem Holzbrett",
+            "beschriftung": "Pizza Funghi"
+          },
+          {
+            "src": "/galerie/4.webp",
+            "alt": "Pasta alla Norma mit Melanzani",
+            "beschriftung": "Pasta alla Norma"
+          },
+          {
+            "src": "/galerie/5.webp",
+            "alt": "Tiramisu im Glas",
+            "beschriftung": "Tiramisu"
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.fakten",
+      "anker": "details",
+      "daten": {
+        "titel": "Kontakt & Zeiten",
+        "eintraege": [
+          {
+            "label": "Adresse",
+            "wert": "Straße 1, 0000 Ort"
+          },
+          {
+            "label": "Telefon",
+            "wert": "Platzhalter"
+          },
+          {
+            "label": "Zahlung",
+            "wert": "Nur bar, keine 200- und 500-€-Scheine"
+          },
+          {
+            "label": "Mo–Fr",
+            "wert": "Platzhalter"
+          },
+          {
+            "label": "Sa, So, Feiertag",
+            "wert": "Platzhalter"
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Wir freuen uns auf dich.",
+        "text": "Platzhalter: Reservierung unter Telefonnummer."
+      }
+    }
+  ],
+  "veroeffentlicht": true
+}

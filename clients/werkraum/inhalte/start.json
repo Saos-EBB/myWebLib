@@ -1,0 +1,77 @@
+{
+  "titel": "Werkraum · Tischlerei für Einzelstücke",
+  "beschreibung": "Werkraum baut Möbel aus heimischem Holz, einzeln und auf Maß. Schreib uns, was du brauchst.",
+  "bloecke": [
+    {
+      "typ": "inhalte.buehne3d",
+      "daten": {
+        "szene": "werkraum",
+        "label": "3D-Ansicht eines Hockers aus Eiche",
+        "schritte": [
+          {
+            "ueberzeile": "Tischlerei · Wien",
+            "titel": "Möbel, die bleiben.",
+            "text": "Wir bauen Einzelstücke aus heimischem Holz: Tische, Hocker, Regale. Auf Maß und so, dass du sie in zwanzig Jahren noch hast.",
+            "hinweis": "Termine nach Vereinbarung"
+          },
+          {
+            "titel": "So arbeiten wir",
+            "liste": [
+              "Du erzählst, was du brauchst",
+              "Wir zeichnen und rechnen",
+              "Wir bauen, du holst ab"
+            ]
+          },
+          {
+            "titel": "Holz aus der Gegend",
+            "text": "Eiche, Esche und Nuss aus Sägewerken im Umkreis von 100 km. Geölt statt lackiert.",
+            "fakten": [
+              {
+                "label": "Herkunft des Holzes",
+                "wert": "100 km"
+              },
+              {
+                "label": "statt Lack",
+                "wert": "Öl"
+              }
+            ]
+          }
+        ]
+      },
+      "anker": "werkstatt"
+    },
+    {
+      "typ": "inhalte.fakten",
+      "anker": "details",
+      "daten": {
+        "titel": "Kontakt",
+        "eintraege": [
+          {
+            "label": "E-Mail",
+            "wert": "hallo@werkraum.example"
+          },
+          {
+            "label": "Telefon",
+            "wert": "Platzhalter"
+          },
+          {
+            "label": "Werkstatt",
+            "wert": "Platzhalter: Straße 1, 1010 Wien"
+          },
+          {
+            "label": "Zeiten",
+            "wert": "Mo–Fr nach Vereinbarung"
+          }
+        ]
+      }
+    },
+    {
+      "typ": "inhalte.text",
+      "daten": {
+        "titel": "Schreib uns.",
+        "text": "Eine Skizze oder ein Foto reicht für den Anfang."
+      }
+    }
+  ],
+  "veroeffentlicht": true
+}

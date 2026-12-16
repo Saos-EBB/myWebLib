@@ -1,0 +1,61 @@
+# auslieferung "kernel": Postgres + Kernel + Caddy (Export und Reverse-Proxy). Aufruf über bin/mylib.mjs.
+# Modul-Rollen und Schemas legt der Kernel beim Start an (packages/kernel/db/init.sql einmalig beim ersten DB-Start).
+name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME fehlt}
+
+services:
+  db:
+    image: docker.io/pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD fehlt}
+      POSTGRES_DB: ${DB_NAME:-kernel}
+      KERNEL_MIGRATOR_PW: ${KERNEL_MIGRATOR_PW:?KERNEL_MIGRATOR_PW fehlt}
+      KERNEL_PW: ${KERNEL_PW:?KERNEL_PW fehlt}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ../../kernel/db/init.sql:/kernel/init.sql:ro,z
+      - ./db-init.sh:/docker-entrypoint-initdb.d/10-kernel.sh:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kernel:
+    build:
+      context: ../../..
+      dockerfile: packages/betrieb/kernel/Dockerfile
+      target: kernel
+      args: { CLIENT: "${CLIENT:?CLIENT fehlt}" }
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      KERNEL_MIGRATOR_URL: postgres://mylib_migrator:${KERNEL_MIGRATOR_PW}@db:5432/${DB_NAME:-kernel}
+      KERNEL_MODUL_URL: postgres://db:5432/${DB_NAME:-kernel}
+      KERNEL_URL: postgres://mylib_kernel:${KERNEL_PW}@db:5432/${DB_NAME:-kernel}
+      KERNEL_DB_MODULE_SECRET: ${KERNEL_DB_MODULE_SECRET:?KERNEL_DB_MODULE_SECRET fehlt}
+      KERNEL_ORIGINS: ${PUBLIC_URL:-}
+      SETUP_TOKEN: ${SETUP_TOKEN:?SETUP_TOKEN fehlt}
+      KERNEL_ALTCHA_SCHLUESSEL: ${KERNEL_ALTCHA_SCHLUESSEL:?KERNEL_ALTCHA_SCHLUESSEL fehlt}
+      KERNEL_SMTP_HOST: ${KERNEL_SMTP_HOST:-}
+      KERNEL_SMTP_PORT: ${KERNEL_SMTP_PORT:-}
+      KERNEL_SMTP_USER: ${KERNEL_SMTP_USER:-}
+      KERNEL_SMTP_PASS: ${KERNEL_SMTP_PASS:-}
+      KERNEL_SMTP_FROM: ${KERNEL_SMTP_FROM:-}
+
+  web:
+    build:
+      context: ../../..
+      dockerfile: packages/betrieb/kernel/Dockerfile
+      target: web-kernel
+      args: { CLIENT: "${CLIENT:?CLIENT fehlt}", PUBLIC_URL: "${PUBLIC_URL:-}" }
+    restart: unless-stopped
+    depends_on:
+      kernel: { condition: service_healthy }
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:80"]
+
+volumes:
+  dbdata:

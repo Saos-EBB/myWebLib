@@ -22,6 +22,11 @@ describe("inhalte: suchtext", () => {
     for (const w of ["/bilder", "900", "hocker\n", "webp"]) assert.ok(!t.includes(w), w);
     assert.equal(suchtext([]), "");
   });
+
+  test("Fotobühne: Überzeile, Titel, Text und Bildbeschreibungen", () => {
+    const t = suchtext(parse([{ typ: "inhalte.fotobuehne", daten: { bilder: [{ src: "/a.webp", alt: "Holzofen" }], ueberzeile: "Pizzeria", titel: "Willkommen.", text: "Aus dem Ofen." } }]));
+    assert.equal(t, "Pizzeria\nWillkommen.\nAus dem Ofen.\nHolzofen");
+  });
 });
 
 describe("inhalte: Port suchindex gegen Postgres", { skip: TEST_PG ? false : "KERNEL_TEST_PG fehlt" }, () => {

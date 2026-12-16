@@ -11,12 +11,15 @@ export interface BlockDef<D = any> {
   readonly typ: string;
   /** Name im Editor (studio). */
   readonly titel: string;
-  readonly ansicht: ComponentType<{ daten: D }>;
+  /** `anker` = Anker der Block-Hülle (wird `id`), siehe inhalte. */
+  readonly ansicht: ComponentType<{ daten: D; anker?: string }>;
 }
 
 export interface BlockInstanz {
   readonly typ: string;
   readonly daten: unknown;
+  /** Sprungziel `#anker`, wird dem Renderer übergeben. */
+  readonly anker?: string;
 }
 
 export type BlockQuelle = () => Promise<{ readonly bloecke: readonly BlockDef[] }>;
@@ -68,7 +71,7 @@ export function Bloecke({ liste, registry: eigene, erlaubt, beiProblem = (m) => 
         const A = def.ansicht;
         return (
           <BlockGrenze key={i} typ={b.typ} beiFehler={(t, e) => beiProblem(`Block ${i}: '${t}' wirft (${(e as Error)?.message ?? e})`)}>
-            <A daten={b.daten} />
+            <A daten={b.daten} anker={b.anker} />
           </BlockGrenze>
         );
       })}

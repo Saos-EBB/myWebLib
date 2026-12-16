@@ -9,6 +9,23 @@ import { ladeModulRegistry } from "./registry.js";
 export interface LayoutProps {
   readonly navigation: ReactNode;
   readonly children: ReactNode;
+  /** U-s1: Kopf mit Marke (Name, Logo); die Navigation steht dann im Kopf. Ohne: nur Navigation wie bisher. */
+  readonly kopf?: KopfDaten;
+  /** U-s1: Fußzeile mit Text und Links (Impressum, Datenschutz). */
+  readonly fuss?: FussDaten;
+}
+
+export interface KopfDaten {
+  readonly name: string;
+  /** Pfad oder https-URL eines Bilds, dekorativ (der Name steht daneben). */
+  readonly logo?: string;
+  /** Ziel des Namens, Standard `/`. */
+  readonly href?: string;
+}
+
+export interface FussDaten {
+  readonly text?: string;
+  readonly links: readonly { readonly label: string; readonly pfad: string }[];
 }
 
 export interface LayoutDef {
@@ -28,12 +45,35 @@ export function ladeLayouts(opt: {
   return ladeModulRegistry<LayoutDef>({ was: "Layout-Datei", feld: "layouts", module: opt.module, quellen: opt.quellen, name: (d) => d.name });
 }
 
-/** Ohne gewähltes Layout: Navigation, darunter der Inhalt. */
-export function StandardLayout({ navigation, children }: LayoutProps) {
+/**
+ * Ohne gewähltes Layout: Navigation, darunter der Inhalt. Mit `kopf` steht die Navigation im Kopf neben der Marke,
+ * mit `fuss` folgt eine Fußzeile. CSS: `@mylib/web/css/layout.css`.
+ */
+export function StandardLayout({ navigation, children, kopf, fuss }: LayoutProps) {
   return (
     <>
-      {navigation}
+      {kopf ? (
+        <header className="mylib-kopf">
+          <a className="mylib-marke" href={kopf.href ?? "/"}>
+            {kopf.logo && <img src={kopf.logo} alt="" width={32} height={32} />}
+            <span>{kopf.name}</span>
+          </a>
+          {navigation}
+        </header>
+      ) : navigation}
       <main className="mylib-layout-standard">{children}</main>
+      {fuss && (
+        <footer className="mylib-fuss">
+          <div className="mylib-fuss-innen">
+            {fuss.text && <span className="mylib-fuss-text">{fuss.text}</span>}
+            {fuss.links.length > 0 && (
+              <nav aria-label="Rechtliches">
+                <ul>{fuss.links.map((l) => <li key={l.pfad}><a href={l.pfad}>{l.label}</a></li>)}</ul>
+              </nav>
+            )}
+          </div>
+        </footer>
+      )}
     </>
   );
 }

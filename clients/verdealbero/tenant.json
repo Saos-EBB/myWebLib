@@ -1,0 +1,74 @@
+{
+  "slug": "verdealbero",
+  "auslieferung": "statisch",
+  "sprachen": [
+    "de"
+  ],
+  "marke": {
+    "name": "Verde Albero",
+    "rechtlicherName": "Platzhalter: Inhaber der Pizzeria Verde Albero",
+    "adresse": "Platzhalter: Straße 1, 0000 Ort",
+    "email": "platzhalter@verdealbero.example"
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#f6f0e6",
+      "text": "#1f2a1f",
+      "text-soft": "#3f4a3c",
+      "line": "#e0d6c4",
+      "accent": "#2f5d3a",
+      "on-accent": "#f8f3ea",
+      "glow": "#b0412b",
+      "font-display": "\"Fraunces Variable\", Georgia, serif",
+      "font-body": "\"Manrope Variable\", system-ui, sans-serif"
+    },
+    "schriften": [
+      {
+        "familie": "Fraunces Variable",
+        "datei": "/fonts/fraunces-latin-wght-normal.woff2",
+        "gewicht": "100 900"
+      },
+      {
+        "familie": "Manrope Variable",
+        "datei": "/fonts/manrope-latin-wght-normal.woff2",
+        "gewicht": "200 800"
+      }
+    ]
+  },
+  "module": {
+    "inhalte": {
+      "startseite": "start",
+      "rahmen": {
+        "logo": "/baum.svg",
+        "fusszeile": "© Pizzeria Verde Albero · Nur Barzahlung",
+        "navigation": [
+          {
+            "label": "Speisekarte",
+            "pfad": "#karte"
+          },
+          {
+            "label": "Galerie",
+            "pfad": "#galerie"
+          },
+          {
+            "label": "Kontakt",
+            "pfad": "#details"
+          }
+        ]
+      },
+      "geschaeft": {
+        "typ": "Restaurant",
+        "adresse": {
+          "strasse": "Straße 1",
+          "plz": "0000",
+          "ort": "Ort",
+          "land": "AT"
+        },
+        "kueche": "Pizza, Pasta, Grill"
+      }
+    },
+    "web-kit": {
+      "consent": false
+    }
+  }
+}

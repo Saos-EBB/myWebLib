@@ -33,3 +33,5 @@ export { Echtzeit, erstelleEchtzeit, type Ziel, type EchtzeitKontext, type Echtz
 export { Strom } from "./http/host";
 export { baueKatalog, type KatalogEintrag } from "./katalog";
 export { llmStructured, llmEmbed, LlmAntwortUngueltig, LlmZeitueberschreitung, type LlmStructuredOptionen, type LlmEmbedOptionen } from "./llm";
+export { rechtsseiteHtml, RECHTSSEITE_CSS, type RechtsseitenDaten } from "./dsgvo/rechtsseite";
+export { NeuerRechtstext } from "./dsgvo/rechtstexte";

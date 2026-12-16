@@ -1,0 +1,15 @@
+# auslieferung "statisch": nur Caddy mit dem Export, keine API, keine DB. Aufruf über bin/mylib.mjs (mylib up <slug>).
+name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME fehlt}
+
+services:
+  web:
+    build:
+      context: ../../..
+      dockerfile: packages/betrieb/kernel/Dockerfile
+      target: statisch
+      args: { CLIENT: "${CLIENT:?CLIENT fehlt}", PUBLIC_URL: "${PUBLIC_URL:-}" }
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    # nur lokal erreichbar; compose.prod.yml öffnet 80/443 für den Betrieb
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:80"]

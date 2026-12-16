@@ -6,7 +6,7 @@
     "build:packages": "npm run build -w packages/core -w packages/payment -w packages/mail -w packages/kernel -w packages/betrieb -w packages/web",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
     "test": "npm run build:packages && npm test --workspaces --if-present && npm run test:bin",
-    "test:bin": "npm run build -w module && node --test --test-concurrency=1 bin/messen.test.mjs bin/messen-manifeste.test.mjs bin/messen-modelle.test.mjs bin/durchlauf-bestellung.test.mjs bin/durchlauf-reklamation.test.mjs",
+    "test:bin": "npm run build -w module && node --test --test-concurrency=1 bin/messen.test.mjs bin/messen-manifeste.test.mjs bin/messen-modelle.test.mjs bin/durchlauf-bestellung.test.mjs bin/durchlauf-reklamation.test.mjs bin/kernel-export.test.mjs bin/mylib-kernel.test.mjs",
     "lizenzen": "node bin/lizenzen.mjs",
     "messen": "npm run build:packages && npm run build -w module && node bin/messen.mjs",
     "messen:modelle": "node bin/messen-modelle.mjs",

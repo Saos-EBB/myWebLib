@@ -173,3 +173,5 @@ Stand: Loader, Migrator, DB-Zugang pro Modul, HTTP-Host (k01), Manifest und Star
 
 ## Tests
 `npm test -w packages/kernel` (Node 26). Die DB-Tests brauchen `KERNEL_TEST_PG` (Superuser-URL, z. B. `postgres://postgres:pw@localhost:5432/postgres`), sonst werden sie übersprungen. Die Dateien laufen nacheinander (`--test-concurrency=1`), weil Rollen für die ganze Instanz gelten. Sie legen die DBs `kernel_migrator_test`, `kernel_konto*_test` und die Rollen `mylib_*`, `konto`, `shop`, `blog`, `evil`, `hoerer` an und räumen sie wieder ab: nicht gegen eine Instanz laufen lassen, die diese Namen nutzt.
+
+- U-s1: `index.ts` exportiert `rechtsseiteHtml`, `RECHTSSEITE_CSS`, `RechtsseitenDaten`, `NeuerRechtstext` (der Static Export rendert Impressum/Datenschutz damit ohne DB). `bin/kernel-start.mjs --host` / `KERNEL_HOST` (Standard 127.0.0.1; im Container 0.0.0.0, damit Caddy den Kernel erreicht).

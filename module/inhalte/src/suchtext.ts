@@ -9,26 +9,30 @@ export function suchtext(bloecke: readonly Block[]): string {
   for (const b of bloecke) {
     switch (b.typ) {
       case "inhalte.text":
-        t.push(b.daten.titel, b.daten.text);
+        t.push(b.daten.ueberzeile, b.daten.titel, b.daten.text);
         break;
       case "inhalte.bild":
         t.push(b.daten.alt, b.daten.beschriftung);
         break;
       case "inhalte.galerie":
-        t.push(b.daten.titel);
+        t.push(b.daten.ueberzeile, b.daten.titel, b.daten.text);
         for (const x of b.daten.bilder) t.push(x.alt, x.beschriftung);
         break;
       case "inhalte.fakten":
-        t.push(b.daten.titel);
+        t.push(b.daten.ueberzeile, b.daten.titel);
         for (const x of b.daten.eintraege) t.push(x.label, x.wert);
         break;
       case "inhalte.speisekarte":
-        t.push(b.daten.titel, b.daten.hinweis);
+        t.push(b.daten.ueberzeile, b.daten.titel, b.daten.text, b.daten.hinweis);
         for (const a of b.daten.allergene ?? []) t.push(a.label);
         for (const k of b.daten.kategorien) {
           t.push(k.titel, k.text);
           for (const g of k.gerichte) t.push(g.name, g.text, ...(g.tags ?? []));
         }
+        break;
+      case "inhalte.fotobuehne":
+        t.push(b.daten.ueberzeile, b.daten.titel, b.daten.text, b.daten.hinweis);
+        for (const x of b.daten.bilder) t.push(x.alt, x.beschriftung);
         break;
       case "inhalte.buehne3d":
         t.push(b.daten.label);

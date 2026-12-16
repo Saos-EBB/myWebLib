@@ -24,4 +24,15 @@ describe("Layouts", () => {
     assert.equal(renderToString(<R navigation={<nav>N</nav>}><p>I</p></R>), '<div class="seitlich"><aside><nav>N</nav></aside><main><p>I</p></main></div>');
     assert.equal(renderToString(<StandardLayout navigation={<nav>N</nav>}><p>I</p></StandardLayout>), '<nav>N</nav><main class="mylib-layout-standard"><p>I</p></main>');
   });
+
+  test("Kopf mit Marke und Navigation, Fuß mit Text und Links; ohne beide unverändert", () => {
+    // React 19 setzt vor ein <img> ein <link rel="preload">; für den Vergleich weg.
+    const h = renderToString(
+      <StandardLayout navigation={<nav>N</nav>} kopf={{ name: "Lokal <1>", logo: "/logo.svg" }} fuss={{ text: "© Lokal", links: [{ label: "Impressum", pfad: "/dsgvo/impressum" }, { label: "Datenschutz", pfad: "/dsgvo/datenschutz" }] }}><p>I</p></StandardLayout>,
+    ).replace(/^<link [^>]*\/>/, "");
+    assert.match(h, /^<header class="mylib-kopf"><a class="mylib-marke" href="\/"><img src="\/logo\.svg" alt="" width="32" height="32"\/><span>Lokal &lt;1&gt;<\/span><\/a><nav>N<\/nav><\/header><main class="mylib-layout-standard"><p>I<\/p><\/main><footer class="mylib-fuss">/);
+    assert.match(h, /<span class="mylib-fuss-text">© Lokal<\/span>/);
+    assert.match(h, /<a href="\/dsgvo\/impressum">Impressum<\/a>.*<a href="\/dsgvo\/datenschutz">Datenschutz<\/a>/);
+    assert.equal(renderToString(<StandardLayout navigation={<nav>N</nav>} kopf={{ name: "X" }}><p>I</p></StandardLayout>).includes("<img"), false);
+  });
 });

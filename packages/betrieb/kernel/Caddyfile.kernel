@@ -1,0 +1,18 @@
+# auslieferung "kernel": Dateien des Exports zuerst, /api/* und /dsgvo/* an den Kernel (kernel:8790).
+# Die Rechtsseiten (Impressum, Datenschutz) kommen als Datei, bis sie in der DB gepflegt werden (U-s2).
+import /etc/caddy/sicher.caddy
+{$SITE_ADDRESS::80} {
+	import sicher
+	@recht path /dsgvo/impressum /dsgvo/datenschutz /dsgvo/rechtsseite.css
+	handle @recht {
+		import dateien
+	}
+	@kernel path /api/* /dsgvo/*
+	handle @kernel {
+		reverse_proxy kernel:8790
+	}
+	handle {
+		import dateien
+	}
+	import fehlerseite
+}

@@ -1,0 +1,63 @@
+{
+  "slug": "werkraum",
+  "auslieferung": "statisch",
+  "sprachen": [
+    "de"
+  ],
+  "marke": {
+    "name": "Werkraum",
+    "rechtlicherName": "Platzhalter: Name des Betreibers",
+    "adresse": "Platzhalter: Straße 1, 1010 Wien",
+    "email": "hallo@werkraum.example"
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#f1ece4",
+      "text": "#221d18",
+      "text-soft": "#4a423a",
+      "line": "#ddd4c6",
+      "accent": "#8a5a2b",
+      "on-accent": "#fbf7f1",
+      "font-display": "\"Gloock\", Georgia, serif",
+      "font-body": "\"Hanken Grotesk Variable\", system-ui, sans-serif",
+      "glow": "#8a5a2b"
+    },
+    "schriften": [
+      {
+        "familie": "Gloock",
+        "datei": "/fonts/gloock-latin-400-normal.woff2",
+        "gewicht": "400"
+      },
+      {
+        "familie": "Hanken Grotesk Variable",
+        "datei": "/fonts/hanken-grotesk-latin-wght-normal.woff2",
+        "gewicht": "100 900"
+      }
+    ]
+  },
+  "module": {
+    "inhalte": {
+      "startseite": "start",
+      "rahmen": {
+        "fusszeile": "Demo-Visitenkarte. Werkraum gibt es nicht.",
+        "navigation": [
+          {
+            "label": "Werkstatt",
+            "pfad": "#werkstatt-0"
+          },
+          {
+            "label": "So arbeiten wir",
+            "pfad": "#werkstatt-1"
+          },
+          {
+            "label": "Kontakt",
+            "pfad": "#details"
+          }
+        ]
+      }
+    },
+    "web-kit": {
+      "consent": false
+    }
+  }
+}

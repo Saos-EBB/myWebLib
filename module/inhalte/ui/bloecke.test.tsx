@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { BLOCK_TYPEN, bloeckeSchema } from "../src/bloecke";
 import { bloecke } from "./bloecke";
 
@@ -59,5 +59,35 @@ describe("inhalte: Block-Renderer", () => {
     const h = zeige("inhalte.buehne3d", { szene: "hocker", label: "Hocker, 3D", schritte: [{ ueberzeile: "Werkraum", titel: "Ein Hocker." }, { titel: "Eiche." }] });
     assert.match(h, /^<section class="inhalte-buehne" data-szene="hocker"><canvas class="inhalte-buehne-canvas" role="img" aria-label="Hocker, 3D"><\/canvas>/);
     assert.match(h, /<li data-schritt="0"><p class="inhalte-ueberzeile">Werkraum<\/p><h2>Ein Hocker\.<\/h2><\/li><li data-schritt="1"><h2>Eiche\.<\/h2><\/li>/);
+  });
+
+  test("Anker wird id; 3D-Bühne setzt id je Schritt (Navigation #werkstatt-0)", () => {
+    const [b] = bloeckeSchema().parse([{ typ: "inhalte.buehne3d", anker: "werkstatt", daten: { szene: "x", label: "X", schritte: [{ titel: "A" }, { titel: "B" }] } }]);
+    const Ansicht = bloecke.find((d) => d.typ === b!.typ)!.ansicht;
+    const h = renderToStaticMarkup(<Ansicht daten={b!.daten} anker={b!.anker} />);
+    assert.match(h, /^<section class="inhalte-buehne" data-szene="x" id="werkstatt">/);
+    assert.match(h, /<li data-schritt="0" id="werkstatt-0">/);
+    assert.match(h, /<li data-schritt="1" id="werkstatt-1">/);
+  });
+
+  test("Fotobühne ohne JS: erstes Bild sichtbar, keine Punkte; Deko als Zierbild", () => {
+    const h = zeige("inhalte.fotobuehne", { bilder: [{ src: "/1.webp", alt: "Eins" }, { src: "/2.webp", alt: "Zwei" }], titel: "Willkommen.", ueberzeile: "Pizzeria", deko: { src: "/logo.svg", alt: "" } });
+    assert.match(h, /<img src="\/1\.webp" alt="Eins" class="an" loading="eager"/);
+    assert.match(h, /<img src="\/2\.webp" alt="Zwei" aria-hidden="true" loading="lazy"/);
+    assert.doesNotMatch(h, /inhalte-fotobuehne-punkte/);
+    assert.match(h, /<h1>Willkommen\.<\/h1>/);
+    assert.match(h, /inhalte-fotobuehne-deko" src="\/logo\.svg" alt="" aria-hidden="true"/);
+  });
+
+  test("Speisekarte mit filter: Server-HTML zeigt alles und noch keine Bedienelemente (die kommen nach dem Hydrieren)", () => {
+    const h = zeige("inhalte.speisekarte", {
+      filter: true, allergene: [{ code: "A", label: "Gluten" }],
+      kategorien: [{ titel: "Vorspeisen", gerichte: [{ name: "Bruschetta", tags: ["vegetarisch"], allergene: ["A"] }, { name: "Salat", tags: ["vegan"], allergene: [] }] }],
+    });
+    assert.doesNotMatch(h, /inhalte-karte-filter/);
+    assert.doesNotMatch(h, /hidden/);
+    assert.match(h, /Bruschetta/);
+    assert.match(h, /Salat/);
+    assert.match(renderToString(<div />), /div/);
   });
 });

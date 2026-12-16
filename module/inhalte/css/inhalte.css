@@ -36,3 +36,59 @@
 .inhalte-fakten-liste dt { color: var(--text-soft); }
 .inhalte-fakten-liste dd { margin: 0; }
 .inhalte-hinweis { font-size: var(--fs-small); color: var(--text-soft); }
+
+/* Überzeile, Texte zu Abschnitten */
+.inhalte-ueberzeile { text-transform: uppercase; letter-spacing: .08em; color: var(--glow); font-weight: 600; }
+.inhalte-galerie-text, .inhalte-karte-text { color: var(--text-soft); max-width: 40rem; }
+.inhalte-text p { max-width: 40rem; }
+[id] { scroll-margin-top: var(--s6); }
+
+/* Speisekarte: Filter (erst nach dem Hydrieren), Merkmale */
+.inhalte-karte-filter { display: grid; gap: var(--s2); margin: var(--s3) 0; }
+.inhalte-karte-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.inhalte-karte-chips button, .inhalte-karte-reset { font: inherit; font-size: var(--fs-small); cursor: pointer; padding: var(--s1) var(--s3); border: 1px solid var(--line); border-radius: var(--s6); background: transparent; color: var(--text); }
+.inhalte-karte-chips button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.inhalte-karte-chips button:focus-visible, .inhalte-karte-reset:focus-visible, .inhalte-fotobuehne-punkte button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.inhalte-karte-ohne summary { cursor: pointer; font-size: var(--fs-small); margin-bottom: var(--s2); }
+.inhalte-karte-zaehler { margin: 0; font-size: var(--fs-small); color: var(--text-soft); }
+.inhalte-karte-tags { text-transform: lowercase; }
+.inhalte-karte-leer { color: var(--text-soft); }
+.inhalte-karte [hidden] { display: none; }
+
+/* Fotobühne: Text links, Foto-Rahmen rechts, Fotos blenden über (Port von skeletons/s2-product/web/src/style.css .hero) */
+.inhalte-fotobuehne { position: relative; max-width: var(--max); margin: 0 auto; padding: var(--s5) var(--gutter); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s6); align-items: center; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
+.inhalte-fotobuehne-text { display: grid; gap: var(--s3); max-width: 32rem; }
+.inhalte-fotobuehne-text h1 { font-family: var(--font-display); font-size: var(--fs-h2); line-height: 1.1; margin: 0; }
+.inhalte-fotobuehne-text p { margin: 0; color: var(--text-soft); }
+.inhalte-fotobuehne-text .inhalte-ueberzeile { color: var(--glow); font-size: var(--fs-small); }
+.inhalte-fotobuehne-orn { width: 22px; height: 22px; vertical-align: middle; margin-right: var(--s2); }
+.inhalte-fotobuehne-medien { position: relative; width: 100%; }
+.inhalte-fotobuehne-deko { position: absolute; z-index: 0; left: -9rem; bottom: -2rem; width: 12rem; pointer-events: none; transform: rotate(-4deg); }
+.inhalte-fotobuehne-rahmen { position: relative; z-index: 1; display: grid; aspect-ratio: 4 / 5; max-height: 80vh; width: 100%; border-radius: var(--s4); overflow: hidden; background: var(--line); }
+.inhalte-fotobuehne-rahmen > img { grid-area: 1 / 1; width: 100%; height: 100%; min-height: 0; object-fit: cover; opacity: 0; transition: opacity 1s ease; }
+.inhalte-fotobuehne-rahmen > img.an { opacity: 1; }
+.inhalte-fotobuehne-punkte { position: absolute; left: 0; right: 0; bottom: var(--s3); display: flex; justify-content: center; gap: var(--s1); }
+.inhalte-fotobuehne-punkte button { all: unset; cursor: pointer; width: 28px; height: 24px; display: grid; place-items: center; }
+.inhalte-fotobuehne-punkte button::before { content: ""; width: 8px; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 60%, transparent); transition: width .3s, background-color .3s; }
+.inhalte-fotobuehne-punkte button[aria-pressed="true"]::before { width: 22px; background: var(--bg); }
+@media (max-width: 820px) {
+  .inhalte-fotobuehne { grid-template-columns: 1fr; gap: var(--s4); padding-top: var(--s3); }
+  .inhalte-fotobuehne-medien { order: -1; }
+  .inhalte-fotobuehne-rahmen { aspect-ratio: 4 / 3.4; max-height: 56vh; }
+  .inhalte-fotobuehne-deko { left: auto; right: 0; bottom: -2rem; width: 6rem; z-index: 2; transform: rotate(5deg); }
+}
+@media (prefers-reduced-motion: reduce) { .inhalte-fotobuehne-rahmen > img { transition: none; } }
+
+/* 3D-Bühne mit laufender Szene (data-bereit, setzt die App): Schritte links, Canvas rechts fest, aktiver Schritt hell */
+.inhalte-buehne[data-bereit] { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s5); max-width: var(--max); }
+.inhalte-buehne[data-bereit] .inhalte-buehne-canvas { grid-column: 2; grid-row: 1; height: 100vh; }
+.inhalte-buehne[data-bereit] .inhalte-buehne-schritte { grid-column: 1; grid-row: 1; }
+.inhalte-buehne[data-bereit] .inhalte-buehne-schritte > li { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; opacity: .35; transition: opacity .55s; }
+.inhalte-buehne[data-bereit] .inhalte-buehne-schritte > li.an { opacity: 1; }
+@media (max-width: 820px) {
+  .inhalte-buehne[data-bereit] { grid-template-columns: 1fr; }
+  .inhalte-buehne[data-bereit] .inhalte-buehne-canvas { grid-column: 1; position: sticky; top: 0; height: 50vh; z-index: 0; }
+  .inhalte-buehne[data-bereit] .inhalte-buehne-schritte { grid-column: 1; grid-row: 2; position: relative; z-index: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .inhalte-buehne[data-bereit] .inhalte-buehne-schritte > li { transition: none; } }
+.inhalte-galerie img { aspect-ratio: 4 / 3; object-fit: cover; cursor: zoom-in; }

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // mylib: Kunden anlegen und deren Stack starten. Kunden liegen in clients/<slug>, das Skelett bleibt unberührt.
+// Kernel-Kunden (clients/<slug>/tenant.json mit `module`, U-s1): bin/mylib-kernel.mjs. Wurzel der Kunden: MYLIB_CLIENTS.
 //   mylib new <slug> [--from halde] [--port 8081]   Kundenordner aus Vorlage, .env mit frischen Geheimnissen
 //   mylib env <slug> [--port 8081]                   nur .env anlegen (z. B. nach frischem Clone)
-//   mylib check <slug>                                client.json prüfen
+//   mylib check <slug>                                client.json prüfen (Kernel-Kunde: Export-Prüfung, siehe bin/mylib-kernel.mjs)
 //   mylib up <slug> | down <slug> | logs <slug>      Docker-Stack des Kunden (lokal)
 //   mylib deploy <slug>                               Betrieb: prüft .env, dann Stack mit Caddy (TLS) und Sicherung
 //   mylib backup <slug>                               sofort sichern (läuft sonst jede Nacht um 3 Uhr)
@@ -14,6 +15,7 @@ import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { CliFehler, istKernelKunde, kernelAdmin, kernelCli, kernelSmoke } from "./mylib-kernel.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const [cmd, slug, ...rest] = process.argv.slice(2);
@@ -23,7 +25,26 @@ const SLUG = /^[a-z][a-z0-9-]{1,30}$/;
 if (!cmd || !slug) die("Aufruf: mylib <new|env|check|up|down|logs|deploy|backup|smoke|admin> <slug>");
 if (!SLUG.test(slug)) die("slug: Kleinbuchstaben, Ziffern, Bindestrich");
 
-const dir = join(root, "clients", slug);
+const clientsRoot = process.env.MYLIB_CLIENTS ?? join(root, "clients");
+const dir = join(clientsRoot, slug);
+
+// Kernel-Kunden (tenant.json mit `module`, U-s1) und Vorlagen dafür gehen über bin/mylib-kernel.mjs; alte Kunden unten unverändert.
+{
+  const vorlage = cmd === "new" ? flag("from", "halde") : null;
+  const kernel = cmd === "new" ? (SLUG.test(vorlage ?? "") && istKernelKunde(join(clientsRoot, vorlage))) : istKernelKunde(dir);
+  if (kernel) {
+    try {
+      const args = { cmd, slug, rest, root, clientsRoot };
+      let code = kernelCli(args);
+      if (code === null && cmd === "admin") { await kernelAdmin(args); code = 0; }
+      else if (code === null && cmd === "smoke") code = await kernelSmoke(args);
+      process.exit(code ?? 0);
+    } catch (e) {
+      if (e instanceof CliFehler || e?.code === "ENOENT") die(e instanceof CliFehler ? e.message : `Datei fehlt: ${e.path}`);
+      throw e;
+    }
+  }
+}
 const envFile = join(dir, ".env");
 const hex = (n) => randomBytes(n).toString("hex");
 const STRIPE_PLACEHOLDER = "sk_test_platzhalter_nur_lokal";

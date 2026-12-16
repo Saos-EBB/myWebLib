@@ -17,11 +17,12 @@ const DATEN = {
   },
   "inhalte.buehne3d": { szene: "hocker", label: "Hocker aus Eiche, 3D", schritte: [{ ueberzeile: "Werkraum", titel: "Ein Hocker.", hinweis: "Versand in 2 Tagen", liste: ["Eiche"], fakten: [{ label: "Höhe", wert: "45 cm" }] }] },
   "inhalte.fakten": { titel: "Details", eintraege: [{ label: "Gewicht", wert: "410 g" }] },
+  "inhalte.fotobuehne": { bilder: [{ src: "/buehne/1.webp", alt: "Pizza" }, { src: "/buehne/2.webp", alt: "Ofen" }], ueberzeile: "Pizzeria", titel: "Willkommen.", deko: { src: "/logo.svg", alt: "" } },
 } as const;
 const b = <T extends keyof typeof DATEN>(typ: T, daten: unknown = DATEN[typ]) => ({ typ, daten });
 const BEISPIEL = {
   text: b("inhalte.text"), bild: b("inhalte.bild"), galerie: b("inhalte.galerie"),
-  speisekarte: b("inhalte.speisekarte"), buehne3d: b("inhalte.buehne3d"), fakten: b("inhalte.fakten"),
+  speisekarte: b("inhalte.speisekarte"), buehne3d: b("inhalte.buehne3d"), fakten: b("inhalte.fakten"), fotobuehne: b("inhalte.fotobuehne"),
 };
 
 const fehler = (bloecke: unknown[], erlaubt?: Parameters<typeof bloeckeSchema>[0]) => {
@@ -62,6 +63,28 @@ describe("Block-Schemas", () => {
     assert.match(sk({ ...k, allergene: [{ code: "A", label: "Gluten" }] }), /Allergen 'G' fehlt in der Legende/);
     assert.match(sk({ ...k, allergene: [...k.allergene, { code: "A", label: "doppelt" }] }), /Allergen-Code doppelt/);
     assert.match(sk({ ...k, kategorien: [{ titel: "Pizza", gerichte: [{ name: "M", preisCent: [900, 1200] }] }] }), /preisCent: Mehrere Preise/);
+  });
+});
+
+describe("Block-Schemas U-s1: Anker, Fotobühne, Speisekarte-Filter", () => {
+  test("Fotobühne: 0 Bilder und javascript:-Quelle werden abgelehnt", () => {
+    const f = DATEN["inhalte.fotobuehne"];
+    assert.match(fehler([b("inhalte.fotobuehne", { ...f, bilder: [] })]).join(), /^0\.daten\.bilder:/);
+    assert.notDeepEqual(fehler([b("inhalte.fotobuehne", { ...f, bilder: [{ src: "javascript:alert(1)", alt: "" }] })]), []);
+    assert.notDeepEqual(fehler([b("inhalte.fotobuehne", { ...f, bilder: Array.from({ length: 11 }, () => ({ src: "/a.webp", alt: "" })) })]), []);
+  });
+
+  test("Anker: gültig, doppelt → Fehler am Feld, falsches Format → Fehler", () => {
+    assert.deepEqual(fehler([{ ...BEISPIEL.text, anker: "karte" }, { ...BEISPIEL.galerie, anker: "galerie-2" }]), []);
+    assert.match(fehler([{ ...BEISPIEL.text, anker: "karte" }, { ...BEISPIEL.galerie, anker: "karte" }]).join(), /^1\.anker: Anker 'karte' kommt auf der Seite doppelt vor/);
+    for (const a of ["Karte", "1karte", "a b", "a\"b", "-x", "x".repeat(42)]) assert.match(fehler([{ ...BEISPIEL.text, anker: a }]).join(), /^0\.anker:/, a);
+  });
+
+  test("Speisekarte: filter, ueberzeile, text angenommen; Galerie/Fakten/Text mit ueberzeile", () => {
+    const k = DATEN["inhalte.speisekarte"];
+    assert.deepEqual(fehler([b("inhalte.speisekarte", { ...k, filter: true, ueberzeile: "Karte", text: "Beispiele" })]), []);
+    assert.notDeepEqual(fehler([b("inhalte.speisekarte", { ...k, filter: "ja" })]), []);
+    assert.deepEqual(fehler([b("inhalte.galerie", { ...DATEN["inhalte.galerie"], ueberzeile: "Galerie", text: "Fotos" }), b("inhalte.fakten", { ...DATEN["inhalte.fakten"], ueberzeile: "Zeiten" }), b("inhalte.text", { ...DATEN["inhalte.text"], ueberzeile: "Hallo" })]), []);
   });
 });
 

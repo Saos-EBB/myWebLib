@@ -1,0 +1,6 @@
+# Zusatz für lokal (nur auslieferung "kernel"): Mailpit fängt Mails des Kernels ab (KERNEL_SMTP_HOST=mailpit in der .env).
+services:
+  mailpit:
+    image: docker.io/axllent/mailpit:v1.33.1
+    restart: unless-stopped
+    ports: ["127.0.0.1:${MAILPIT_PORT:-10025}:8025"]

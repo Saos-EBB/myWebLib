@@ -1,0 +1,15 @@
+# auslieferung "statisch": nur Dateien des Exports (/srv), keine API. SITE_ADDRESS = Domain oder :80 lokal.
+import /etc/caddy/sicher.caddy
+{$SITE_ADDRESS::80} {
+	import sicher
+	handle /api/kernel/theme.css {
+		import dateien
+	}
+	handle /api/* {
+		respond "Keine API (statische Auslieferung)" 404
+	}
+	handle {
+		import dateien
+	}
+	import fehlerseite
+}

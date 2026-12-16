@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { z } from "zod";
 import { defineModul, HttpFehler, type ModulKontext, type Route } from "@mylib/kernel";
-import { BLOCK_SCHEMAS, BLOCK_TYPEN, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";
+import { BLOCK_SCHEMAS, BLOCK_TYPEN, BildQuelle, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";
 import { suchtext } from "./suchtext";
 
 /**
@@ -12,7 +12,26 @@ import { suchtext } from "./suchtext";
 
 export const PFAD = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
+const kurzText = z.string().trim().min(1).max(200);
+
+/** Rahmen um alle Seiten (Kopf mit Logo, Navigation, Fußzeile). Navigation: `#anker` auf der Seite oder `/pfad`. */
+export const Rahmen = z.object({
+  logo: BildQuelle.optional(),
+  fusszeile: kurzText.optional(),
+  navigation: z.array(z.object({ label: kurzText, pfad: z.string().regex(/^(#[a-z][a-z0-9-]{0,50}|\/[a-z0-9/-]{0,80})$/, "Pfad als #anker oder /pfad") }).strict()).max(10).optional(),
+}).strict();
+
+/** Angaben für JSON-LD `LocalBusiness` (Suchmaschinen), Port von skeletons/s2-product/web/seo.ts localBusinessJsonLd. */
+export const Geschaeft = z.object({
+  typ: z.string().regex(/^[A-Za-z]{1,40}$/, "Schema.org-Typ, z. B. Restaurant"),
+  adresse: z.object({ strasse: kurzText, plz: kurzText, ort: kurzText, land: z.string().regex(/^[A-Z]{2}$/, "Land als ISO-Code, z. B. AT") }).strict(),
+  kueche: kurzText.optional(),
+  telefon: kurzText.optional(),
+}).strict();
+
 export const InhalteConfig = z.object({
+  rahmen: Rahmen.optional(),
+  geschaeft: Geschaeft.optional(),
   /** Pfad der Seite, die unter `/` erscheint. */
   startseite: z.string().regex(PFAD).default("start"),
   /** Block-Typen, die der Mandant nutzen darf. Andere werden beim Speichern abgelehnt. */
@@ -60,14 +79,14 @@ export function pruefeBloecke(erlaubt: readonly BlockTyp[], bloecke: unknown): {
 const BlockFehlerSchema = z.object({ pfad: z.string(), meldung: z.string() });
 const SeiteKurz = z.object({ pfad: z.string(), titel: z.string(), veroeffentlicht: z.boolean(), version: z.number().int() });
 const SeiteVoll = z.object({
-  pfad: z.string(), titel: z.string(), beschreibung: z.string(), bloecke: z.array(z.object({ typ: z.string(), daten: z.unknown() })),
+  pfad: z.string(), titel: z.string(), beschreibung: z.string(), bloecke: z.array(z.object({ typ: z.string(), daten: z.unknown(), anker: z.string().optional() })),
   veroeffentlicht: z.boolean(), version: z.number().int(), geaendert: z.string(),
 });
 
 /** Anzeigenamen für den Editor (Studio). */
 const TYP_TITEL: Record<BlockTyp, string> = {
   "inhalte.text": "Text", "inhalte.bild": "Bild", "inhalte.galerie": "Galerie",
-  "inhalte.speisekarte": "Speisekarte", "inhalte.buehne3d": "3D-Bühne", "inhalte.fakten": "Fakten",
+  "inhalte.speisekarte": "Speisekarte", "inhalte.buehne3d": "3D-Bühne", "inhalte.fakten": "Fakten", "inhalte.fotobuehne": "Fotobühne",
 };
 
 /** Hört `studio.freigegeben`: gleiche Prüfung wie der PUT, Upsert mit veröffentlicht, idempotent. */
@@ -167,7 +186,7 @@ async function freigabeUebernehmen(daten: unknown, ctx: ModulKontext<InhalteConf
 export default defineModul({
   name: "inhalte",
   version: "0.1.0",
-  zweck: "Seiten aus Blöcken: Text, Bild, Galerie, Speisekarte, 3D-Bühne.",
+  zweck: "Seiten aus Blöcken: Text, Bild, Galerie, Speisekarte, Fotobühne, 3D-Bühne.",
   status: "live",
   bedarf: { ramMb: 5, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: [],
@@ -240,4 +259,6 @@ export default defineModul({
 });
 
 export { suchtext } from "./suchtext";
-export { BLOCK_SCHEMAS, BLOCK_TYPEN, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";
+export { ANKER, BLOCK_SCHEMAS, BLOCK_TYPEN, bloeckeSchema, type Block, type BlockTyp } from "./bloecke";
+export { filtereKarte, type KartenAuswahl, type KartenTreffer } from "./karte-filter";
+export { ausClient, type AusClient, type S1Client } from "./aus-client";

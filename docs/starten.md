@@ -115,4 +115,7 @@ Vite leitet `/api` an `127.0.0.1:$KERNEL_PORT` weiter. Mit dem echten Kernel dah
 
 - **Keine echte Frontend-App:** die Demo lädt nur `demo/module/*/ui`, nicht `module/*/ui` (Konsole: `Block-Datei fehlt im Build`). Einfachste Lösung: eine App wie `demo/main.tsx`, deren `import.meta.glob` auf `../../module/*/ui/…` zeigt.
 - **Keine Login-Seite:** der Router leitet auf `/konto/anmelden`, die Seite gibt es nicht. Anmelden geht nur per API.
-- **Kein Compose/Caddy für den Kernel:** `kernel-start.mjs` lauscht nur auf 127.0.0.1, im Betrieb gehört Caddy davor (`/api/*`, `/dsgvo/*`, Modul-Pfade an den Kernel).
+- ~~Kein Compose/Caddy für den Kernel~~ (seit U-s1 vorhanden): `packages/betrieb/kernel/` (Compose, Caddy, Dockerfile), `kernel-start.mjs --host 0.0.0.0` im Container, CLI `mylib up|smoke|deploy|admin <slug>` für Kunden mit `tenant.json` (`module`). Noch ohne SPA-App, ohne DB-Sicherung und ohne Rechtstexte in der DB.
+
+## Kunden mit Kernel (U-s1)
+`node bin/mylib.mjs new <slug> --from pizzeria --port 8080`, `mylib check|up|smoke <slug>`; Static Export allein: `node bin/kernel-export.mjs --tenant <slug> --aus <ordner> [--url https://…]`. Ablauf in `AGENTS.md` (Abschnitt Kernel).

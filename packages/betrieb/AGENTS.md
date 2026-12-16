@@ -36,3 +36,9 @@ Offen: Kernel-Anbindung von `melde` an `llm.missbrauch_verdacht`, sobald das Mod
 Anleitung: `docs/betrieb.md` „Updates“.
 
 Offen: CI gegen alle echten `tenant.json` macht k14 (Smoke-Runner + Matrix), nicht dieses Paket.
+
+## kernel/ (U-s1): Stack für Kernel-Kunden
+- `Dockerfile` (Ziele `statisch`, `web-kernel`, `kernel`; Build aus dem Repo-Root, `bin/kernel-export.mjs` läuft im Build), `compose.statisch.yml` (nur Caddy), `compose.yml` (Postgres `pgvector:pg16` mit `init.sql` über `db-init.sh`, Kernel, Caddy), `compose.prod.yml` (80/443, HSTS), `compose.mail-dev.yml` (Mailpit, lokal).
+- `Caddyfile` (statisch, `/api/*` → 404 außer `theme.css`), `Caddyfile.kernel` (`/api/*`, `/dsgvo/*` an `kernel:8790`, Impressum/Datenschutz als Datei), `sicher.caddy` (Header, versteckte Dateien, alte `/impressum.html`, Fehlerseite mit Status).
+- `smoke.mjs <PUBLIC_URL>`: HTTP-Smoke (Name, Theme-Link, Assets, Header, Rechtsseiten, 404-Seite, `/api/kernel/ui` je Auslieferung). Aufruf macht `mylib smoke`.
+- Noch nicht: Sicherung der DB (Sidecar), siehe `docs/plan/status/U-s1.md`.

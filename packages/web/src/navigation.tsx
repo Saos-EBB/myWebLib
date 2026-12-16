@@ -1,4 +1,8 @@
-import { Link, useRouter, useWert } from "./react.js";
+import { signal } from "@preact/signals-core";
+import { Link, useRouterOderNull, useWert } from "./react.js";
+import type { Ort } from "./router.js";
+
+const KEIN_ORT = signal<Ort>({ pfad: "", suche: "" });
 
 /** Eintrag aus `GET /api/kernel/ui` (schon nach Recht gefiltert). */
 export interface NavEintrag {
@@ -21,19 +25,22 @@ export function aktiverEintrag(eintraege: readonly NavEintrag[], pfad: string): 
 }
 
 /**
+ * Anker-Einträge (`#karte`) sind einfache Links ohne SPA-Navigation; ohne `<RouterProvider>` (Static Export) gilt das für alle.
  * Eine Liste für beide Größen: oben ab Tablet, unten als Leiste auf dem Handy (CSS in
  * `@mylib/web/css/navigation.css`, nur Tokens). Aktiver Eintrag mit `aria-current="page"`.
  */
 export function Navigation({ eintraege, label = "Hauptnavigation" }: { eintraege: readonly NavEintrag[]; label?: string }) {
-  const router = useRouter();
-  const { pfad } = useWert(router.ort);
+  const router = useRouterOderNull();
+  const { pfad } = useWert(router?.ort ?? KEIN_ORT);
   const aktiv = aktiverEintrag(eintraege, pfad);
   return (
     <nav className="mylib-nav" aria-label={label}>
       <ul>
         {eintraege.map((e, i) => (
           <li key={e.pfad}>
-            <Link href={e.pfad} aria-current={i === aktiv ? "page" : undefined}>{e.label}</Link>
+            {router && !e.pfad.startsWith("#")
+              ? <Link href={e.pfad} aria-current={i === aktiv ? "page" : undefined}>{e.label}</Link>
+              : <a href={e.pfad} aria-current={i === aktiv ? "page" : undefined}>{e.label}</a>}
           </li>
         ))}
       </ul>
