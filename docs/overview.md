@@ -2,7 +2,7 @@
 
 Bibliothek für Kundenseiten, Shops und Webapps: ein kleiner **Kernel** mit **Modulen** (je Kunde per `tenant.json` gewählt) und ein Frontend-Baukasten. Ziel ist, dass jeder Beispielkunde nur noch aus Kernel + Modulen läuft und die alten Skelette gelöscht werden ([Ziel](plan/ziel-kernel.md)).
 
-Stand 2026-12-16, nach Welle 4a: 35 Module, alle `live` und gemessen. 8 von 9 Beispielkunden laufen auf dem Kernel (S1: werkraum, pizzeria, verdealbero; S2: halde, kern, zirbn; S4: kiez, campus-match). Offen: maschenwerk (S3, U-s3) und das Löschen der Skelette. Werte in [`katalog.json`](../katalog.json).
+Stand 2026-12-16, nach Welle 4b: 35 Module, alle `live` und gemessen. Alle 9 Beispielkunden laufen auf dem Kernel (S1: werkraum, pizzeria, verdealbero; S2: halde, kern, zirbn; S3: maschenwerk; S4: kiez, campus-match). Offen: das Löschen der Skelette (U-loeschen). Werte in [`katalog.json`](../katalog.json).
 
 ## Loslegen
 
@@ -17,7 +17,7 @@ KERNEL_TEST_PG=postgres://… npm run messen   # Hardwarebedarf je Modul + Katal
 node bin/mylib.mjs check pizzeria && node bin/mylib.mjs up pizzeria && node bin/mylib.mjs smoke pizzeria   # Kernel-Kunde mit Static Export
 ```
 
-Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). Kunden anlegen und prüfen: [AGENTS.md](../AGENTS.md). Alter S3-Stack (maschenwerk): [einstieg.md](einstieg.md).
+Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). Kunden anlegen und prüfen: [AGENTS.md](../AGENTS.md). Alte Skelett-Stacks (bis U-loeschen): [einstieg.md](einstieg.md).
 
 ## Aufbau
 
@@ -29,13 +29,13 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). K
 | Module: Seiten | inhalte, medien, upload, virenscan, web-kit, studio, suche | [Specs](kernel/module/) |
 | Module: Kontakt | kontakt, newsletter, support, benachrichtigungen, chat, mail-eingang (Postfach per IMAP lesen, einstufen, Antwort nur nach Freigabe) | [mail-eingang](kernel/module/mail-eingang.md) |
 | Module: Geld | zahlung, rechnungen, guthaben, mitglieder, belege | [Specs](kernel/module/) |
-| Module: Shop | katalog, bestellung (Warenkorb, Checkout, Rabatte, Versand), bewertungen, reklamation (Fälle zum Bestell-Link, Erstattung über zahlung) | [bestellung](kernel/module/bestellung.md), [reklamation](kernel/module/reklamation.md) |
+| Module: Shop | katalog (Produktseiten per SSR mit Kopf, Fuß, Kaufen-Formular), bestellung (Warenkorb, Checkout, Rabatte, Versand), bewertungen, reklamation (Fälle zum Bestell-Link, Erstattung über zahlung) | [bestellung](kernel/module/bestellung.md), [reklamation](kernel/module/reklamation.md) |
 | Module: Termine, Arbeit | termine, kalender, auftraege (einstufen über automation, Zuweisung an Personen nach Regeln, ohne KI) | [auftraege](kernel/module/auftraege.md) |
 | Module: Community | profil, moderation, board, matching, orgs, orte, spiele | [Specs](kernel/module/) |
 | Module: KI | llm, wissen, automation (Einstufen über den llm-Port, mit Feedback-Schleife); belege nutzt ebenfalls ein lokales Modell | [wissen](kernel/module/wissen.md), [automation](kernel/module/automation.md) |
-| `skeletons/` | Alte Stacks S2, S3 Shop, S4 Community; nur maschenwerk braucht noch einen (S3), gelöscht wird nach der Umstellung. | [u04](kernel/umstellung/u04-s1-aufraeumen.md) |
-| `clients/` | 9 Beispielkunden, nur Daten: Kernel-Kunden `tenant.json`, `inhalte/`, `rechtstexte/`; maschenwerk noch `site.json`. | [Regeln](../AGENTS.md) |
-| `bin/` | `mylib.mjs` (leitet Kernel-Kunden an `mylib-kernel.mjs`), `kernel-start.mjs`, `kernel-export.mjs`, Umzüge `s2-umstellen.mjs`/`umzug-s4.mjs`, `messen*.mjs`, `katalog.mjs`, Backup-/Update-Skripte. | [starten](starten.md) |
+| `skeletons/` | Alte Stacks S2, S3 Shop, S4 Community; kein Beispielkunde braucht sie mehr, gelöscht wird mit U-loeschen. | [u04](kernel/umstellung/u04-s1-aufraeumen.md) |
+| `clients/` | 9 Beispielkunden, nur Daten: `tenant.json`, `inhalte/`, `rechtstexte/`; alte Dateien (`client.json`, `site.json`, …) bleiben bis Saos' Ja. | [Regeln](../AGENTS.md) |
+| `bin/` | `mylib.mjs` (leitet Kernel-Kunden an `mylib-kernel.mjs`), `kernel-start.mjs`, `kernel-export.mjs`, Umzüge `s2-umstellen.mjs`/`s3-umstellen.mjs`/`umzug-s4.mjs`, `messen*.mjs`, `katalog.mjs`, Backup-/Update-Skripte. | [starten](starten.md) |
 | `webLab/` | Wissen und Helfer zum Kopieren in Seiten (Checkliste, Design, Rechtstexte, Smoke), keine Abhängigkeit. | [README](../webLab/README.md) |
 
 ## ⚠ Besonderheiten
@@ -55,6 +55,8 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). K
 - **`mylib check|up|smoke` kennt nur Kunden mit Static Export** (Modul `inhalte`); kiez und campus-match brechen dort ab und starten von Hand mit `kernel-start` + `packages/web/app`. → [U-s4](plan/status/U-s4.md#offen), [starten](starten.md#s4-kunden-kiez-und-campus-match-auf-dem-kernel-u-s4)
 - **Zwei App-Einstiege in `packages/web`:** `starteApp` (U-s2) und `app/` (U-s4), `/konto/anmelden` gibt es zweimal; Zusammenführen ist offen. → [U-s4](plan/status/U-s4.md#offen)
 - **S2-Kasse bleibt `nicht_eingerichtet` (409),** bis Saos Steuersätze und Versandarten setzt; `s2-umstellen.mjs daten` überspringt den Katalog ohne `--steuersatz`. → [U-s2](plan/status/U-s2.md#offen--blocker), [starten](starten.md#s2-kunden-auf-dem-kernel-u-s2)
+- **maschenwerk (Kleinunternehmer):** rechnungen druckt USt je Satz und kennt keinen Hinweis „keine USt“, Steuersätze sind `null`; rechtlich offen. → [U-s3](plan/status/U-s3.md#offen--blocker)
+- **Die Rechnung entsteht asynchron nach „bezahlt“**: wer sie prüft, lädt neu, bis der Rechnungs-Link da ist (Browser-Abnahme). → [U-s3](plan/status/U-s3.md#abnahme-lokal)
 - **`client.json` der umgestellten Kunden bleibt liegen,** bis Saos das Löschen freigibt; die alte CI-Schleife baut daraus weiter das S2-Skelett, den Static Export baut CI nicht. → [U-s1](plan/status/U-s1.md#offen)
 - **podman:** `MYLIB_DOCKER=podman` (die CLI setzt dann `BUILDAH_FORMAT=docker`, sonst fehlt das HEALTHCHECK). → [U-s1](plan/status/U-s1.md)
 - **`packages/mail` ist abgelöst:** neue Module nutzen `ctx.mail`. → [mail](../packages/mail/AGENTS.md)

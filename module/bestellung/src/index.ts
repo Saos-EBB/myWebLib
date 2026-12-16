@@ -567,7 +567,7 @@ export default defineModul({
   zweck: "Warenkorb, Checkout (Gast und Konto), Rabattcodes, Bestellstatus, Versand.",
   status: "live",
   // Noch nicht gemessen (null): `npm run messen` trägt die Werte ein, danach `npm run katalog`.
-  bedarf: { ramMb: 38, cpuKerne: 0.2, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
+  bedarf: { ramMb: 36, cpuKerne: 0, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: ["katalog", "zahlung"],
   nutzt: [],
   config: BestellungConfig,
