@@ -6,7 +6,7 @@
     "abhaengigkeiten": [
       "upload"
     ],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
       "ramMb": 10,
       "cpuKerne": 0.1,
@@ -257,7 +257,7 @@
     "name": "upload",
     "beschreibung": "Formular-Uploads mit Limits, Magic-Byte-Prüfung, Neukodieren von Bildern und geschütztem Download.",
     "abhaengigkeiten": [],
-    "status": "in-arbeit",
+    "status": "live",
     "bedarf": {
       "ramMb": 8,
       "cpuKerne": 0.1,

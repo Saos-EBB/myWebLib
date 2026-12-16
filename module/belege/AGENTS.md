@@ -1,6 +1,6 @@
 # @mylib/modul-belege
 
-Rechnungsdaten aus hochgeladenen Belegen (A5). Handoff: `docs/kernel/module/belege.md`. Status `in-arbeit`, `bedarf` nicht gemessen. `braucht: ["upload"]`, die Datei kommt nur über den Port `upload.lesen`.
+Rechnungsdaten aus hochgeladenen Belegen (A5). Handoff: `docs/kernel/module/belege.md`. Status `live`, `bedarf` gemessen (Modellwerte offen). `braucht: ["upload"]`, die Datei kommt nur über den Port `upload.lesen`.
 
 - Config (`tenant.module.belege`): `formular` (Pflicht, Name des upload-Formulars), `modell` (`qwen2.5vl:7b`), `bildModell` (`qwen2.5vl:7b`), `bildTimeoutMs` (120000, höchstens 400000 wegen Job-Ablauf 900 s bei 2 Versuchen), `ollamaUrl` (sonst `OLLAMA_URL`), `csv.spalten` (Standard = PLATZHALTER `datum, lieferant, rechnungsnummer, netto, ust, brutto`, offen bis Saos das Format mit dem Steuerberater klärt), `csv.trennzeichen` (`;`).
 - Ablauf: Event `upload.hochgeladen` (nur Formular aus der Config) → Zeile `beleg` (Status `neu`, je Upload-ID einmalig) + Job `verarbeiten` (idempotent, `UPDATE … WHERE status = 'neu'`).
@@ -14,3 +14,4 @@ Rechnungsdaten aus hochgeladenen Belegen (A5). Handoff: `docs/kernel/module/bele
 - DSGVO: `export`/`loeschen` über `besitzer` (Besitzer der Upload-Datei). Die Datei selbst löscht `upload`.
 - Pakete: `pdfjs-dist` 6.5.438 (Apache-2.0), `fast-xml-parser` 5.12.1 (MIT). pdfjs-dist hat `@napi-rs/canvas` (MIT) als optionale Abhängigkeit; das Modul rendert nie und importiert es nicht.
 - Tests: `npm test -w module/belege`, DB-Teil mit `KERNEL_TEST_PG` (DB `belege_test`); Dokumente entstehen zur Laufzeit mit pdfkit/sharp.
+- UI (`ui/admin.tsx`, `ui.admin`): drei Admin-Seiten `/admin/belege` (Prüfliste), `/admin/belege/:id` (Prüfen, Bestätigen), `/admin/belege/export` (CSV-Download), nur Bausteine aus `@mylib/web`, kein eigenes CSS, Token-Lint über `ui`. Beträge werden in der UI per String-Zerlegung zu Cent (`betragZuCent`), nie Fließkomma; die Plausi macht der Server. Die Datei öffnet die upload-Route `/api/upload/dateien/:id`, Prüfer brauchen deshalb zusätzlich `upload.lesen`. Nicht gebaut: Vorschau, Löschen/Verwerfen, Erneut-Verarbeiten, Blättern (Liste höchstens 500).

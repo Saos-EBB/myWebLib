@@ -20,6 +20,9 @@ export interface PdfInhalt {
   readonly text: string;
 }
 
+/** Lädt pdf.js schon beim Laden des Moduls: der erste Import blockiert die Event-Loop spürbar (Lastschutz meldet sonst 503). */
+void import("pdfjs-dist/legacy/build/pdf.mjs").catch(() => undefined);
+
 export async function lesePdf(bytes: Buffer): Promise<PdfInhalt> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = pdfjs.getDocument({
