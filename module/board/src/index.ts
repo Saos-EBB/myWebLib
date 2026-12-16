@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { Antwort, defineModul, HttpFehler, type ModulKontext, type Nutzer } from "@mylib/kernel";
 import type { PoolClient } from "pg";
+import { imUmkreis, orteAktiv, ortPruefen, type Stufe } from "./umkreis";
 
 /**
  * Modul `board` (Handoff docs/kernel/module/board.md): Schwarzes Brett mit Beiträgen und Antworten.
@@ -22,6 +23,8 @@ export const BoardConfig = z.object({
   /** Drosselung je Person und Stunde (Kiez: Throttle von create/tear). */
   beitraegeProStunde: z.number().int().positive().default(10),
   antwortenProStunde: z.number().int().positive().default(30),
+  /** Standard-Umkreis des Filters, wenn der Leser keinen `km` schickt (Kiez: profiles.search_radius_km). Port-Grenze 20000. */
+  umkreisKm: z.number().int().min(1).max(20000).default(20),
 }).strict();
 export type BoardConfig = z.output<typeof BoardConfig>;
 
@@ -58,17 +61,20 @@ function autor(z: Autorzeile, betrachter: string | null) {
 }
 
 interface BeitragZeile extends Autorzeile {
-  id: string; kategorie: string; titel: string; text: string; strasse: string | null; sichtbarkeit: string;
+  id: string; kategorie: string; titel: string; text: string; strasse: string | null; sichtbarkeit: string; ort_id: string | null; ort_name: string | null;
   laeuft_ab: Date; erstellt: Date; cursor_ts: string; antworten: number;
 }
-const BEITRAG = `SELECT b.id, b.user_id, b.kategorie, b.titel, b.text, b.strasse, b.sichtbarkeit, b.laeuft_ab, b.erstellt,
+const BEITRAG = `SELECT b.id, b.user_id, b.kategorie, b.titel, b.text, b.strasse, b.sichtbarkeit, b.ort_id, b.ort_name, b.laeuft_ab, b.erstellt,
     to_char(b.erstellt AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_ts,
     a.anzeigename, a.bild_medien_id, a.sichtbarkeit AS a_sicht,
     (SELECT count(*)::int FROM antworten x WHERE x.beitrag_id = b.id) AS antworten
   FROM beitraege b LEFT JOIN autoren a ON a.user_id = b.user_id`;
 
-const beitragAussen = (z: BeitragZeile, betrachter: string | null) => ({
+/** `entfernung` nur mit Umkreisfilter (Stufe), sonst null. Nie Kilometer oder Koordinaten. */
+const beitragAussen = (z: BeitragZeile, betrachter: string | null, stufen: ReadonlyMap<number, Stufe> | null = null) => ({
   id: z.id, kategorie: z.kategorie, titel: z.titel, text: z.text, strasse: z.strasse, sichtbarkeit: z.sichtbarkeit,
+  ort: z.ort_id === null ? null : { id: Number(z.ort_id), name: z.ort_name! },
+  entfernung: z.ort_id === null ? null : (stufen?.get(Number(z.ort_id)) ?? null),
   laeuftAb: z.laeuft_ab, erstellt: z.erstellt, autor: autor(z, betrachter), antworten: z.antworten, mein: z.user_id === betrachter,
 });
 
@@ -127,10 +133,10 @@ export default defineModul({
   name: "board",
   version: "0.1.0",
   zweck: "Schwarzes Brett: Beiträge und Antworten.",
-  status: "in-arbeit",
+  status: "live",
   bedarf: { ramMb: 11, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
   braucht: ["profil"],
-  nutzt: ["moderation"],
+  nutzt: ["moderation", "orte"],
   config: BoardConfig,
   laufzeit: ["kategorien", "laufzeitTage"],
   rechte: [MODERIEREN],
@@ -161,14 +167,14 @@ export default defineModul({
     },
   },
   daten: [
-    { tabelle: "beitraege", personenbezug: ["user_id", "titel", "text", "strasse"], zweck: "Austausch in der Gemeinschaft", aufbewahrung: "bis-loeschung" },
+    { tabelle: "beitraege", personenbezug: ["user_id", "titel", "text", "strasse", "ort_id", "ort_name"], zweck: "Austausch in der Gemeinschaft", aufbewahrung: "bis-loeschung" },
     { tabelle: "antworten", personenbezug: ["user_id", "text"], zweck: "Austausch in der Gemeinschaft", aufbewahrung: "bis-loeschung" },
     { tabelle: "autoren", personenbezug: ["user_id", "anzeigename", "bild_medien_id"], zweck: "Autor am Beitrag anzeigen (Snapshot aus profil)", aufbewahrung: "bis-loeschung" },
     { tabelle: "sperren", personenbezug: ["user_id"], zweck: "Gesperrte am Posten hindern (Snapshot aus moderation)", aufbewahrung: "bis-loeschung" },
     { tabelle: "zustimmungen", personenbezug: ["user_id", "am"], zweck: "Nachweis der Zustimmung zu öffentlichen Beiträgen", aufbewahrung: "bis-loeschung" },
   ],
   export: async (id, ctx) => db(ctx).tx(id, async (c) => ({
-    beitraege: (await c.query(`SELECT id, kategorie, titel, text, strasse, sichtbarkeit, laeuft_ab AS "laeuftAb", erstellt FROM beitraege WHERE user_id = $1 ORDER BY erstellt, id`, [id])).rows,
+    beitraege: (await c.query(`SELECT id, kategorie, titel, text, strasse, ort_id AS "ortId", ort_name AS "ortName", sichtbarkeit, laeuft_ab AS "laeuftAb", erstellt FROM beitraege WHERE user_id = $1 ORDER BY erstellt, id`, [id])).rows,
     antworten: (await c.query(`SELECT id, beitrag_id AS "beitragId", text, erstellt FROM antworten WHERE user_id = $1 ORDER BY erstellt, id`, [id])).rows,
     zustimmung: (await c.query(`SELECT am FROM zustimmungen WHERE user_id = $1`, [id])).rows[0]?.am ?? null,
   })),
@@ -182,18 +188,31 @@ export default defineModul({
         kategorie: z.string().regex(KATEGORIE).optional(),
         vor: z.string().max(200).optional(),
         limit: z.coerce.number().int().min(1).max(50).default(20),
+        ort: z.coerce.number().int().positive().optional(),
+        km: z.coerce.number().int().min(1).max(20000).optional(),
       }).strict(),
       handler: async ({ query, nutzer }) => {
         const cursor = query.vor ? cursorLesen(query.vor) : null;
         const betrachter = nutzer?.id ?? null;
+        if (query.km !== undefined && query.ort === undefined) throw new HttpFehler("ungueltig", "km braucht einen Ort");
+        if (query.ort !== undefined && !orteAktiv(ctx.ports)) throw new HttpFehler("ungueltig", "orte nicht aktiv");
+        const cfg = await ctx.einstellungen.lesen();
+        // Port-Aufruf vor der Transaktion. Fällt er aus, lieber 503 als eine Liste, die nicht zur Anfrage passt.
+        let stufen: Map<number, Stufe> | null = null;
+        if (query.ort !== undefined) {
+          try { stufen = await imUmkreis(ctx.ports, query.ort, query.km ?? cfg.umkreisKm); } catch {
+            ctx.log("warn", "orte.im_umkreis fehlgeschlagen, Liste nicht möglich");
+            throw new HttpFehler("ueberlastet", "Umkreissuche gerade nicht erreichbar");
+          }
+        }
         const rows = (await db(ctx).tx(betrachter, (c) => c.query<BeitragZeile>(
           `${BEITRAG} WHERE ${SICHTBAR} AND ($2::text IS NULL OR b.kategorie = $2)
              AND ($3::timestamptz IS NULL OR (b.erstellt, b.id) < ($3::timestamptz, $4::uuid))
+             AND ($6::bigint[] IS NULL OR b.ort_id = ANY($6::bigint[]))
            ORDER BY b.erstellt DESC, b.id DESC LIMIT $5`,
-          [betrachter, query.kategorie ?? null, cursor?.ts ?? null, cursor?.id ?? null, query.limit + 1]))).rows;
+          [betrachter, query.kategorie ?? null, cursor?.ts ?? null, cursor?.id ?? null, query.limit + 1, stufen ? [...stufen.keys()] : null]))).rows;
         const seite = rows.slice(0, query.limit);
-        const cfg = await ctx.einstellungen.lesen();
-        return { kategorien: cfg.kategorien, beitraege: seite.map((z) => beitragAussen(z, betrachter)), weiter: rows.length > query.limit ? cursorBauen(seite.at(-1)!) : null };
+        return { kategorien: cfg.kategorien, umkreisKm: cfg.umkreisKm, beitraege: seite.map((z) => beitragAussen(z, betrachter, stufen)), weiter: rows.length > query.limit ? cursorBauen(seite.at(-1)!) : null };
       },
     },
     {
@@ -222,6 +241,7 @@ export default defineModul({
         titel: z.string().trim().min(3).max(80),
         text: z.string().trim().min(1).max(1000),
         strasse: z.string().trim().max(80).optional(),
+        ortId: z.number().int().positive().optional(),
         sichtbarkeit: z.enum(SICHT),
         zustimmung: z.boolean().optional(),
       }).strict(),
@@ -229,6 +249,16 @@ export default defineModul({
         const n = braucheNutzer(nutzer);
         const cfg = await ctx.einstellungen.lesen();
         if (!cfg.kategorien.includes(body.kategorie)) throw new HttpFehler("ungueltig", "Unbekannte Kategorie");
+        // Ort prüfen vor der Transaktion (kein Port-Aufruf unter Lock). Ohne geprüften Ort kein Beitrag.
+        let ort: { ortId: number; name: string } | null = null;
+        if (body.ortId !== undefined) {
+          if (!orteAktiv(ctx.ports)) throw new HttpFehler("ungueltig", "orte nicht aktiv");
+          try { ort = await ortPruefen(ctx.ports, body.ortId); } catch {
+            ctx.log("warn", "orte.im_umkreis fehlgeschlagen, Ort nicht prüfbar");
+            throw new HttpFehler("ueberlastet", "Ortsprüfung gerade nicht erreichbar");
+          }
+          if (!ort) throw new HttpFehler("ungueltig", "Unbekannter Ort");
+        }
         const r = await db(ctx).tx(n.id, async (c) => {
           await lock(c, "beitrag", n.id);
           await pruefeSchreiben(c, n.id, "beitraege", cfg.beitraegeProStunde);
@@ -240,9 +270,9 @@ export default defineModul({
             }
           }
           return c.query<{ id: string }>(
-            `INSERT INTO beitraege (user_id, kategorie, titel, text, strasse, sichtbarkeit, laeuft_ab)
-             VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7::int)) RETURNING id`,
-            [n.id, body.kategorie, body.titel, body.text, body.strasse || null, body.sichtbarkeit, cfg.laufzeitTage]);
+            `INSERT INTO beitraege (user_id, kategorie, titel, text, strasse, sichtbarkeit, laeuft_ab, ort_id, ort_name)
+             VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7::int), $8, $9) RETURNING id`,
+            [n.id, body.kategorie, body.titel, body.text, body.strasse || null, body.sichtbarkeit, cfg.laufzeitTage, ort?.ortId ?? null, ort?.name ?? null]);
         });
         return new Antwort(201, { id: r.rows[0]!.id });
       },

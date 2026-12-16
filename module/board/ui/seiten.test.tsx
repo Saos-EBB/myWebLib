@@ -15,7 +15,7 @@ const router = new SpaRouter([], umgebung);
 const render = (el: ReactElement) => renderToStaticMarkup(<RouterProvider router={router}>{el}</RouterProvider>);
 const api = (() => Promise.reject(new Error("kein Netz im Test"))) as unknown as Api;
 const b: Beitrag = {
-  id: "b1", kategorie: "biete", titel: "Fahrrad <neu>", text: "Gut\nerhalten", strasse: "Hauptstraße", sichtbarkeit: "angemeldet",
+  id: "b1", kategorie: "biete", titel: "Fahrrad <neu>", text: "Gut\nerhalten", strasse: "Hauptstraße", ort: null, entfernung: null, sichtbarkeit: "angemeldet",
   laeuftAb: "2026-12-30T00:00:00Z", erstellt: "2026-12-16T00:00:00Z", autor: { id: "u1", anzeigename: "Anna", bildMedienId: null }, antworten: 1, mein: false,
 };
 const liste: Liste = { kategorien: ["suche", "biete"], beitraege: [b], weiter: "abc" };
@@ -55,6 +55,34 @@ describe("board: Seiten", () => {
     const f = { kategorie: "biete", titel: " Rad ", text: " Text ", strasse: " ", sichtbarkeit: "angemeldet" as const, zustimmung: true };
     assert.deepEqual(beitragBody(f), { kategorie: "biete", titel: "Rad", text: "Text", sichtbarkeit: "angemeldet" });
     assert.deepEqual(beitragBody({ ...f, strasse: "Weg 1", sichtbarkeit: "oeffentlich" }), { kategorie: "biete", titel: "Rad", text: "Text", sichtbarkeit: "oeffentlich", strasse: "Weg 1", zustimmung: true });
+  });
+
+  test("Ortsfeld und Umkreis-Filter nur mit orte", () => {
+    const ohne = render(<ListeSeite api={api} start={liste} besucher={ich} orteAktiv={false} />);
+    assert.doesNotMatch(ohne, /Umkreis \(km\)/);
+    assert.doesNotMatch(ohne, /Ort \(optional\)/);
+    const mit = render(<ListeSeite api={api} start={liste} besucher={ich} orteAktiv />);
+    assert.match(mit, /Umkreis \(km\)/);
+    assert.match(mit, /Ort \(optional\)/);
+    assert.match(mit, /placeholder="20"/);
+    assert.doesNotMatch(render(<NeuerBeitrag api={api} kategorien={["suche"]} beiNeu={() => {}} />), /Ort \(optional\)/);
+  });
+
+  test("beitragBody nimmt ortId nur, wenn gesetzt", () => {
+    const f = { kategorie: "biete", titel: "Rad", text: "Text", strasse: "", sichtbarkeit: "angemeldet" as const, zustimmung: false };
+    assert.equal("ortId" in beitragBody(f), false);
+    assert.equal("ortId" in beitragBody({ ...f, ortId: null }), false);
+    assert.equal((beitragBody({ ...f, ortId: 2 }) as { ortId?: number }).ortId, 2);
+  });
+
+  test("Karte zeigt Ortsname und Stufe, ohne Filter keine Stufe", () => {
+    const mit = render(<ListeSeite api={api} start={{ ...liste, beitraege: [{ ...b, ort: { id: 2, name: "Wels" }, entfernung: "<25" }] }} besucher={ich} />);
+    assert.match(mit, /Wels/);
+    assert.match(mit, /&lt; 25 km/);
+    const ohneFilter = render(<ListeSeite api={api} start={{ ...liste, beitraege: [{ ...b, ort: { id: 2, name: "Wels" } }] }} besucher={ich} />);
+    assert.match(ohneFilter, /Wels/);
+    assert.doesNotMatch(ohneFilter, /25 km/);
+    assert.match(render(<BeitragSeite params={{ id: "b1" }} api={api} start={{ ...detail, ort: { id: 1, name: "Linz" } }} besucher={ich} />), /Linz/);
   });
 
   test("Beitrag: Antworten, Antwort-Formular für Angemeldete, Löschen nur bei eigenem oder Moderation, Melden nur bei fremdem", () => {

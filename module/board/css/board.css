@@ -9,3 +9,5 @@
 .board-neu fieldset { border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s2) var(--s3); display: grid; gap: var(--s1); }
 .board-aktionen { display: flex; gap: var(--s2); margin-top: var(--s2); }
 .board-antwort { margin-bottom: var(--s2); }
+.board-umkreis, .board-ort-wahl, .board-ort { display: grid; gap: var(--s2); }
+.board-ort ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }

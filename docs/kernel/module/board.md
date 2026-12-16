@@ -96,8 +96,8 @@ Weicht von der Skizze oben ab oder ergänzt sie:
 
 - Routen: `GET /api/board` (`kategorie`, `vor`, `limit`), `GET /api/board/:id`, `POST /api/board`, `POST /api/board/:id/antwort`, `DELETE /api/board/:id`, `DELETE /api/board/antwort/:id`, `POST /api/board/:id/melden`.
 - Tabellen: `beitraege`, `antworten`, dazu die Schnappschüsse `autoren` (aus `profil.geaendert`), `sperren` (aus `moderation.gesperrt`/`entsperrt`) und `zustimmungen`.
-- Hört zusätzlich `profil.geaendert`, `moderation.gesperrt`, `moderation.entsperrt`. `nutzt: moderation` (Port `moderation.gruende`); `orte` ist noch nicht eingebunden (Umkreisfilter und `ort_id` über den Port `orte.im_umkreis` fehlen).
-- Config: `kategorien`, `laufzeitTage` (beide zur Laufzeit änderbar), `beitraegeProStunde`, `antwortenProStunde`.
+- Hört zusätzlich `profil.geaendert`, `moderation.gesperrt`, `moderation.entsperrt`. `nutzt: moderation` (Port `moderation.gruende`); `orte` ist eingebunden: Beiträge können einen Ort tragen (`ort_id`, `ort_name`), `GET /api/board?ort=&km=` filtert über den Port `orte.im_umkreis` (ohne orte 400, ohne Filter unverändert).
+- Config: `kategorien`, `laufzeitTage` (beide zur Laufzeit änderbar), `beitraegeProStunde`, `antwortenProStunde`, `umkreisKm` (Standard 20, nicht zur Laufzeit änderbar).
 - `moderation` legt aus `board.gemeldet` eine Meldung mit `quelle = 'board'` an, `benachrichtigungen` aus `board.antwort` eine Benachrichtigung für den Autor.
 - Nicht gebaut: „Zettel abreißen“ (Kontaktanfrage im Chat, ersetzt durch Antworten), Sichtbarkeit nach Umkreis um den Wohnort, Wortfilter, Blockliste, Schutz-Markierung, Bearbeiten, Bilder, Löschjob für abgelaufene Beiträge.
 

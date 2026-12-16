@@ -288,6 +288,20 @@ describe("board gegen Postgres", { skip }, () => {
     await admin(`DELETE FROM board.beitraege`, DB);
   });
 
+  test("ohne orte: Umkreisfilter und ortId sind 400, Beitrag ohne Ort hat ort und entfernung null", async () => {
+    assert.equal((await holen("/api/board?ort=1", ben.cookie)).status, 400);
+    assert.equal((await holen("/api/board?km=5", ben.cookie)).status, 400);
+    assert.equal((await senden("POST", "/api/board", { ...neu, ortId: 1 }, ben.cookie)).status, 400);
+    await admin(`DELETE FROM board.beitraege`, DB);
+    await admin(`DELETE FROM board.sperren`, DB);
+    const r = await senden("POST", "/api/board", neu, ben.cookie);
+    assert.equal(r.status, 201);
+    const l = await (await holen("/api/board", ben.cookie)).json();
+    assert.equal(l.beitraege[0].ort, null);
+    assert.equal(l.beitraege[0].entfernung, null);
+    assert.equal(l.umkreisKm, 20);
+  });
+
   test("DSGVO: export liefert das Eigene, loeschen und konto.geloescht entfernen alles, doppelt idempotent", async () => {
     await senden("POST", "/api/board", { ...neu, titel: "Meins", sichtbarkeit: "oeffentlich", zustimmung: true }, ben.cookie);
     const fremd = (await (await senden("POST", "/api/board", neu, anna.cookie)).json()).id;
@@ -347,6 +361,179 @@ describe("board ohne moderation", { skip }, () => {
       assert.equal(r.status, 404);
     } finally {
       await host.stoppen(); await k.stoppen(); await t.abraeumen();
+    }
+  });
+});
+
+// Fake für orte: gleiche Port-Form wie module/orte (ortId ganzzahlig, Name, Stufe statt Kilometer). Zeichnet die Aufrufe auf.
+type Stufe = "<5" | "<10" | "<25" | "<50" | ">50";
+const KARTE: Record<number, { ortId: number; name: string; entfernung: Stufe }[]> = {
+  1: [{ ortId: 1, name: "Linz", entfernung: "<5" }, { ortId: 2, name: "Wels", entfernung: "<25" }],
+  2: [{ ortId: 2, name: "Wels", entfernung: "<5" }, { ortId: 1, name: "Linz", entfernung: "<25" }],
+  3: [{ ortId: 3, name: "Graz", entfernung: "<5" }],
+};
+const aufrufe: { punkt: { ortId: number }; km: number; max: number }[] = [];
+let portKaputt = false;
+const orte = defineModul({
+  name: "orte", version: "0.0.0", zweck: "Fake für Tests.", braucht: [], rechte: [], routen: () => [],
+  migrationen: [], ui: {}, daten: "keine", smoke: async () => {}, config: z.object({}).strict(),
+  ports: {
+    im_umkreis: {
+      ein: z.object({ punkt: z.object({ ortId: z.number().int() }).strict(), km: z.number().int().min(1).max(20000), max: z.number().int().min(1).max(10000) }).strict(),
+      aus: z.array(z.object({ ortId: z.number().int(), name: z.string(), entfernung: z.enum(["<5", "<10", "<25", "<50", ">50"]) }).strict()),
+      fn: async (ein: { punkt: { ortId: number }; km: number; max: number }) => {
+        aufrufe.push(ein);
+        if (portKaputt) throw new Error("orte kaputt");
+        const liste = KARTE[ein.punkt.ortId] ?? [];
+        return (ein.km <= 1 ? liste.slice(0, 1) : liste).slice(0, ein.max);
+      },
+    },
+  },
+});
+
+describe("board mit orte", { skip }, () => {
+  const DBO = "board_test_orte";
+  let t: TestDb; let k: Kernel; let host: Host; let url = "";
+  const senden = (m: string, p: string, body?: unknown, cookie?: string) => fetch(url + p, {
+    method: m, headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(cookie ? { cookie } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const holen = (p: string, cookie?: string) => fetch(url + p, { headers: cookie ? { cookie } : {} });
+  type Konto = { id: string; cookie: string };
+  async function konto(email: string): Promise<Konto> {
+    await senden("POST", "/api/konto/registrieren", { email, passwort: "langes-passwort-1" });
+    const r = await senden("POST", "/api/konto/anmelden", { email, passwort: "langes-passwort-1" });
+    return { id: (await r.json()).nutzer.id, cookie: r.headers.get("set-cookie")!.split(";")[0]! };
+  }
+  const neu = { kategorie: "biete", titel: "Fahrrad", text: "Gut erhalten", sichtbarkeit: "angemeldet" };
+  let anna: Konto;
+  const titel = async (pfad: string, cookie?: string) => ((await (await holen(pfad, cookie)).json()).beitraege as { titel: string }[]).map((b) => b.titel).sort();
+
+  before(async () => {
+    t = await testDb(DBO, ["konto", "board", "profil", "orte"], { fakes: ["orte"] });
+    k = await ladeKernel({
+      manifeste: [board, profil, orte], log: () => {}, db: t.db,
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, board: {}, profil: {}, orte: {} } },
+    });
+    host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
+    url = `http://127.0.0.1:${(await host.starten(0)).port}`;
+    anna = await konto("anna@example.at");
+    const p = k.module.find((m) => m.manifest.name === "profil")!;
+    await p.kontext.db!.tx(null, (c) => p.kontext.events.senden(c, "profil.geaendert", { id: anna.id, anzeigename: "Anna", bildMedienId: null, sichtbarkeit: "angemeldet" }));
+    for (let i = 0; i < 100; i++) {
+      await k.queue!.verteilen();
+      if ((await admin(`SELECT count(*)::int AS n FROM board.autoren`, DBO)).rows[0].n === 1) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    // Drosselung stört hier nicht: Beiträge werden direkt per SQL angelegt, wo viele nötig sind.
+  });
+  after(async () => { await host?.stoppen(); await k?.stoppen(); await t?.abraeumen(); });
+
+  test("Kernel startet mit Fake-orte, Smoke grün, Manifest ok, Struktur sauber", async () => {
+    assert.deepEqual(pruefeManifest(board), []);
+    assert.ok((await k.smoke()).ok);
+    assert.deepEqual(modulImporte(join(__dirname, "..", "..")), []);
+    const pg = await import("pg");
+    const c = new pg.Client({ connectionString: t.db.migratorUrl });
+    await c.connect();
+    try { assert.deepEqual(await fkOhneIndex(c, ["board"]), []); } finally { await c.end(); }
+  });
+
+  test("POST mit ortId: 201 und ort in der Liste; unbekannt 400; 0 oder Text 400", async () => {
+    const r = await senden("POST", "/api/board", { ...neu, titel: "In Wels", ortId: 2 }, anna.cookie);
+    assert.equal(r.status, 201);
+    const l = await (await holen("/api/board", anna.cookie)).json();
+    assert.deepEqual(l.beitraege[0].ort, { id: 2, name: "Wels" });
+    assert.equal(l.beitraege[0].entfernung, null, "ohne Filter keine Stufe");
+    assert.equal((await senden("POST", "/api/board", { ...neu, ortId: 99 }, anna.cookie)).status, 400);
+    assert.equal((await senden("POST", "/api/board", { ...neu, ortId: 0 }, anna.cookie)).status, 400);
+    assert.equal((await senden("POST", "/api/board", { ...neu, ortId: "x" }, anna.cookie)).status, 400);
+    const d = await (await holen(`/api/board/${l.beitraege[0].id}`, anna.cookie)).json();
+    assert.deepEqual(d.ort, { id: 2, name: "Wels" });
+  });
+
+  test("Filter ?ort=1: Linz und Wels mit Stufe, Graz und ohne Ort raus; ohne Filter alle", async () => {
+    await admin(`DELETE FROM board.beitraege`, DBO);
+    await admin(`DELETE FROM board.sperren`, DBO);
+    for (const [ti, ort] of [["In Linz", 1], ["In Wels", 2], ["In Graz", 3], ["Ohne Ort", undefined]] as const) {
+      const r = await senden("POST", "/api/board", { ...neu, titel: ti, ...(ort ? { ortId: ort } : {}) }, anna.cookie);
+      assert.equal(r.status, 201, ti);
+    }
+    assert.deepEqual(await titel("/api/board?ort=1", anna.cookie), ["In Linz", "In Wels"]);
+    const l = await (await holen("/api/board?ort=1", anna.cookie)).json();
+    const stufe = Object.fromEntries(l.beitraege.map((b: { titel: string; entfernung: string }) => [b.titel, b.entfernung]));
+    assert.deepEqual(stufe, { "In Linz": "<5", "In Wels": "<25" });
+    assert.deepEqual(await titel("/api/board", anna.cookie), ["In Graz", "In Linz", "In Wels", "Ohne Ort"]);
+    const alle = await (await holen("/api/board", anna.cookie)).json();
+    assert.ok(alle.beitraege.every((b: { entfernung: unknown }) => b.entfernung === null));
+  });
+
+  test("km wird an den Port gereicht, ohne km gilt umkreisKm (20); unbekannter Ort gibt leere Liste", async () => {
+    aufrufe.length = 0;
+    assert.equal((await holen("/api/board?ort=1&km=7", anna.cookie)).status, 200);
+    assert.deepEqual(aufrufe.at(-1), { punkt: { ortId: 1 }, km: 7, max: 10000 });
+    await holen("/api/board?ort=1", anna.cookie);
+    assert.equal(aufrufe.at(-1)!.km, 20);
+    assert.equal((await holen("/api/board?ort=1&km=0", anna.cookie)).status, 400);
+    assert.equal((await holen("/api/board?ort=1&km=20001", anna.cookie)).status, 400);
+    assert.equal((await holen("/api/board?ort=0", anna.cookie)).status, 400);
+    const r = await holen("/api/board?ort=99", anna.cookie);
+    assert.equal(r.status, 200);
+    assert.deepEqual((await r.json()).beitraege, []);
+  });
+
+  test("Keyset mit Filter: 25 Beiträge im Umkreis in drei Seiten ohne Lücke und Dublette", async () => {
+    await admin(`DELETE FROM board.beitraege`, DBO);
+    await admin(`INSERT INTO board.beitraege (user_id, kategorie, titel, text, sichtbarkeit, laeuft_ab, erstellt, ort_id, ort_name)
+      SELECT '${anna.id}', 'biete', 'B ' || g, 'x', 'angemeldet', now() + interval '1 day',
+             timestamptz '2026-01-01' + ((g / 5) || ' seconds')::interval + (g * interval '1 microsecond'), CASE WHEN g % 2 = 0 THEN 1 ELSE 2 END, 'X'
+        FROM generate_series(1, 25) g`, DBO);
+    await admin(`INSERT INTO board.beitraege (user_id, kategorie, titel, text, sichtbarkeit, laeuft_ab, ort_id, ort_name)
+      VALUES ('${anna.id}', 'biete', 'Graz', 'x', 'angemeldet', now() + interval '1 day', 3, 'Graz')`, DBO);
+    const ids: string[] = [];
+    let vor: string | null = null; let seiten = 0;
+    do {
+      const r = await (await holen(`/api/board?ort=1&limit=10${vor ? `&vor=${vor}` : ""}`, anna.cookie)).json();
+      ids.push(...r.beitraege.map((b: { id: string }) => b.id)); vor = r.weiter; seiten++;
+    } while (vor);
+    assert.equal(seiten, 3);
+    assert.equal(ids.length, 25);
+    assert.equal(new Set(ids).size, 25);
+    await admin(`DELETE FROM board.beitraege`, DBO);
+  });
+
+  test("Port wirft: Filter 503, POST mit ortId 503, ohne Ort weiter 200 und 201", async () => {
+    portKaputt = true;
+    try {
+      assert.equal((await holen("/api/board?ort=1", anna.cookie)).status, 503);
+      assert.equal((await senden("POST", "/api/board", { ...neu, ortId: 1 }, anna.cookie)).status, 503);
+      assert.equal(await admin(`SELECT count(*)::int AS n FROM board.beitraege`, DBO).then((r) => r.rows[0].n), 0, "kein Beitrag ohne geprüften Ort");
+      assert.equal((await holen("/api/board", anna.cookie)).status, 200);
+      assert.equal((await senden("POST", "/api/board", neu, anna.cookie)).status, 201);
+    } finally { portKaputt = false; }
+  });
+
+  test("Antwort enthält nie lat, lng oder Kilometerwerte; Gast sieht mit Filter nur Öffentliches", async () => {
+    await admin(`DELETE FROM board.beitraege`, DBO);
+    assert.equal((await senden("POST", "/api/board", { ...neu, titel: "Privat", ortId: 1 }, anna.cookie)).status, 201);
+    assert.equal((await senden("POST", "/api/board", { ...neu, titel: "Offen", ortId: 1, sichtbarkeit: "oeffentlich", zustimmung: true }, anna.cookie)).status, 201);
+    const text = await (await holen("/api/board?ort=1&km=7", anna.cookie)).text();
+    assert.doesNotMatch(text, /"(lat|lng|km|meter|distanz)[a-z]*"|\d+(\.\d+)? ?km/i);
+    assert.deepEqual(await titel("/api/board?ort=1"), ["Offen"], "Gast");
+    assert.deepEqual(await titel("/api/board?ort=1", anna.cookie), ["Offen", "Privat"]);
+  });
+
+  test("DSGVO: export liefert ortId und ortName, loeschen räumt auf", async () => {
+    const m = k.module.find((x) => x.manifest.name === "board")!;
+    const e = await m.manifest.export!(anna.id, m.kontext) as { beitraege: { ortId: string | null; ortName: string | null }[] };
+    assert.ok(e.beitraege.some((b) => Number(b.ortId) === 1 && b.ortName === "Linz"));
+    await m.manifest.loeschen!(anna.id, m.kontext);
+    assert.equal((await admin(`SELECT count(*)::int AS n FROM board.beitraege WHERE user_id = '${anna.id}'`, DBO)).rows[0].n, 0);
+  });
+
+  test("Config: umkreisKm 0 und 20001 lassen den Kernel nicht laden", async () => {
+    for (const cfg of [{ umkreisKm: 0 }, { umkreisKm: 20001 }]) {
+      await assert.rejects(ladeKernel({ manifeste: [board, profil, orte], tenant: { module: { board: cfg, profil: {}, orte: {} } }, log: () => {} }), JSON.stringify(cfg));
     }
   });
 });
