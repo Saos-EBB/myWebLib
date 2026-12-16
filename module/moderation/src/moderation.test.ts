@@ -42,11 +42,20 @@ describe("moderation gegen Postgres", { skip }, () => {
     events: { sendet: { "chat.gemeldet": z.object({ nachrichtId: z.uuid(), unterhaltungId: z.uuid(), melderId: z.uuid(), gemeldetId: z.uuid(), grund: z.string(), text: z.string() }) } },
   });
 
+  // Ersatz für board: sendet board.gemeldet wie das echte Modul (gleiches Schema).
+  const board = defineModul({
+    name: "board", version: "0.1.0", zweck: "Test-Sender.", braucht: [], rechte: [], routen: () => [],
+    migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
+    events: { sendet: { "board.gemeldet": z.object({
+      melderId: z.uuid(), gemeldetId: z.uuid(), beitragId: z.uuid(), antwortId: z.uuid().nullable(), grund: z.string(), text: z.string(),
+    }) } },
+  });
+
   before(async () => {
-    t = await testDb(DB, ["konto", "moderation", "hoerer", "chat"]);
+    t = await testDb(DB, ["konto", "moderation", "hoerer", "chat", "board"]);
     k = await ladeKernel({
-      manifeste: [moderation, hoerer, chat], log: () => {}, db: t.db,
-      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, moderation: { meldungenProTag: 3, autoSperre: { schwelle: 2 } }, hoerer: {}, chat: {} } },
+      manifeste: [moderation, hoerer, chat, board], log: () => {}, db: t.db,
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, moderation: { meldungenProTag: 3, autoSperre: { schwelle: 2 } }, hoerer: {}, chat: {}, board: {} } },
     });
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
@@ -193,6 +202,43 @@ describe("moderation gegen Postgres", { skip }, () => {
     // Nachzügler (die doppelte und die verworfene Zustellung) abwarten, bevor aufgeräumt wird.
     await k.queue!.verteilen();
     await new Promise((r) => setTimeout(r, 2000));
+    await admin(`DELETE FROM moderation.meldungen WHERE melder_id = '${dora.id}'`, DB);
+  });
+
+  test("board.gemeldet: legt Meldung mit quelle board an, doppelt keine zweite Zeile, falsche Fälle still verworfen, Tagesgrenze", async () => {
+    const dora = await konto("dora@example.at");
+    const carl = await konto("carl@example.at");
+    const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    const melde = async (m: Partial<{ melderId: string; gemeldetId: string; beitragId: string; antwortId: string | null; grund: string }>) => {
+      const b = k.module.find((x) => x.manifest.name === "board")!;
+      await b.kontext.db!.tx(null, (c) => b.kontext.events.senden(c, "board.gemeldet", { melderId: dora.id, gemeldetId: carl.id, beitragId: id(1), antwortId: null, grund: "spam", text: "Werbung", ...m }));
+      await k.queue!.verteilen();
+    };
+    // Event kommt asynchron: auf die erwartete Zahl warten, bei "nichts passiert" kurz stillhalten.
+    const erwarte = async (n: number) => {
+      for (let i = 0; i < 100 && await meldungen() !== n; i++) { await k.queue!.verteilen(); await new Promise((r) => setTimeout(r, 100)); }
+      assert.equal(await meldungen(), n);
+    };
+    const still = async () => { await k.queue!.verteilen(); await new Promise((r) => setTimeout(r, 2500)); };
+    const meldungen = () => zahl(`SELECT count(*)::int AS n FROM moderation.meldungen WHERE melder_id = '${dora.id}' AND quelle = 'board'`);
+    await melde({});
+    await erwarte(1);
+    assert.equal((await admin(`SELECT inhalt_id, gemeldet_id, text FROM moderation.meldungen WHERE melder_id = '${dora.id}'`, DB)).rows[0].inhalt_id, id(1));
+    await melde({});
+    await still();
+    assert.equal(await meldungen(), 1, "doppelt zugestellt: keine zweite Zeile");
+    await melde({ antwortId: id(2) });
+    await erwarte(2);
+    assert.equal((await admin(`SELECT inhalt_id FROM moderation.meldungen WHERE melder_id = '${dora.id}' ORDER BY erstellt DESC LIMIT 1`, DB)).rows[0].inhalt_id, id(2));
+    await melde({ grund: "langweilig", beitragId: id(3) });
+    await melde({ gemeldetId: dora.id, beitragId: id(3) });
+    await still();
+    assert.equal(await meldungen(), 2, "unbekannter Grund und sich selbst: still verworfen");
+    await melde({ beitragId: id(4) });
+    await erwarte(3);
+    await melde({ beitragId: id(5) });
+    await still();
+    assert.equal(await meldungen(), 3, "meldungenProTag erreicht: still verworfen");
     await admin(`DELETE FROM moderation.meldungen WHERE melder_id = '${dora.id}'`, DB);
   });
 

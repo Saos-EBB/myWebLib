@@ -2,6 +2,8 @@
 
 Gruppe: Community · Bauwelle 2 · Beleg: Nachr. 41 (#17)
 
+**Gebaut** (Schritte 1 und 2, Stand 2026-12-16): Code in `module/board`, Details und Abweichungen in `module/board/AGENTS.md` und unten unter „Wie gebaut“.
+
 Schwarzes Brett: Beiträge und Antworten.
 
 ## Abhängigkeiten
@@ -87,6 +89,17 @@ Snippets aus Reusable:
 - Manifest wird vom Kernel geladen, `smoke` grün, `npm run typecheck && npm test` grün
 - Tabellen nur im eigenen Schema, kein Import aus anderen Modulen (Strukturtest k02)
 - Fremden Beitrag löschen → 403
+
+## Wie gebaut
+
+Weicht von der Skizze oben ab oder ergänzt sie:
+
+- Routen: `GET /api/board` (`kategorie`, `vor`, `limit`), `GET /api/board/:id`, `POST /api/board`, `POST /api/board/:id/antwort`, `DELETE /api/board/:id`, `DELETE /api/board/antwort/:id`, `POST /api/board/:id/melden`.
+- Tabellen: `beitraege`, `antworten`, dazu die Schnappschüsse `autoren` (aus `profil.geaendert`), `sperren` (aus `moderation.gesperrt`/`entsperrt`) und `zustimmungen`.
+- Hört zusätzlich `profil.geaendert`, `moderation.gesperrt`, `moderation.entsperrt`. `nutzt: moderation` (Port `moderation.gruende`); `orte` ist noch nicht eingebunden (Umkreisfilter und `ort_id` über den Port `orte.im_umkreis` fehlen).
+- Config: `kategorien`, `laufzeitTage` (beide zur Laufzeit änderbar), `beitraegeProStunde`, `antwortenProStunde`.
+- `moderation` legt aus `board.gemeldet` eine Meldung mit `quelle = 'board'` an, `benachrichtigungen` aus `board.antwort` eine Benachrichtigung für den Autor.
+- Nicht gebaut: „Zettel abreißen“ (Kontaktanfrage im Chat, ersetzt durch Antworten), Sichtbarkeit nach Umkreis um den Wohnort, Wortfilter, Blockliste, Schutz-Markierung, Bearbeiten, Bilder, Löschjob für abgelaufene Beiträge.
 
 ## Offen
 

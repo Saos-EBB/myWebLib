@@ -20,6 +20,8 @@ const QUELLEN = {
   },
   // Je Person ein Event (matching sendet zwei je Treffer), Bezug = Treffer: zweimal zugestellt bleibt eine Zeile.
   "matching.treffer": { schema: z.object({ trefferId: z.uuid(), userId: z.uuid(), mitId: z.uuid() }), an: (d: { userId: string; trefferId: string; mitId: string }) => ({ userId: d.userId, bezug: d.trefferId, daten: { trefferId: d.trefferId, mitId: d.mitId } }) },
+  // Sender: board. Ungelesene Antworten zum selben Beitrag werden eine Zeile (Bezug = Beitrag).
+  "board.antwort": { schema: z.object({ beitragId: z.uuid(), antwortId: z.uuid(), von: z.uuid(), an: z.uuid() }), an: (d: { an: string; beitragId: string }) => ({ userId: d.an, bezug: d.beitragId, daten: { beitragId: d.beitragId } }) },
 } as const;
 type Quelle = keyof typeof QUELLEN;
 const NAMEN = Object.keys(QUELLEN) as Quelle[];

@@ -1,0 +1,16 @@
+# @mylib/modul-board
+
+Schwarzes Brett: Beiträge und Antworten. Handoff: `docs/kernel/module/board.md`, Status: `docs/plan/status/N-board.md`.
+
+Stand: Schritte 1 und 2 (Manifest, Tabellen, Routen, Snapshots, Melden) und Seiten gebaut. Offen: `orte` (Port `orte.im_umkreis` noch nicht eingebunden), `messen` und `katalog`, Status steht noch auf `in-arbeit`.
+
+- Herkunft: `skeletons/s4-community/backend/src/modules/core/board` (Kiez). Keyset-Cursor nach Reusable `keyset-pagination-opaker-cursor`.
+- Routen (alle zod-geprüft): `GET /api/board?kategorie&vor&limit` (öffentlich; Gäste nur `oeffentlich`, ohne `autor.id`; `limit` ≤ 50, Standard 20; Antwort `{ kategorien, beitraege, weiter }`), `GET /api/board/:id` (Sichtbarkeit wie Liste, sonst 404, mit höchstens 200 Antworten), `POST /api/board` (Sitzung; 400 bei unbekannter Kategorie, ohne Profil-Snapshot oder ohne Zustimmung bei `oeffentlich` (`details.code = zustimmung_noetig`), 403 gesperrt, 429 über der Stundengrenze), `POST /api/board/:id/antwort`, `DELETE /api/board/:id` und `DELETE /api/board/antwort/:id` (eigene immer, fremde nur mit `board.moderieren` und `?grund=`, Audit `beitrag_entfernt`/`antwort_entfernt`, sonst 403), `POST /api/board/:id/melden` (nur mit aktiver moderation, sonst 404; sich selbst 400).
+- Sichtbarkeit: abgelaufene Beiträge sind für alle weg, Beiträge gesperrter Autoren für alle außer den Autor selbst. Autorname nur, wenn das Profil es erlaubt (`oeffentlich` für Gäste, `angemeldet` für Angemeldete, `privat` nur für sich); sonst `anzeigename: null`.
+- Config: `kategorien` (Standard `suche, biete, verschenke, treffen`), `laufzeitTage` (14), `beitraegeProStunde` (10), `antwortenProStunde` (30). `kategorien` und `laufzeitTage` sind Laufzeit-Einstellungen. Die Zahlen sind aus Kiez übernommen, nicht neu festgelegt.
+- Autor-Snapshot aus `profil.geaendert` (kein Port, kein Import): ohne Snapshot kein Posten. Profile, die vor dem Aktivieren von board angelegt wurden, kennt board erst nach der nächsten Profiländerung. Reihenfolge der Events ist nicht garantiert (der Snapshot trägt keinen Zeitstempel).
+- Sperren aus `moderation.gesperrt`/`entsperrt`; `bis` prüft board selbst.
+- Events: sendet `board.antwort { beitragId, antwortId, von, an }` (nur wenn Antwortender ≠ Autor, kein Text) und `board.gemeldet { melderId, gemeldetId, beitragId, antwortId, grund, text }`. Hört `konto.geloescht`, `profil.geaendert`, `moderation.gesperrt`, `moderation.entsperrt`, alle idempotent.
+- Daten: hart gelöscht, Antworten per Cascade; `export` liefert Beiträge, Antworten, Zustimmung; `loeschen` und `konto.geloescht` entfernen alles der Person samt fremder Antworten unter ihren Beiträgen. Aufbewahrung `bis-loeschung` (Löschfrist für abgelaufene Beiträge: Saos, kein Job).
+- Seiten (`ui/seiten.tsx`, CSS `css/board.css`, nur Tokens): `/board` (Liste, Filter, „Mehr laden“, Formular für Angemeldete mit Zustimmungs-Checkbox nur bei „öffentlich“), `/board/:id` (Beitrag, Antworten, Antwort-Formular, Löschen, Melden). Wer angemeldet ist und ob moderation aktiv ist, kommt aus `/api/kernel/ui`.
+- Tests: `npm test -w module/board`, gegen Postgres mit `KERNEL_TEST_PG`. profil und moderation sind im Test Ersatzmodule mit denselben Event-Schemas (Module importieren sich nie). Der Test prüft auch `modulImporte` über ganz `module/` und `fkOhneIndex`.

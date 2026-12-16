@@ -1,0 +1,11 @@
+/* board: Liste, Beitrag, Formulare. Nur Tokens (webLab/design/tokens.css, k12 theme.css). */
+.board-seite { max-width: var(--max); margin: var(--s5) auto; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); display: grid; gap: var(--s3); }
+.board-seite h1 { font-family: var(--font-display); font-size: var(--fs-h2); margin: 0; }
+.board-beitrag h1, .board-beitrag h2, .board-neu h2 { font-family: var(--font-display); margin: 0 0 var(--s2); }
+.board-kategorie { font-size: var(--fs-small); color: var(--text-soft); text-transform: uppercase; margin: 0 0 var(--s1); }
+.board-text { white-space: pre-line; margin: 0 0 var(--s2); }
+.board-meta, .board-hinweis { color: var(--text-soft); font-size: var(--fs-small); margin: 0; }
+.board-neu form, .board-melden, .board-antwort-form { display: grid; gap: var(--s3); }
+.board-neu fieldset { border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s2) var(--s3); display: grid; gap: var(--s1); }
+.board-aktionen { display: flex; gap: var(--s2); margin-top: var(--s2); }
+.board-antwort { margin-bottom: var(--s2); }

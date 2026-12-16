@@ -21,7 +21,7 @@ Erzeugt aus den Modul-Handoffs. `braucht` = muss aktiv sein und startet vorher. 
 | [`chat`](module/chat.md) | Community | 2 | `profil` | `moderation`, `medien` | `chat.nachricht_gesendet`, `chat.gemeldet` | `konto.geloescht`, `moderation.gesperrt`, `moderation.entsperrt`, `profil.geaendert`, `medien.hochgeladen`, `medien.geloescht` |
 | [`benachrichtigungen`](module/benachrichtigungen.md) | Community | 1 | – | – | – | `chat.nachricht_gesendet`, `matching.treffer`, `support.antwort`, `board.antwort` |
 | [`matching`](module/matching.md) | Community | 2 | `profil` | `orte` | `matching.treffer` | `konto.geloescht`, `moderation.gesperrt`, `moderation.entsperrt`, `profil.geaendert` |
-| [`board`](module/board.md) | Community | 2 | `profil` | `moderation`, `orte` | `board.antwort`, `board.gemeldet` | `konto.geloescht` |
+| [`board`](module/board.md) | Community | 2 | `profil` | `moderation`, `orte` | `board.antwort`, `board.gemeldet` | `konto.geloescht`, `profil.geaendert`, `moderation.gesperrt`, `moderation.entsperrt` |
 | [`orgs`](module/orgs.md) | Community | 1 | `profil` | – | `orgs.mitglied_hinzugefuegt` | `konto.geloescht`, `profil.geaendert` |
 | [`moderation`](module/moderation.md) | Community | 1 | – | – | `moderation.gesperrt` | `chat.gemeldet`, `board.gemeldet`, `bewertungen.eingegangen` |
 | [`support`](module/support.md) | Community | 1 | – | – | `support.antwort` | `konto.geloescht` |
@@ -173,6 +173,7 @@ Wo ein Modul sofort eine Antwort braucht, reicht ein Event nicht. Dafür bietet 
 - `kalender.verfuegbar`
 - `katalog.preis` (gebaut, siehe unten)
 - `llm.einstufen`
+- `moderation.gruende` (gebaut, Nutzer: `board`)
 - `moderation.text_pruefen`
 - `orte.im_umkreis` (gebaut: Eingabe `{ punkt: { ortId } | { lat, lng }, km, max }`, Ausgabe `[{ ortId, name, entfernung }]` nur in Stufen)
 - `profil.snapshot`

@@ -54,6 +54,12 @@ describe("benachrichtigungen gegen Postgres", { skip }, () => {
     migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
     events: { sendet: { "support.antwort": z.object({ ticketId: z.uuid(), userId: z.uuid() }) } },
   });
+  // Ersatz für board: sendet board.antwort wie das echte Modul (gleiches Schema, kein Text im Event).
+  const board = defineModul({
+    name: "board", version: "0.1.0", zweck: "Test-Sender.", braucht: [], rechte: [], routen: () => [],
+    migrationen: [], ui: {}, daten: "keine", smoke: async () => {},
+    events: { sendet: { "board.antwort": z.object({ beitragId: z.uuid(), antwortId: z.uuid(), von: z.uuid(), an: z.uuid() }) } },
+  });
 
   // Ersatz für chat: sendet chat.nachricht_gesendet wie das echte Modul (gleiches Schema).
   const chat = defineModul({
@@ -63,10 +69,10 @@ describe("benachrichtigungen gegen Postgres", { skip }, () => {
   });
 
   before(async () => {
-    t = await testDb(DB, ["konto", "benachrichtigungen", "support", "chat"]);
+    t = await testDb(DB, ["konto", "benachrichtigungen", "support", "chat", "board"]);
     k = await ladeKernel({
-      manifeste: [benachrichtigungen, support, chat], log: () => {}, db: t.db,
-      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, benachrichtigungen: {}, support: {}, chat: {} } },
+      manifeste: [benachrichtigungen, support, chat, board], log: () => {}, db: t.db,
+      tenant: { module: { konto: { registrierung: true, hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 }, benachrichtigungen: {}, support: {}, chat: {}, board: {} } },
     });
     host = erstelleHost({ router: k.router, log: () => {}, authentifiziere: k.authentifiziere });
     url = `http://127.0.0.1:${(await host.starten(0)).port}`;
@@ -217,5 +223,23 @@ describe("benachrichtigungen gegen Postgres", { skip }, () => {
     const c = new pg.Client({ connectionString: t.db.migratorUrl });
     await c.connect();
     try { assert.deepEqual(await fkOhneIndex(c, ["benachrichtigungen"]), []); } finally { await c.end(); }
+  });
+  test("board.antwort: Benachrichtigung für den Autor, Bezug = Beitrag, mehrere Antworten ergeben eine Zeile", async () => {
+    const dana = await konto("dana@example.at");
+    const B = "00000000-0000-4000-8000-0000000000b1";
+    const senden = async (antwortId: string) => {
+      const m = k.module.find((x) => x.manifest.name === "board")!;
+      await m.kontext.db!.tx(null, (c) => m.kontext.events.senden(c, "board.antwort", { beitragId: B, antwortId, von: ben.id, an: dana.id }));
+      await k.queue!.verteilen();
+    };
+    await senden("00000000-0000-4000-8000-0000000000a1");
+    await warte(async () => await zahl(`SELECT count(*)::int AS n FROM benachrichtigungen.benachrichtigungen WHERE user_id = '${dana.id}'`) === 1);
+    await senden("00000000-0000-4000-8000-0000000000a2");
+    await new Promise((r) => setTimeout(r, 500));
+    const r = await (await holen("/api/benachrichtigungen", dana.cookie)).json();
+    assert.equal(r.benachrichtigungen.length, 1);
+    assert.equal(r.benachrichtigungen[0].typ, "board.antwort");
+    assert.equal(r.benachrichtigungen[0].bezug, B);
+    assert.deepEqual(r.benachrichtigungen[0].daten, { beitragId: B });
   });
 });

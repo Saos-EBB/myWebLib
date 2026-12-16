@@ -63,7 +63,7 @@ async function sperren(ctx: ModulKontext<ModerationConfig>, c: PoolClient, userI
 interface NeueMeldung { melderId: string; gemeldetId: string; quelle: string | null; inhaltId: string | null; grund: string; text: string }
 
 /**
- * Meldung anlegen (Route und Hörer chat.gemeldet): Tagesgrenze je Melder, doppelt offen = keine zweite Zeile,
+ * Meldung anlegen (Route und Hörer chat.gemeldet, board.gemeldet): Tagesgrenze je Melder, doppelt offen = keine zweite Zeile,
  * danach Auto-Sperre. Läuft in der tx `c` des Aufrufers. "grenze": zu viele in 24 Stunden, nichts angelegt.
  */
 async function melden(ctx: ModulKontext<ModerationConfig>, c: PoolClient, m: NeueMeldung): Promise<"neu" | "doppelt" | "grenze"> {
@@ -103,6 +103,13 @@ export default defineModul({
   events: {
     sendet: { "moderation.gesperrt": Gesperrt, "moderation.entsperrt": Entsperrt },
     hoert: {
+      // Meldung aus dem Brett: gleiche Regeln wie die Route, aber still verworfen statt Fehler (unbekannter Grund,
+      // Tagesgrenze, sich selbst). Doppelt zugestellt ergibt keine zweite Zeile (ON CONFLICT).
+      "board.gemeldet": async (d, ctx) => {
+        const m = z.object({ melderId: z.uuid(), gemeldetId: z.uuid(), beitragId: z.uuid(), antwortId: z.uuid().nullable(), grund: z.string().regex(GRUND), text: z.string().max(2000) }).parse(d);
+        if (!ctx.config.gruende.includes(m.grund) || m.gemeldetId === m.melderId) return;
+        await db(ctx).tx(m.melderId, (c) => melden(ctx, c, { melderId: m.melderId, gemeldetId: m.gemeldetId, quelle: "board", inhaltId: m.antwortId ?? m.beitragId, grund: m.grund, text: m.text }));
+      },
       // Idempotent: ein zweites Mal löscht nichts mehr.
       "konto.geloescht": async (d, ctx) => { await entfernen(ctx, z.object({ id: z.uuid() }).parse(d).id); },
       // Meldung aus dem Chat: gleiche Logik wie die Route (Tagesgrenze, doppelt = eine Zeile, Auto-Sperre). Über der Grenze
@@ -112,6 +119,10 @@ export default defineModul({
         await db(ctx).tx(g.melderId, (c) => melden(ctx, c, { melderId: g.melderId, gemeldetId: g.gemeldetId, quelle: "chat", inhaltId: g.nachrichtId, grund: g.grund, text: g.text }));
       },
     },
+  },
+  // Für Module, die melden lassen (board): Gründe holen und wissen, dass moderation aktiv ist. Prüft keine Rechte.
+  ports: {
+    gruende: { ein: z.object({}).strict(), aus: z.object({ gruende: z.array(z.string()) }).strict(), fn: (_e, ctx) => ({ gruende: ctx.config.gruende }) },
   },
   jobs: {
     "alte-meldungen-loeschen": {
