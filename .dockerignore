@@ -7,3 +7,5 @@
 **/backups
 **/*.dump*
 **/*.gpg
+# Kopierte Fremdquellen (Seed-Grundlage), nicht im Build-Kontext, nie ausgeliefert
+seed

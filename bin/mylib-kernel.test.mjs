@@ -95,14 +95,22 @@ describe("mylib mit Kernel-Kunden", () => {
     assert.match(r.stderr, /inhalte\/start\.json/);
   });
 
-  test("alter Kunde (client.json, ohne Kernel-tenant.json) nimmt weiter den alten Weg", () => {
+  test("Ordner ohne Kernel-tenant.json (auch mit client.json): Exit 1 mit Meldung, kein alter Weg mehr (U-loeschen)", () => {
     mkdirSync(join(wurzel, "alt"));
     writeFileSync(join(wurzel, "alt", "client.json"), JSON.stringify({ slug: "alt", tier: "s2" }));
-    const r = lauf("up", "alt");
-    assert.match(r.stderr, /\.env fehlt|fehlt/);
-    assert.doesNotMatch(r.stderr, /Kernel/);
+    for (const cmd of ["up", "check", "smoke", "env", "deploy"]) {
+      const r = lauf(cmd, "alt");
+      assert.equal(r.status, 1, cmd);
+      assert.match(r.stderr, /clients\/alt ist kein Kernel-Kunde \(tenant\.json mit Schlüssel module\)/, cmd);
+    }
+    assert.equal(existsSync(join(wurzel, "alt", ".env")), false);
     const n = lauf("new", "alt2", "--from", "alt");
-    assert.doesNotMatch(n.stderr, /Kernel-Kunde/);
+    assert.equal(n.status, 1);
+    assert.match(n.stderr, /clients\/alt ist kein Kernel-Kunde/);
+    assert.equal(existsSync(join(wurzel, "alt2")), false);
+    const f = lauf("up", "gibt-es-nicht");
+    assert.equal(f.status, 1);
+    assert.match(f.stderr, /kein Kernel-Kunde/);
   });
 });
 

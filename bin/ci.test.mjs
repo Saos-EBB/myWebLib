@@ -16,7 +16,7 @@ describe("CI (U-app)", () => {
   test("Jobs: lib und audit; keine Jobs der Skelette (s2-smoke, s3, s4, kernel, kernel-orte)", () => {
     assert.deepEqual(jobs.filter((j) => ["lib", "audit", "kernel", "kernel-orte", "s2-smoke", "s3", "s4"].includes(j)), ["lib", "audit"]);
   });
-  test("kein Schritt baut, testet oder startet etwas aus skeletons/ (nur Kommentare dürfen sie nennen)", () => {
+  test("kein Schritt baut, testet oder startet etwas aus den alten Skeletten (nur Kommentare dürfen sie nennen)", () => {
     const ohneKommentare = ci.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
     assert.doesNotMatch(ohneKommentare, /skeletons\//);
     assert.doesNotMatch(ohneKommentare, /client\.json/);

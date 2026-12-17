@@ -22,13 +22,16 @@ const { admin, testDb, TEST_PG } = require(join(wurzel, "packages/kernel/dist/te
 const pg = require("pg");
 const { loeseAufgabe } = await import(join(wurzel, "packages/web/dist/altcha.js"));
 const { manifeste } = await import("./kernel-module.mjs");
-const { leseAlt, rechtstexteAusSite, seitenAusSite, uebertrage } = await import("./s3-umstellen-lib.mjs");
+const { leseAlt, seitenUndRechtstexteAusOrdner, uebertrage } = await import("./s3-umstellen-lib.mjs");
 
 const skip = TEST_PG ? false : "KERNEL_TEST_PG nicht gesetzt";
 const ordner = join(wurzel, "clients", "maschenwerk");
 const lies = (datei) => JSON.parse(readFileSync(join(ordner, datei), "utf8"));
-const site = lies("site.json");
 const original = lies("tenant.json");
+// Seiten und Rechtstexte aus den Dateien des Kunden (inhalte/, rechtstexte/); site.json und about.json gibt es seit U-loeschen nicht mehr
+const { seiten, rechtstexte } = seitenUndRechtstexteAusOrdner(ordner);
+const schlusssatz = original.module.rechnungen.lieferschein.schlusssatz;
+const inhaberMail = original.module.bestellung.inhaberMail;
 const FIXTURE = join(wurzel, "bin", "s3-umstellen", "fixtures");
 const OWNER = { email: "owner@example.at", passwort: "owner-passwort-1" };
 const json = { "content-type": "application/json" };
@@ -101,7 +104,7 @@ describe("S3-Kunde maschenwerk auf dem Kernel", { skip }, () => {
     await admin(`DROP DATABASE IF EXISTS ${ALT} WITH (FORCE)`);
   });
 
-  const daten = () => ({ alt: null, seiten: seitenAusSite(site, lies("about.json")), rechtstexte: rechtstexteAusSite(site) });
+  const daten = () => ({ alt: null, seiten, rechtstexte });
 
   test("Fixture ist eine Kopie der Demo-Daten: 10 Artikel, 9 Varianten, Preise brutto in Cent", async () => {
     const alt = await liesAlt();
@@ -202,11 +205,11 @@ describe("S3-Kunde maschenwerk auf dem Kernel", { skip }, () => {
     const ls = await fetch(`${url}/api/rechnungen/${re.id}/lieferschein`, { headers: { cookie } });
     assert.equal(ls.status, 200);
     const lsText = pdfText(Buffer.from(await ls.arrayBuffer()));
-    assert.ok(lsText.includes(site.documents.thanks), "Schlusssatz auf dem Lieferschein");
-    assert.ok(lsText.includes(site.legal.email), "{email} im Hinweis ersetzt");
+    assert.ok(lsText.includes(schlusssatz), "Schlusssatz auf dem Lieferschein");
+    assert.ok(lsText.includes(inhaberMail), "{email} im Hinweis ersetzt");
     assert.ok(!lsText.includes("{email}"));
     await k.mail.versand.versenden();
-    const inhaber = trocken.gesendet.filter((m) => m.an === site.legal.email && /Neue Bestellung/.test(m.betreff));
+    const inhaber = trocken.gesendet.filter((m) => m.an === inhaberMail && /Neue Bestellung/.test(m.betreff));
     assert.equal(inhaber.length, 1, "genau eine Inhaber-Mail");
     assert.match(inhaber[0].text, new RegExp(`/admin/bestellung/${j.id}`));
     assert.ok(trocken.gesendet.some((m) => m.an === "anna@example.at" && /Rechnung/.test(m.betreff)), "Rechnung per Mail");

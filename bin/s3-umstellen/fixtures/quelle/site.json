@@ -1,0 +1,151 @@
+{
+  "brand": {
+    "name": "Testladen",
+    "logo": "logo.svg",
+    "favicon": "favicon.png",
+    "description": "Erfundene Testseite für den Generator.",
+    "shareImage": "testbild-1280.webp"
+  },
+  "theme": {
+    "default": "dark",
+    "fonts": {
+      "sans": "figtree",
+      "display": "texturina",
+      "brand": "pirata-one"
+    },
+    "dark": {
+      "--color-background": "#0b0e13",
+      "--color-surface-container-lowest": "#0f1319",
+      "--color-surface-container-low": "#131820",
+      "--color-surface-container": "#1a2029",
+      "--color-surface-container-high": "#222934",
+      "--color-surface-container-highest": "#2c3440",
+      "--color-on-surface": "#ece6da",
+      "--color-on-surface-variant": "#b4bcc7",
+      "--color-primary-fixed-dim": "#e9e3d6",
+      "--color-primary-container": "#2a3340",
+      "--color-on-primary-container": "#0b0e13",
+      "--color-secondary-container": "#222934",
+      "--color-tertiary-fixed-dim": "#9fb8b0",
+      "--color-gold": "#c9d2dd",
+      "--color-outline": "#7d8794",
+      "--color-outline-variant": "#2a313c",
+      "--color-error": "#ffb4ab",
+      "--color-error-container": "#5c1a1f",
+      "--color-star": "#dfe5ee",
+      "--color-nav-badge-glow": "#e9e3d6",
+      "--color-logout": "#e9e3d6",
+      "--color-tint-rose": "#251c22",
+      "--color-tint-sage": "#1a2420",
+      "--color-tint-oat": "#22201c",
+      "--color-tint-lilac": "#1f1d28",
+      "--color-tint-sky": "#18202a"
+    },
+    "light": {
+      "--color-background": "#f3ebe0",
+      "--color-surface-container-lowest": "#fbf6ef",
+      "--color-surface-container-low": "#ece2d4",
+      "--color-surface-container": "#e3d6c5",
+      "--color-surface-container-high": "#d8c8b4",
+      "--color-surface-container-highest": "#cbb9a3",
+      "--color-on-surface": "#2a1d27",
+      "--color-on-surface-variant": "#6b5a63",
+      "--color-primary-fixed-dim": "#8c2f45",
+      "--color-primary-container": "#f0d5d9",
+      "--color-on-primary-container": "#fff6ef",
+      "--color-secondary-container": "#e3d6c5",
+      "--color-tertiary-fixed-dim": "#4f6b52",
+      "--color-gold": "#8a6420",
+      "--color-outline": "#9a8a90",
+      "--color-outline-variant": "#d9cbbb",
+      "--color-error": "#b3261e",
+      "--color-error-container": "#f9dedc",
+      "--color-star": "#a87a22",
+      "--color-nav-badge-glow": "#8c2f45",
+      "--color-logout": "#8c2f45",
+      "--color-tint-rose": "#ead3d3",
+      "--color-tint-sage": "#d6dfd0",
+      "--color-tint-oat": "#e7dac6",
+      "--color-tint-lilac": "#ded3e3",
+      "--color-tint-sky": "#d4dde3"
+    },
+    "css": "test.css",
+    "frame": {
+      "images": [
+        "rahmen-1.webp",
+        "rahmen-2.webp",
+        "rahmen-3.webp",
+        "rahmen-4.webp",
+        "rahmen-5.webp"
+      ],
+      "aspect": "712/1000",
+      "inset": "12.6% 17.8%"
+    },
+    "arch": {
+      "image": "bogen-test.webp",
+      "aspect": "884/1200"
+    },
+    "ornament": "moon",
+    "placeholder": "yarn"
+  },
+  "locale": {
+    "default": "de"
+  },
+  "legal": {
+    "name": "Test Person",
+    "address": "Teststraße 1, 12345 Teststadt",
+    "email": "hallo@testladen.example",
+    "taxNumber": "00/000/00000",
+    "smallBusiness": true,
+    "reviewed": false,
+    "updated": "01.01.2026",
+    "deliveryDays": "2–4 Werktage",
+    "shipsTo": "Deutschland",
+    "phone": ""
+  },
+  "texts": {
+    "de": {
+      "nav.footerMade": "Testtext nav.footerMade",
+      "shop.landingEyebrow": "Testtext shop.landingEyebrow",
+      "shop.landingTagline": "Testtext shop.landingTagline",
+      "shop.landingCredit": "Testtext shop.landingCredit",
+      "shop.heroEyebrow": "Testtext shop.heroEyebrow",
+      "shop.heroTitle": "Testtitel für die Startseite",
+      "shop.heroText": "Testtext shop.heroText",
+      "shop.heroAbout": "Testtext shop.heroAbout",
+      "shop.availMadeToOrderLead": "Testtext shop.availMadeToOrderLead {time}",
+      "shop.availOfferLead": "Testtext shop.availOfferLead {time}",
+      "shop.availMadeToOrder": "Testtext shop.availMadeToOrder",
+      "shop.pbIntro": "Testtext shop.pbIntro",
+      "shop.pbLabor": "Testtext shop.pbLabor {h}",
+      "shop.handmadeNote": "Testtext shop.handmadeNote",
+      "shop.reqMessagePlaceholder": "Testtext shop.reqMessagePlaceholder",
+      "shop.reqSizePlaceholder": "Testtext shop.reqSizePlaceholder",
+      "legal.agbProductTitle": "§ 5 Testabschnitt",
+      "legal.agbProductText": "Erfundener Testtext.",
+      "legal.withdrawalExample": "Testtext legal.withdrawalExample"
+    },
+    "en": {
+      "nav.footerMade": "Testtext nav.footerMade",
+      "shop.landingEyebrow": "Testtext shop.landingEyebrow",
+      "shop.landingTagline": "Testtext shop.landingTagline",
+      "shop.landingCredit": "Testtext shop.landingCredit",
+      "shop.heroEyebrow": "Testtext shop.heroEyebrow",
+      "shop.heroTitle": "Testtext shop.heroTitle",
+      "shop.heroText": "Testtext shop.heroText",
+      "shop.heroAbout": "Testtext shop.heroAbout",
+      "shop.availMadeToOrderLead": "Testtext shop.availMadeToOrderLead {time}",
+      "shop.availOfferLead": "Testtext shop.availOfferLead {time}",
+      "shop.availMadeToOrder": "Testtext shop.availMadeToOrder",
+      "shop.pbIntro": "Testtext shop.pbIntro",
+      "shop.pbLabor": "Testtext shop.pbLabor {h}",
+      "shop.handmadeNote": "Testtext shop.handmadeNote",
+      "shop.reqMessagePlaceholder": "Testtext shop.reqMessagePlaceholder",
+      "shop.reqSizePlaceholder": "Testtext shop.reqSizePlaceholder"
+    }
+  },
+  "documents": {
+    "thanks": "Danke für den Test.",
+    "packingNote": "Erfundener Text. Fragen an {email}."
+  }
+}

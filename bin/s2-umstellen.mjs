@@ -1,27 +1,32 @@
 #!/usr/bin/env node
 // Umstellung S2 → Kernel (U-s2). Zwei Schritte:
-//   node bin/s2-umstellen.mjs dateien <slug> [--port 8080] [--ueberschreiben]
-//       schreibt clients/<slug>/tenant.json, inhalte/start.json, rechtstexte/{impressum,datenschutz}.json aus client.json
-//   node bin/s2-umstellen.mjs daten <slug> --url <kernel-oder-web-url> [--steuersatz <n>]
-//       überträgt Katalog (Produkte, Optionen, Varianten, Pfand), Seite und Rechtstexte über die öffentlichen APIs. Idempotent.
+//   node bin/s2-umstellen.mjs dateien <slug> --quelle <ordner> [--port 8080] [--ueberschreiben]
+//       schreibt clients/<slug>/tenant.json, inhalte/start.json, rechtstexte/{impressum,datenschutz}.json aus <ordner>/client.json
+//   node bin/s2-umstellen.mjs daten <slug> --quelle <ordner> --url <kernel-oder-web-url> [--steuersatz <n>]
+//       überträgt Katalog (Produkte, Optionen, Varianten, Pfand aus <ordner>/client.json), Seite und Rechtstexte (aus clients/<slug>/inhalte
+//       und rechtstexte) über die öffentlichen APIs. Idempotent.
 //       Owner-Anmeldung: ADMIN_EMAIL und ADMIN_PASSWORD aus der Umgebung oder aus clients/<slug>/.env.
 // --steuersatz ist ein Saos-Wert: ohne ihn wird der Katalog übersprungen („Steuersätze fehlen (Saos)“), alles andere läuft.
-// client.json bleibt liegen (Quelle; Löschen erst mit U-loeschen).
+// Die Quelle (client.json) liegt seit U-loeschen nicht mehr in clients/<slug>/ (gelöscht); aus der Git-Geschichte holen, z. B.
+// `git archive <commit-vor-dem-Lösch-Commit> clients/<slug> | tar -x -C <ordner>`. Ohne --quelle Exit 2, nichts wird geschrieben.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { seitenUndRechtstexteAusOrdner } from "./s3-umstellen-lib.mjs";
 import { rechtstexteAusClient, startSeiteAusClient, tenantAusClient, uebertrage, versandAusClient } from "./s2-umstellen-lib.mjs";
 
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { port: { type: "string" }, ueberschreiben: { type: "boolean" }, url: { type: "string" }, steuersatz: { type: "string" } } });
+const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { quelle: { type: "string" }, port: { type: "string" }, ueberschreiben: { type: "boolean" }, url: { type: "string" }, steuersatz: { type: "string" } } });
 const [cmd, slug] = positionals;
 if (!["dateien", "daten"].includes(cmd ?? "") || !slug || !/^[a-z][a-z0-9-]{1,40}$/.test(slug)) {
-  console.error("Aufruf: node bin/s2-umstellen.mjs dateien <slug> [--port 8080] [--ueberschreiben] | daten <slug> --url <url> [--steuersatz <n>]");
+  console.error("Aufruf: node bin/s2-umstellen.mjs dateien <slug> --quelle <ordner> [--port 8080] [--ueberschreiben] | daten <slug> --quelle <ordner> --url <url> [--steuersatz <n>]");
   process.exit(2);
 }
 const ordner = join(process.env.MYLIB_CLIENTS ?? join(wurzel, "clients"), slug);
-const client = JSON.parse(readFileSync(join(ordner, "client.json"), "utf8"));
+if (!opt.quelle) { console.error("Quelle gelöscht (U-loeschen); --quelle <ordner> mit client.json angeben"); process.exit(2); }
+if (!existsSync(join(resolve(opt.quelle), "client.json"))) { console.error("--quelle: client.json fehlt im Ordner"); process.exit(2); }
+const client = JSON.parse(readFileSync(join(resolve(opt.quelle), "client.json"), "utf8"));
 if (client.tier !== "s2") { console.error(`${slug}: tier '${client.tier}', nur s2 wird umgestellt`); process.exit(2); }
 
 if (cmd === "dateien") {
@@ -56,6 +61,7 @@ if (cmd === "dateien") {
   };
   const steuersatz = opt.steuersatz === undefined ? null : Number(opt.steuersatz);
   if (steuersatz !== null && !Number.isFinite(steuersatz)) { console.error("--steuersatz: Zahl erwartet"); process.exit(2); }
-  const b = await uebertrage(client, api, { steuersatz, log: (t) => console.log(t) });
+  const { seiten, rechtstexte } = seitenUndRechtstexteAusOrdner(ordner);
+  const b = await uebertrage(client, api, { steuersatz, seite: seiten.start, rechtstexte: Object.keys(rechtstexte).length ? rechtstexte : undefined, log: (t) => console.log(t) });
   console.log(JSON.stringify(b));
 }

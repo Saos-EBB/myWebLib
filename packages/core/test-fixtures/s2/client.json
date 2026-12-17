@@ -1,0 +1,144 @@
+{
+  "slug": "testladen",
+  "tier": "s2",
+  "name": "Testladen",
+  "lang": "de",
+  "owner": {
+    "legalName": "Platzhalter: Name des Betreibers",
+    "address": "Platzhalter: Straße 1\n1010 Wien",
+    "email": "hallo@testladen.example"
+  },
+  "meta": {
+    "title": "Testladen · Testprodukt",
+    "description": "Erfundene Testseite."
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#efede8",
+      "tint": "#e5e2db",
+      "fg": "#1b1f1d",
+      "soft": "#434a46",
+      "muted": "#5f6460",
+      "line": "#dbd8d0",
+      "line-strong": "#a9a89f",
+      "accent": "#2f5d62",
+      "accent-fg": "#f4f6f4",
+      "radius": "4px",
+      "display": "Georgia, serif",
+      "body": "system-ui, sans-serif"
+    },
+    "fonts": []
+  },
+  "nav": [
+    {
+      "label": "Start",
+      "href": "#step-0"
+    },
+    {
+      "label": "Details",
+      "href": "#details"
+    }
+  ],
+  "products": [
+    {
+      "slug": "testtopf",
+      "name": "Testtopf",
+      "priceCents": 4900,
+      "options": [
+        {
+          "key": "glaze",
+          "label": "Glasur",
+          "values": [
+            {
+              "value": "rot",
+              "label": "Rot",
+              "color": "#2f5d62"
+            },
+            {
+              "value": "blau",
+              "label": "Blau",
+              "color": "#b4613a"
+            },
+            {
+              "value": "grau",
+              "label": "Grau",
+              "color": "#d9d5cc"
+            },
+            {
+              "value": "schwarz",
+              "label": "Schwarz",
+              "color": "#232a36"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "commerce": {
+    "currency": "eur",
+    "shippingCents": 490,
+    "shippingCountries": [
+      "DE",
+      "AT"
+    ],
+    "buyLabel": "In den Warenkorb"
+  },
+  "page": {
+    "product": "testtopf",
+    "sceneLabel": "3D-Ansicht des Testtopfs",
+    "steps": [
+      {
+        "eyebrow": "Test",
+        "title": "Erster Schritt.",
+        "text": "Erfundener Text.",
+        "blocks": [
+          {
+            "type": "buy"
+          },
+          {
+            "type": "note",
+            "text": "Testhinweis"
+          }
+        ]
+      },
+      {
+        "title": "Zweiter Schritt",
+        "blocks": [
+          {
+            "type": "options",
+            "option": "glaze"
+          },
+          {
+            "type": "buy"
+          }
+        ]
+      }
+    ],
+    "specs": {
+      "title": "Details",
+      "items": [
+        {
+          "label": "Material",
+          "value": "Test"
+        }
+      ]
+    },
+    "end": {
+      "title": "Ende",
+      "text": "Erfundener Text."
+    },
+    "footer": "Testseite."
+  },
+  "modules": [
+    "contact",
+    "newsletter"
+  ],
+  "legal": {
+    "impressum": [
+      "Platzhalter: Impressum."
+    ],
+    "datenschutz": [
+      "Platzhalter: Datenschutzerklärung."
+    ]
+  }
+}

@@ -1,0 +1,195 @@
+{
+  "slug": "testrad",
+  "tier": "s2",
+  "name": "Testrad",
+  "lang": "de",
+  "owner": {
+    "legalName": "Platzhalter: Name des Betreibers",
+    "address": "Platzhalter: Straße 1\n1010 Wien",
+    "email": "hallo@testrad.example"
+  },
+  "meta": {
+    "title": "Testrad",
+    "description": "Erfundene Testseite mit Konfigurator."
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#e6eedb",
+      "tint": "#d7e0cd",
+      "fg": "#10261a",
+      "soft": "#2c4636",
+      "muted": "#4d6656",
+      "line": "#c4cebc",
+      "line-strong": "#869484",
+      "accent": "#1e5638",
+      "accent-fg": "#f4f7ee",
+      "radius": "4px",
+      "display": "Georgia, serif",
+      "body": "system-ui, sans-serif"
+    },
+    "fonts": []
+  },
+  "products": [
+    {
+      "slug": "rad",
+      "name": "Testrad",
+      "priceCents": 129000,
+      "depositCents": 600,
+      "options": [
+        {
+          "key": "rahmen",
+          "label": "Rahmen",
+          "values": [
+            {
+              "value": "s",
+              "label": "S"
+            },
+            {
+              "value": "l",
+              "label": "L",
+              "priceDeltaCents": 20000
+            }
+          ]
+        },
+        {
+          "key": "lenker",
+          "label": "Lenker",
+          "values": [
+            {
+              "value": "gerade",
+              "label": "Gerade"
+            },
+            {
+              "value": "bogen",
+              "label": "Bogen"
+            }
+          ]
+        },
+        {
+          "key": "farbe",
+          "label": "Farbe",
+          "values": [
+            {
+              "value": "gruen",
+              "label": "Grün",
+              "color": "#1f5a3a",
+              "text": "Erfunden.",
+              "tokens": {
+                "bg": "#e6eedb",
+                "tint": "#d7e0cd",
+                "fg": "#10261a",
+                "soft": "#2c4636",
+                "muted": "#4d6656",
+                "line": "#c4cebc",
+                "line-strong": "#869484",
+                "accent": "#1e5638",
+                "accent-fg": "#f4f7ee"
+              }
+            },
+            {
+              "value": "lila",
+              "label": "Lila",
+              "color": "#5b3b7a",
+              "text": "Erfunden.",
+              "tokens": {
+                "bg": "#ece6f3",
+                "tint": "#ded7e6",
+                "fg": "#24153a",
+                "soft": "#40305a",
+                "muted": "#66577c",
+                "line": "#ccc5d5",
+                "line-strong": "#9288a0",
+                "accent": "#54386f",
+                "accent-fg": "#f8f3fc"
+              }
+            },
+            {
+              "value": "weiss",
+              "label": "Weiß",
+              "priceDeltaCents": 40000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "klingel",
+      "name": "Klingel",
+      "priceCents": 900
+    },
+    {
+      "slug": "licht",
+      "name": "Licht",
+      "priceCents": 2900
+    }
+  ],
+  "commerce": {
+    "currency": "eur",
+    "shippingCents": 490,
+    "shippingCountries": [
+      "DE",
+      "AT"
+    ],
+    "buyLabel": "In den Warenkorb"
+  },
+  "page": {
+    "product": "rad",
+    "sceneLabel": "3D-Ansicht des Testrads",
+    "steps": [
+      {
+        "title": "Erster Schritt.",
+        "blocks": [
+          {
+            "type": "buy"
+          }
+        ]
+      },
+      {
+        "title": "Farbe",
+        "blocks": [
+          {
+            "type": "options",
+            "option": "farbe"
+          },
+          {
+            "type": "buy"
+          }
+        ]
+      },
+      {
+        "title": "Zubehör",
+        "blocks": [
+          {
+            "type": "products",
+            "items": [
+              "klingel",
+              "licht"
+            ]
+          }
+        ]
+      }
+    ],
+    "specs": {
+      "title": "Details",
+      "items": [
+        {
+          "label": "Material",
+          "value": "Test"
+        }
+      ]
+    },
+    "end": {
+      "title": "Ende",
+      "text": "Erfundener Text."
+    },
+    "footer": "Testseite."
+  },
+  "legal": {
+    "impressum": [
+      "Platzhalter: Impressum."
+    ],
+    "datenschutz": [
+      "Platzhalter: Datenschutzerklärung."
+    ]
+  }
+}

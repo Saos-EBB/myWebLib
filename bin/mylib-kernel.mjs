@@ -1,5 +1,5 @@
-// mylib für Kernel-Kunden (U-s1): Kunde = clients/<slug>/tenant.json mit Schlüssel `module`. Wird von bin/mylib.mjs aufgerufen;
-// alte Kunden (client.json, Stufen s2–s4) laufen unverändert über mylib.mjs weiter.
+// mylib für Kernel-Kunden (U-s1): Kunde = clients/<slug>/tenant.json mit Schlüssel `module`. Wird von bin/mylib.mjs aufgerufen
+// (alte Kunden mit client.json und die Skelette sind mit U-loeschen weg).
 //   new <slug> --from <vorlage> [--port 8080]   check   up | down | logs   smoke   deploy   admin <mail>   backup
 // Drei Arten der Auslieferung (tenant.json → auslieferung): "statisch" (nur Caddy mit dem Export), "kernel" (Postgres + Kernel + Caddy,
 // Seiten aus inhalte als Export) und "app" (U-app: Postgres + Kernel + Caddy, nur die App, kein inhalte, z. B. Community).

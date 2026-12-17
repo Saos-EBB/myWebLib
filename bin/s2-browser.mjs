@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Browser-Abnahme der S2-Kunden auf dem Kernel (U-s2, Test 15): echter Kernel (bin/kernel-start.mjs) mit Postgres, Export des
 // Kunden hinter einem kleinen Server, der die Routen des Caddyfile.kernel nachbildet, Chromium per Playwright.
+// Quelle der Daten: tenant.json, inhalte/, rechtstexte/ und ein Testprodukt (die client.json der Kunden gibt es seit U-loeschen nicht mehr).
 // Saos-unabhängig: die Saos-Felder bekommen NUR HIER Testwerte (Datei clients/<slug>/.tenant-browser.json, wird wieder gelöscht).
 //   KERNEL_TEST_PG=postgres://postgres:pw@127.0.0.1:55781/postgres PLAYWRIGHT_CORE=<Pfad zu playwright-core> \
 //   BROWSER=/usr/bin/brave-browser node bin/s2-browser.mjs [--kunde halde] [--bilder <ordner>]
@@ -21,7 +22,8 @@ if (!process.env.KERNEL_TEST_PG || !process.env.PLAYWRIGHT_CORE) { console.error
 const { chromium } = require(process.env.PLAYWRIGHT_CORE);
 const { admin, testDb } = require(join(wurzel, "packages/kernel/dist/testdb.js"));
 const { exportiere, pruefe } = await import("./kernel-export.mjs");
-const { versandAusClient } = await import("./s2-umstellen-lib.mjs");
+const { uebertrage } = await import("./s2-umstellen-lib.mjs");
+const { seitenUndRechtstexteAusOrdner } = await import("./s3-umstellen-lib.mjs");
 
 const KUNDEN = opt.kunde ? [opt.kunde] : ["halde", "kern", "zirbn"];
 const OWNER = { email: "owner@example.at", passwort: "owner-passwort-1" };
@@ -52,12 +54,15 @@ function vorschau(ordner, kernelPort) {
 
 async function kunde(slug, nr) {
   const ordner = join(wurzel, "clients", slug);
-  const client = JSON.parse(readFileSync(join(ordner, "client.json"), "utf8"));
+  // Die client.json der Kunden gibt es seit U-loeschen nicht mehr: alles aus tenant.json und inhalte/, ein Testprodukt mit dem Slug aus dem Kaufen-Block
+  const { seiten, rechtstexte } = seitenUndRechtstexteAusOrdner(ordner);
+  const produktSlug = seiten.start.bloecke.flatMap((b) => (b.daten?.schritte ?? []).flatMap((x) => x.bloecke ?? [])).find((b) => b.typ === "bestellung.kaufen").daten.produkt;
+  const testprodukt = { slug: produktSlug, name: "Testprodukt (Testwert)", priceCents: 4900, options: [{ key: "stufe", label: "Stufe", values: [{ value: "a", label: "A" }, { value: "b", label: "B", priceDeltaCents: 1000 }] }] };
   const original = JSON.parse(readFileSync(join(ordner, "tenant.json"), "utf8"));
   const tenant = structuredClone(original);
   // Testwerte, kein Kundenwert:
   tenant.module.katalog.steuersaetze = [20];
-  tenant.module.bestellung = { ...tenant.module.bestellung, versandarten: [{ ...versandAusClient(client), steuersatz: 20 }], linkTage: 30, pfandSteuersatz: 20, rate: { checkoutMax: 1000, leseMax: 1000 } };
+  tenant.module.bestellung = { ...tenant.module.bestellung, versandarten: [{ id: "standard", name: "Versand", preisCent: 490, steuersatz: 20 }], linkTage: 30, pfandSteuersatz: 20, rate: { checkoutMax: 1000, leseMax: 1000 } };
   tenant.module.rechnungen = { firma: { name: "Testfirma (Testwert)", adresse: "Teststraße 1, 1010 Wien" } };
   tenant.module.konto = { hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 };
   const webPort = 14790 + nr, kernelPort = 18790 + nr, web = `http://127.0.0.1:${webPort}`;
@@ -90,8 +95,13 @@ async function kunde(slug, nr) {
     const setup = await fetch(`${kernelUrl}/api/konto/setup`, { method: "POST", headers: { "content-type": "application/json", "x-setup-token": SETUP }, body: JSON.stringify({ ...OWNER, name: "owner" }) });
     assert.equal(setup.status, 201);
     // Datenschritt über die CLI (wie im Betrieb)
-    const d = spawnSync(process.execPath, [join(wurzel, "bin/s2-umstellen.mjs"), "daten", slug, "--url", kernelUrl, "--steuersatz", "20"], { env: { ...process.env, ADMIN_EMAIL: OWNER.email, ADMIN_PASSWORD: OWNER.passwort }, encoding: "utf8" });
-    assert.equal(d.status, 0, d.stdout + d.stderr);
+    const anm = await fetch(`${kernelUrl}/api/konto/anmelden`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: OWNER.email, passwort: OWNER.passwort }) });
+    const cookie = anm.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const api = async (methode, pfad, body) => {
+      const r = await fetch(kernelUrl + pfad, { method: methode, headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: r.status, json: await r.json().catch(() => null) };
+    };
+    await uebertrage({ products: [testprodukt], page: { steps: [] } }, api, { steuersatz: 20, seite: seiten.start, rechtstexte });
     server = vorschau(aus, kernelPort);
     await new Promise((ok) => server.listen(webPort, "127.0.0.1", ok));
 
@@ -109,30 +119,24 @@ async function kunde(slug, nr) {
     // 1. Startseite mit Szene
     await seite.goto(`${web}/`);
     await seite.locator(".inhalte-buehne-schritte li").first().waitFor({ state: "attached" });
-    assert.match(await seite.title(), new RegExp(client.meta.title.split(" ")[0]));
+    assert.match(await seite.title(), new RegExp(original.marke.name.split(" ")[0]));
     const szene = await seite.locator(".inhalte-buehne[data-bereit]").waitFor({ timeout: 8000 }).then(() => true, () => false);
     log.push(`Szene bereit: ${szene}`);
     assert.ok(szene, "Szene startet (data-bereit)");
     await bild("start");
-    assert.equal(await seite.locator("#kontakt").count(), client.modules.includes("contact") ? 1 : 0, "Kontaktformular nur mit Modul");
+    assert.equal(await seite.locator("#kontakt").count(), tenant.module.kontakt ? 1 : 0, "Kontaktformular nur mit Modul");
     assert.equal(await seite.locator("#newsletter").count(), 1);
 
-    // 2. Option wählen: Ereignis an die Szene, bei zirbn die Seitenfarben
+    // 2. Option wählen: Ereignis an die Szene
     const kaufenMitChips = seite.locator(".bestellung-kaufen", { has: seite.locator(".bestellung-option") }).first();
     await kaufenMitChips.scrollIntoViewIfNeeded();
     await seite.evaluate(() => { window.__opt = []; window.addEventListener("mylib:option", (e) => window.__opt.push(e.detail)); });
     const chips = kaufenMitChips.locator(".bestellung-option");
-    const vorher = await seite.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
     await chips.nth(1).click();
     const ev = await seite.evaluate(() => window.__opt);
     assert.ok(ev.length >= 1 && ev.at(-1).wert, `Ereignis mylib:option: ${JSON.stringify(ev)}`);
     const abgelegt = await seite.evaluate(() => window.__mylibOptionen);
     assert.equal(Object.values(abgelegt).some((x) => x.wert === ev.at(-1).wert), true, "Wahl liegt für spät startende Szenen bereit");
-    if (slug === "zirbn") {
-      const nachher = await seite.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
-      assert.notEqual(nachher, vorher, "Seitenfarben wechseln mit der Sorte");
-      assert.equal(nachher.toLowerCase(), "#ece6f3");
-    }
     await bild("option");
 
     // 3. Kaufen → Warenkorb → Kasse → Testkasse → Status
@@ -145,7 +149,7 @@ async function kunde(slug, nr) {
     await seite.getByLabel("Name", { exact: true }).fill("Anna Muster");
     await seite.getByLabel("E-Mail").fill("anna@example.at");
     await seite.getByLabel("Lieferadresse", { exact: true }).fill("Weg 1, 4020 Linz");
-    await seite.getByLabel("Land").selectOption(client.commerce.shippingCountries[0]);
+    await seite.getByLabel("Land").selectOption(tenant.module.bestellung.lieferlaender[0]);
     await seite.locator(".bestellung-tabelle tbody tr").first().waitFor();
     await bild("kasse");
     await seite.getByRole("button", { name: "Zahlungspflichtig bestellen" }).click();
@@ -169,7 +173,7 @@ async function kunde(slug, nr) {
     await seite.locator("table tbody tr").first().waitFor();
     await bild("admin-bestellung");
     await seite.goto(`${web}/admin/kontakt`);
-    if (client.modules.includes("contact")) await seite.getByRole("heading", { name: "Anfragen" }).waitFor();
+    if (tenant.module.kontakt) await seite.getByRole("heading", { name: "Anfragen" }).waitFor();
     else await seite.getByRole("heading", { name: "Seite nicht gefunden" }).waitFor();
     await seite.goto(`${web}/admin/katalog`);
     await seite.locator("table tbody tr").first().waitFor();

@@ -8,7 +8,7 @@ Werkzeuge außerhalb der App (Plan: `docs/kernel/betrieb/`). Unabhängig vom Ker
 ## Backup
 | Schritt | Werkzeug |
 |---|---|
-| pg_dump pro Mandant, verschlüsselt | `skeletons/*/deploy/backup.sh` (Sidecar im Stack, jede Nacht 3 Uhr) |
+| pg_dump pro Mandant, verschlüsselt | Sicherung im Kernel-Stack (`packages/betrieb/kernel/`; die alten `skeletons/*/deploy/backup.sh` sind mit U-loeschen gelöscht, Git-Geschichte) |
 | Abholen per rrsync | `bin/backup-pull.sh` |
 | Kopie außer Haus | `bin/backup-offsite.sh` (restic) |
 | Probe-Wiederherstellung + Smoke | `bin/backup-restore-test.sh` (`SMOKE_CMD` mit `PROBE_DATABASE_URL`) |

@@ -1,47 +1,44 @@
-// U-s2: S2-Steckbrief halde, kern, zirbn → Seite mit Kaufen-/Zubehör-Blöcken (u01 Schritt 4).
+// U-s2: S2-Steckbriefe (neutrale Fixtures statt halde, kern, zirbn seit U-loeschen) → Seite mit Kaufen-/Zubehör-Blöcken (u01 Schritt 4).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, test } from "node:test";
 import { bloeckeSchema } from "./bloecke";
 import { seiteAusClient, themeAusS2, type S2Client } from "./aus-client";
-
-const lies = (slug: string) => JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", slug, "client.json"), "utf8")) as S2Client;
+import { S2_TESTRAD, S2_TESTSORTEN, S2_TESTTOPF } from "./aus-client.fixtures";
 const FREMD = ["bestellung.kaufen", "bestellung.zubehoer"];
 type Schritt = { titel: string; bloecke?: { typ: string; daten: any }[] };
 const schritte = (c: S2Client) => ((seiteAusClient(c, "start", { fremdeBloecke: FREMD }).seite.bloecke[0]!.daten) as { schritte: Schritt[] }).schritte;
 
 describe("seiteAusClient mit fremden Blöcken", () => {
   test("ohne fremdeBloecke wie bisher (Kaufen/Optionen ausgelassen)", () => {
-    const { ausgelassen } = seiteAusClient(lies("halde"));
+    const { ausgelassen } = seiteAusClient(S2_TESTTOPF);
     assert.ok(ausgelassen.includes("Schritt 1: Block 'buy'"));
   });
 
-  test("halde: Kaufen in Schritt 1 ohne Optionsgruppen (Wahl gilt seitenweit) und mit Sprung; Schritt 4 mit Optionen; nur Layout-Teile ausgelassen", () => {
-    const c = lies("halde");
+  test("einfach: Kaufen in Schritt 1 ohne Optionsgruppen (Wahl gilt seitenweit) und mit Sprung; Schritt 4 mit Optionen; nur Layout-Teile ausgelassen", () => {
+    const c = S2_TESTTOPF;
     const { seite, ausgelassen } = seiteAusClient(c, "start", { fremdeBloecke: FREMD });
     assert.deepEqual(ausgelassen, ["page.footer: Fußzeile (Layout)"]);
     assert.deepEqual(bloeckeSchema(["inhalte.text", "inhalte.fakten", "inhalte.buehne3d"], FREMD).parse(seite.bloecke), seite.bloecke);
     const s = schritte(c);
-    assert.deepEqual(s[0]!.bloecke, [{ typ: "bestellung.kaufen", daten: { produkt: "halde", knopf: "In den Warenkorb", sprung: { label: "Zum Rezept", schritt: 2 }, optionen: [] } }]);
+    assert.deepEqual(s[0]!.bloecke, [{ typ: "bestellung.kaufen", daten: { produkt: "testtopf", knopf: "In den Warenkorb", sprung: { label: "Zum Rezept", schritt: 2 }, optionen: [] } }]);
     const k = s[3]!.bloecke![0]!.daten;
     assert.deepEqual(k.optionen, ["glaze"]);
-    assert.equal(k.produkt, "halde");
+    assert.equal(k.produkt, "testtopf");
     assert.equal(s.flatMap((x) => x.bloecke ?? []).length, 2);
   });
 
-  test("kern: ein Kaufen-Block mit drei Optionen im Konfigurator-Schritt, Zubehör mit vier Produkten", () => {
-    const s = schritte(lies("kern"));
+  test("Konfigurator: ein Kaufen-Block mit drei Optionen im Konfigurator-Schritt, Zubehör mit vier Produkten", () => {
+    const s = schritte(S2_TESTRAD);
     const konf = s[7]!.bloecke!;
     assert.equal(konf.length, 1);
     assert.deepEqual(konf[0]!.daten.optionen, ["ram", "keyboard", "ssd"]);
     assert.equal(konf[0]!.daten.knopf, "Bestellen");
-    assert.deepEqual(s[8]!.bloecke, [{ typ: "bestellung.zubehoer", daten: { produkte: ["akku", "tastatur-deck", "luefter", "display"] } }]);
+    assert.deepEqual(s[8]!.bloecke, [{ typ: "bestellung.zubehoer", daten: { produkte: ["akku", "deck", "luefter", "display"] } }]);
     assert.deepEqual(s[0]!.bloecke![0]!.daten.optionen, [], "Schritt 1: Kaufen ohne Gruppen");
   });
 
-  test("zirbn: Text und Seitenfarben je Sorte in werte, Tokens auf Kernel-Namen abgebildet", () => {
-    const s = schritte(lies("zirbn"));
+  test("Sorten: Text und Seitenfarben je Sorte in werte, Tokens auf Kernel-Namen abgebildet", () => {
+    const s = schritte(S2_TESTSORTEN);
     const k = s[2]!.bloecke![0]!.daten;
     assert.deepEqual(k.optionen, ["flavor"]);
     assert.match(k.werte["flavor.zirbe"].text, /Harzig/);
@@ -54,7 +51,7 @@ describe("seiteAusClient mit fremden Blöcken", () => {
   });
 
   test("Bühne und Fakten bekommen Anker (story, details) für Sprung und Menü", () => {
-    const { seite } = seiteAusClient(lies("kern"), "start", { fremdeBloecke: FREMD });
+    const { seite } = seiteAusClient(S2_TESTRAD, "start", { fremdeBloecke: FREMD });
     assert.deepEqual(seite.bloecke.map((b) => b.anker), ["story", "details", undefined]);
   });
 

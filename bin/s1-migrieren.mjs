@@ -1,22 +1,26 @@
 #!/usr/bin/env node
-// Einmalige Umstellung (U-s1): S1-Steckbrief clients/<slug>/client.json → Kernel-Dateien im selben Ordner:
+// Einmalige Umstellung (U-s1): S1-Steckbrief <quelle>/client.json → Kernel-Dateien in clients/<slug>/:
 //   tenant.json, inhalte/start.json, rechtstexte/impressum.json, rechtstexte/datenschutz.json
-// Aufruf: node bin/s1-migrieren.mjs <slug> [--ueberschreiben]
+// Aufruf: node bin/s1-migrieren.mjs <slug> --quelle <ordner> [--ueberschreiben]
 // Die Umwandlung steckt in module/inhalte/src/aus-client.ts (`ausClient`, getestet). Nicht abbildbare Teile
-// (Tokens ohne Kernel-Entsprechung, Tönung) werden ausgegeben. client.json bleibt unverändert liegen.
+// (Tokens ohne Kernel-Entsprechung, Tönung) werden ausgegeben. Die client.json liegt seit U-loeschen nicht mehr in clients/<slug>/
+// (gelöscht); aus der Git-Geschichte holen, z. B. `git archive <commit-vor-dem-Lösch-Commit> clients/<slug> | tar -x -C <ordner>`.
+// Ohne --quelle Exit 2, nichts wird geschrieben.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import inhalte from "../module/inhalte/dist/index.js";
 
 const { ausClient } = inhalte;
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { ueberschreiben: { type: "boolean" } } });
+const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { quelle: { type: "string" }, ueberschreiben: { type: "boolean" } } });
 const slug = positionals[0];
-if (!slug || !/^[a-z][a-z0-9-]{1,40}$/.test(slug)) { console.error("Aufruf: node bin/s1-migrieren.mjs <slug> [--ueberschreiben]"); process.exit(2); }
+if (!slug || !/^[a-z][a-z0-9-]{1,40}$/.test(slug)) { console.error("Aufruf: node bin/s1-migrieren.mjs <slug> --quelle <ordner> [--ueberschreiben]"); process.exit(2); }
 const ordner = join(process.env.MYLIB_CLIENTS ?? join(wurzel, "clients"), slug);
-const client = JSON.parse(readFileSync(join(ordner, "client.json"), "utf8"));
+if (!opt.quelle) { console.error("Quelle gelöscht (U-loeschen); --quelle <ordner> mit client.json angeben"); process.exit(2); }
+if (!existsSync(join(resolve(opt.quelle), "client.json"))) { console.error("--quelle: client.json fehlt im Ordner"); process.exit(2); }
+const client = JSON.parse(readFileSync(join(resolve(opt.quelle), "client.json"), "utf8"));
 if (client.tier !== "s1") { console.error(`${slug}: tier '${client.tier}', nur s1 wird umgestellt`); process.exit(2); }
 
 // Fontsource-Pakete (alle OFL-1.1, nur gemeldet): Schriftfamilie, Datei im Paket und Gewichtsbereich.

@@ -50,7 +50,8 @@ function vorschau(ordner, kernelPort) {
 }
 
 const ordner = join(wurzel, "clients", SLUG);
-const site = JSON.parse(readFileSync(join(ordner, "site.json"), "utf8"));
+// Überschrift der Startseite aus inhalte/start.json (site.json gibt es seit U-loeschen nicht mehr)
+const startUeberschrift = JSON.parse(readFileSync(join(ordner, "inhalte", "start.json"), "utf8")).bloecke.find((b) => b.typ === "inhalte.text").daten.titel;
 const tenant = JSON.parse(readFileSync(join(ordner, "tenant.json"), "utf8"));
 // Testwerte, kein Kundenwert:
 // maschenwerk ist Kleinunternehmer (U-s3b): keine Steuersätze. Eine Versandart ohne Preis bleibt wie in der echten tenant.json.
@@ -132,7 +133,7 @@ try {
   assert.equal(await farbe(seite), "rgb(243, 235, 224)", "hell (data-look): Pergament #f3ebe0");
   assert.equal(await farbe(dunkel), "rgb(11, 14, 19)", "dunkel: Nachtschwarz #0b0e13");
   await seite.goto(`${web}/`);
-  await seite.getByRole("heading", { name: site.texts.de["shop.heroTitle"] }).waitFor();
+  await seite.getByRole("heading", { name: startUeberschrift }).waitFor();
   assert.equal(await seite.locator("#newsletter").count(), 1, "Newsletter auf der Startseite");
   await seite.goto(`${web}/anfrage`);
   assert.equal(await seite.locator("#kontakt").count(), 1, "Kontaktformular auf /anfrage");

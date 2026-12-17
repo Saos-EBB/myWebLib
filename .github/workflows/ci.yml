@@ -1,4 +1,4 @@
-# CI (U-app): alles läuft über den Kernel, die alten Skelette (skeletons/) haben keinen eigenen Job mehr.
+# CI (U-loeschen): alles läuft über den Kernel; die alten Skelette (skeletons/) und die client.json der Kunden sind gelöscht (Git-Geschichte).
 #  lib    Typen, alle Tests mit echter Datenbank (pgvector + PostGIS, Rezept packages/betrieb/kernel/postgres.Containerfile, dasselbe wie im Stack),
 #         Lizenzen, Export jedes Kunden aus clients/*/tenant.json (statisch, kernel, app: bin/ci-kunden.sh) und die Smoke-Matrix ohne und mit DB.
 #  audit  npm audit, jede Lücke in ausgelieferten Abhängigkeiten bricht.

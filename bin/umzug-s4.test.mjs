@@ -59,8 +59,7 @@ describe("Teil A: Kunden-Konfiguration", () => {
       for (const w of ["wortliste", "autoSperre"]) assert.equal(neu.module.moderation[w], undefined, "Saos-Wert bleibt offen");
     });
 
-    test(`${slug}: client.json-Name = marke.name, Logo und Favicon liegen im Kundenordner`, () => {
-      assert.equal(lies(`clients/${slug}/client.json`).name, neu.marke.name);
+    test(`${slug}: Logo und Favicon liegen im Kundenordner`, () => {
       for (const d of ["logo.svg", "favicon.png"]) assert.ok(readFileSync(join(wurzel, "clients", slug, d)).length > 0);
     });
   }

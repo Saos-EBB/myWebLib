@@ -1,6 +1,0 @@
-{
-  "$schema": "../../packages/core/client.schema.json",
-  "slug": "campus-match",
-  "tier": "s4",
-  "name": "Campus Match"
-}

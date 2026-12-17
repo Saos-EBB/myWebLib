@@ -13,21 +13,24 @@ test("envWert liest KEY=wert, mit und ohne Anführungszeichen", () => {
   assert.equal(envWert("# SITE_ADDRESS=x.at", "SITE_ADDRESS"), undefined);
 });
 
-test("Ordner: Domain aus .env, Titel aus meta.title, name oder tenant.json, ohne Domain übersprungen", () => {
+test("Ordner: Domain aus .env, Titel = marke.name der tenant.json, ohne Domain übersprungen, alte client.json ist kein Mandant", () => {
   const d = mkdtempSync(join(tmpdir(), "gatus-"));
   const kunde = (slug: string, dateien: Record<string, string>) => {
     mkdirSync(join(d, slug));
     for (const [f, inhalt] of Object.entries(dateien)) writeFileSync(join(d, slug, f), inhalt);
   };
-  kunde("halde", { "client.json": '{"name":"Halde","meta":{"title":"Halde & Co · Filter"}}', ".env": "SITE_ADDRESS=halde.example.at\n" });
-  kunde("kiez", { "tenant.json": '{"brand":{"name":"KiezConnect"}}', ".env": "SITE_ADDRESS=Kiez.Example.com" });
-  kunde("lokal", { "client.json": '{"name":"Lokal"}', ".env": "SITE_ADDRESS=:80" });
-  kunde("ohne-env", { "client.json": '{"name":"X"}' });
+  kunde("laden", { "tenant.json": '{"marke":{"name":"Laden & Co"},"module":{}}', ".env": "SITE_ADDRESS=laden.example.at\n" });
+  kunde("kiez", { "tenant.json": '{"marke":{"name":"Treff"},"module":{}}', ".env": "SITE_ADDRESS=Kiez.Example.com" });
+  kunde("ohne-name", { "tenant.json": '{"module":{}}', ".env": "SITE_ADDRESS=x.example.org" });
+  kunde("lokal", { "tenant.json": '{"marke":{"name":"Lokal"},"module":{}}', ".env": "SITE_ADDRESS=:80" });
+  kunde("ohne-env", { "tenant.json": '{"marke":{"name":"X"},"module":{}}' });
+  kunde("alt", { "client.json": '{"name":"Alt"}', ".env": "SITE_ADDRESS=alt.example.at" });
   mkdirSync(join(d, "kein-mandant"));
   const { mandanten, uebersprungen } = mandantenAusOrdner(d);
   assert.deepEqual(mandanten, [
-    { slug: "halde", domain: "halde.example.at", titel: "Halde & Co · Filter" },
-    { slug: "kiez", domain: "kiez.example.com", titel: "KiezConnect" },
+    { slug: "kiez", domain: "kiez.example.com", titel: "Treff" },
+    { slug: "laden", domain: "laden.example.at", titel: "Laden & Co" },
+    { slug: "ohne-name", domain: "x.example.org", titel: undefined },
   ]);
   assert.equal(uebersprungen.length, 2);
   assert.match(uebersprungen.join("\n"), /lokal: keine Domain.*:80/);

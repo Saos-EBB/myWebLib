@@ -1,5 +1,5 @@
 // Umstellung S2 → Kernel (U-s2, Spec docs/plan/status/U-s2.md, docs/kernel/umstellung/u01-s2.md). Reine Funktionen (getestet) und der
-// Datenschritt gegen die öffentlichen Modul-APIs. Quelle ist der Steckbrief clients/<slug>/client.json (tier s2); er bleibt liegen.
+// Datenschritt gegen die öffentlichen Modul-APIs. Quelle ist der Steckbrief client.json (tier s2) im Ordner --quelle; er liegt seit U-loeschen nicht mehr in clients/<slug>/.
 // Saos-Werte (Steuersätze, Versandsteuer, Link-Tage, Pfandsteuer) werden NIE erfunden: sie bleiben null.
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -124,7 +124,7 @@ const gleichJson = (a, b) => JSON.stringify(kanon(a)) === JSON.stringify(kanon(b
  * `api(methode, pfad, body?)` → { status, json }. `steuersatz`: Wert für alle Produkte (Saos; ohne ihn wird der Katalog übersprungen).
  * Gibt eine Bilanz zurück, wirft nur bei unerwarteten Antworten.
  */
-export async function uebertrage(client, api, { steuersatz = null, log = () => {} } = {}) {
+export async function uebertrage(client, api, { steuersatz = null, log = () => {}, seite: seiteVorgabe, rechtstexte: rechtstexteVorgabe } = {}) {
   const bilanz = { katalog: "uebersprungen", produkte: 0, varianten: 0, seite: "unveraendert", rechtstexte: 0, ausgelassen: [] };
   class NichtEingerichtet extends Error {}
   const erwarte = (r, ok, was) => {
@@ -176,7 +176,8 @@ export async function uebertrage(client, api, { steuersatz = null, log = () => {
   }
 
   // Seite
-  const { seite, ausgelassen } = startSeiteAusClient(client);
+  // `seite`/`rechtstexte` aus den Dateien des Kernel-Kunden (clients/<slug>/inhalte, rechtstexte), sonst aus dem Steckbrief
+  const { seite, ausgelassen } = seiteVorgabe ? { seite: seiteVorgabe, ausgelassen: [] } : startSeiteAusClient(client);
   bilanz.ausgelassen = ausgelassen;
   const vorhanden = await api("GET", "/api/inhalte/admin/seiten/start");
   if (vorhanden.status === 200 && gleichJson({ titel: vorhanden.json.titel, beschreibung: vorhanden.json.beschreibung, bloecke: vorhanden.json.bloecke, veroeffentlicht: vorhanden.json.veroeffentlicht }, seite)) {
@@ -187,7 +188,7 @@ export async function uebertrage(client, api, { steuersatz = null, log = () => {
   }
 
   // Rechtstexte: nur, wenn die gültige Fassung anders ist
-  for (const [art, t] of Object.entries(rechtstexteAusClient(client))) {
+  for (const [art, t] of Object.entries(rechtstexteVorgabe ?? rechtstexteAusClient(client))) {
     const g = await api("GET", `/api/dsgvo/rechtstexte/${art}`);
     if (g.status === 200 && g.json?.inhalt === t.inhalt && g.json?.titel === t.titel) continue;
     const v = Number(g.json?.version ?? 0);

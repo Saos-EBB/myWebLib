@@ -3,7 +3,8 @@
  *
  * Handoff:  docs/kernel/betrieb/monitoring.md, Schritt 1.
  * Quelle:   clients/<slug>/ auf dem App-Server: Domain aus .env (SITE_ADDRESS, wie `mylib deploy`), Titel der Startseite
- *           aus client.json (`meta.title`, sonst `name`) oder tenant.json (`brand.name`). Ordner ohne Domain (lokal, :80) werden übersprungen
+ *           = `marke.name` der tenant.json (Kernel-Kunden, wie `<title>` in bin/kernel-export.mjs). Ordner ohne tenant.json
+ *           (auch alte client.json-Ordner) sind kein Mandant. Ordner ohne Domain (lokal, :80) werden übersprungen
  *           und auf stderr genannt. Neuer Kunde mit Domain = automatisch überwacht.
  * Monitor:  Status 200, Name im <title>, Antwort < 3 s, Zertifikat noch > 10 Tage. Alarm über ntfy nach 3 Fehlern,
  *           Entwarnung nach 2 Erfolgen. Token kommt als ${NTFY_TOKEN} aus der Umgebung von Gatus, nicht in die Datei.
@@ -15,7 +16,7 @@
  * Fallstricke:
  *   - `$` im Titel muss als `$$` stehen, sonst ersetzt Gatus es als Umgebungsvariable. `*` ist in pat() ein
  *     Platzhalter und wird entfernt.
- *   - & < > " ' stehen im HTML escaped, S2 anders als React (S3/S4): sie werden zum Platzhalter `*`.
+ *   - & < > " ' stehen im HTML escaped (je nach Seite verschieden): sie werden zum Platzhalter `*`.
  *   - Gatus auf einem ANDEREN Server als die Kundenseiten betreiben, sonst fällt der Wächter mit aus.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -46,13 +47,12 @@ export function mandantenAusOrdner(ordner: string): { mandanten: Mandant[]; uebe
   for (const slug of readdirSync(ordner).sort()) {
     const dir = join(ordner, slug);
     const json = (f: string) => (existsSync(join(dir, f)) ? JSON.parse(readFileSync(join(dir, f), "utf8")) : undefined);
-    if (!existsSync(join(dir, "client.json")) && !existsSync(join(dir, "tenant.json"))) continue; // kein Mandant
+    if (!existsSync(join(dir, "tenant.json"))) continue; // kein Mandant
     const env = existsSync(join(dir, ".env")) ? readFileSync(join(dir, ".env"), "utf8") : "";
     const domain = (envWert(env, "SITE_ADDRESS") ?? "").toLowerCase();
     if (!DOMAIN.test(domain)) { uebersprungen.push(`${slug}: keine Domain in .env (SITE_ADDRESS=${domain || "leer"})`); continue; }
-    const c = json("client.json");
-    // Startseite: S1/S2 nehmen meta.title als <title>, S3/S4 den Markennamen (= client.json name)
-    const titel: unknown = c?.meta?.title ?? c?.name ?? json("tenant.json")?.brand?.name;
+    // <title> der Seiten enthält den Markennamen (bin/kernel-export.mjs)
+    const titel: unknown = json("tenant.json")?.marke?.name;
     mandanten.push({ slug, domain, titel: typeof titel === "string" && titel.trim() ? titel : undefined });
   }
   return { mandanten, uebersprungen };

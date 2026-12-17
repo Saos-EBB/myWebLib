@@ -1,9 +1,12 @@
 // Umstellung S3 (Shop) → Kernel (U-s3, Spec docs/plan/status/U-s3.md, docs/kernel/umstellung/u02-s3.md). Reine Funktionen (getestet) und der
-// Datenschritt gegen die öffentlichen Modul-APIs. Quelle der Dateien: clients/<slug>/site.json, about.json (bleiben liegen), Quelle der
+// Datenschritt gegen die öffentlichen Modul-APIs. Quelle der Dateien: site.json, about.json, client.json im Ordner --quelle (seit U-loeschen nicht mehr in clients/<slug>/), Quelle der
 // Daten: die alte S3-Datenbank (nur lesend, READ ONLY). Muster: bin/s2-umstellen-lib.mjs.
 // Herkunft der Texte (Widerruf, Versand, AGB, Datenschutz, Impressum, Wunschstück): skeletons/s3-shop/frontend (shop00 b7ea351), hier an den
 // Kernel angepasst (keine Stripe-Reservierung, kein „Annahme“-Schritt). Alle Rechtstexte sind ungeprüfte Entwürfe.
 // Saos-Werte (Steuersätze, Versandarten, Fristen) werden NIE erfunden: sie bleiben null.
+
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 export const FREMDE_BLOECKE = ["kontakt.formular"];
 export const STAND = "2026-12-16T00:00:00Z";
@@ -344,6 +347,16 @@ export function seitenAusSite(site, about) {
     widerruf: widerrufSeiteAusSite(site),
     versand: versandSeiteAusSite(site),
   };
+}
+
+/** Seiten (`inhalte/*.json`) und Rechtstexte (`rechtstexte/*.json`) eines Kernel-Kunden: genau die Ausgabe von `dateien`. */
+export function seitenUndRechtstexteAusOrdner(ordner) {
+  const lies = (unter) => {
+    const d = join(ordner, unter);
+    if (!existsSync(d)) return {};
+    return Object.fromEntries(readdirSync(d).filter((f) => f.endsWith(".json")).sort().map((f) => [f.slice(0, -5), JSON.parse(readFileSync(join(d, f), "utf8"))]));
+  };
+  return { seiten: lies("inhalte"), rechtstexte: lies("rechtstexte") };
 }
 
 // --- Daten aus der alten S3-Datenbank --------------------------------------------------------------------------------------------

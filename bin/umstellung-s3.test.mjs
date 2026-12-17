@@ -1,7 +1,10 @@
-// U-s3: Umstellung S3 → Kernel, Teile ohne Datenbank: Dateien des Kunden maschenwerk = Ausgabe des Skripts, Theme-Abbildung und Kontrast,
-// Seiten und Konfiguration bestehen die Prüfung des Kernels, nichts aus skeletons/ nötig, Export und Saos-Werte.
+// U-s3: Umstellung S3 → Kernel, Teile ohne Datenbank: Generator gegen eine neutrale Fixture (bin/s3-umstellen/fixtures/quelle, erfundener
+// „Testladen“; site.json, about.json und client.json von maschenwerk gibt es seit U-loeschen nicht mehr), Dateien des Kunden maschenwerk
+// (nur tenant.json, inhalte, rechtstexte, public), Theme-Abbildung und Kontrast, Prüfung des Kernels, nichts aus skeletons/, Export, Saos-Werte.
 // DB-Teile (Datenschritt gegen die Fixture-DB, Kauf-Durchlauf): bin/durchlauf-s3.test.mjs.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -9,16 +12,18 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { exportiere, pruefe } from "./kernel-export.mjs";
 import {
-  FREMDE_BLOECKE, ausgelassenAusSite, farbenAus, katalogAusAlt, rabatteAusAlt, rechtstexteAusSite, schriftenAusSite, seitenAusSite, slugAus, tenantAusSite,
+  FREMDE_BLOECKE, ausgelassenAusSite, farbenAus, katalogAusAlt, rabatteAusAlt, rechtstexteAusSite, schriftenAusSite, seitenAusSite, seitenUndRechtstexteAusOrdner, slugAus, tenantAusSite,
 } from "./s3-umstellen-lib.mjs";
 
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
 const lies = (datei) => JSON.parse(readFileSync(join(wurzel, "clients", "maschenwerk", datei), "utf8"));
-const site = lies("site.json");
-const about = lies("about.json");
-const client = lies("client.json");
+const QUELLE = join(wurzel, "bin", "s3-umstellen", "fixtures", "quelle");
+const quelle = (datei) => JSON.parse(readFileSync(join(QUELLE, datei), "utf8"));
+const site = quelle("site.json");
+const about = quelle("about.json");
+const client = quelle("client.json");
 
-describe("tenantAusSite: S3-Steckbrief → Kernel-Format", () => {
+describe("tenantAusSite: S3-Steckbrief → Kernel-Format (Fixture)", () => {
   test("Abbildung der Tokens: hell = tokens, dunkel = dunkel, Schriften aus den Fontsource-Paketen", () => {
     const t = tenantAusSite(site, client, { webPort: 8110 });
     assert.equal(t.theme.tokens.bg, "#f3ebe0");
@@ -57,7 +62,7 @@ describe("tenantAusSite: S3-Steckbrief → Kernel-Format", () => {
   });
   test("nicht abbildbare Angaben stehen in ausgelassen (Tokens, Texte, Design)", () => {
     const aus = ausgelassenAusSite(site).join("\n");
-    for (const n of ["surface-container-high", "error-container", "tint-rose", "mondnacht.css", "theme.frame", "theme.arch", "pirata-one", "texts.en", "shop.pbIntro"]) assert.match(aus, new RegExp(n), n);
+    for (const n of ["surface-container-high", "error-container", "tint-rose", "theme\\.css", "theme.frame", "theme.arch", "pirata-one", "texts.en", "shop.pbIntro"]) assert.match(aus, new RegExp(n), n);
     assert.doesNotMatch(aus, /smallBusiness|rechnungen kennt keinen Hinweis/, "Kleinunternehmer ist abgebildet (U-s3b)");
     const { ungenutzt } = farbenAus(site.theme.dark);
     assert.ok(ungenutzt.includes("outline-variant") && !ungenutzt.includes("gold"));
@@ -109,36 +114,72 @@ describe("Kleinunternehmer, Versandarten, Fristbeginn (U-s3b)", () => {
   });
 });
 
-describe("Dateien des Kunden = Ausgabe der Funktionen (Skript und eingecheckte Dateien stimmen überein)", () => {
-  test("tenant.json, inhalte/*.json, rechtstexte/*.json", () => {
-    // Von Hand nach der Umstellung (Entscheidung Saos 2026-12-16/17, U-s3b): Versandarten und Fristbeginn; die Zeile wird einzeln geprüft.
-    const echt = structuredClone(lies("tenant.json"));
-    delete echt.module.reklamation.fristAb;
-    echt.module.bestellung.versandarten = null;
-    assert.deepEqual(echt, tenantAusSite(site, client, { webPort: 8110 }));
-    const seiten = seitenAusSite(site, about);
-    assert.deepEqual(readdirSync(join(wurzel, "clients", "maschenwerk", "inhalte")).sort(), Object.keys(seiten).map((p) => `${p}.json`).sort());
-    for (const [pfad, s] of Object.entries(seiten)) assert.deepEqual(lies(`inhalte/${pfad}.json`), s, pfad);
-    for (const [art, r] of Object.entries(rechtstexteAusSite(site))) assert.deepEqual(lies(`rechtstexte/${art}.json`), r, art);
+describe("Skript dateien (Fixture) und Dateien des Kunden", () => {
+  const lauf = (kunden, ...args) => spawnSync("node", [join(wurzel, "bin", "s3-umstellen.mjs"), ...args], { env: { ...process.env, MYLIB_CLIENTS: kunden }, encoding: "utf8" });
+  const hash = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
+  test("ohne --quelle: Exit 2, die tenant.json von maschenwerk bleibt unverändert (Handwerte versandarten, fristAb), auch mit --ueberschreiben", () => {
+    const echt = join(wurzel, "clients", "maschenwerk");
+    const vorher = [hash(join(echt, "tenant.json")), ...readdirSync(join(echt, "inhalte")).map((f) => hash(join(echt, "inhalte", f)))];
+    const r = lauf(join(wurzel, "clients"), "dateien", "maschenwerk", "--ueberschreiben");
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /Quelle gelöscht \(U-loeschen\); --quelle <ordner> mit client\.json\/site\.json\/about\.json angeben/);
+    assert.deepEqual([hash(join(echt, "tenant.json")), ...readdirSync(join(echt, "inhalte")).map((f) => hash(join(echt, "inhalte", f)))], vorher);
   });
-  test("Texte aus site.json und about.json sind drin: Überzeile, Titel, Abschnitte, Fakten, Gruß; Rechtstexte nennen Verkäuferin und bleiben Entwurf", () => {
+  test("mit --quelle (Fixture) in einem Temp-Ordner: tenant.json, inhalte/*.json, rechtstexte/*.json, Logo und Favicon = Ausgabe der Funktionen", () => {
+    const d = mkdtempSync(join(tmpdir(), "s3-quelle-"));
+    try {
+      const r = lauf(d, "dateien", "neu", "--quelle", QUELLE, "--port", "8190");
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /dateien --ueberschreiben. setzt sie zurück/, "Hinweis auf die Handwerte bleibt");
+      const lese = (f) => JSON.parse(readFileSync(join(d, "neu", f), "utf8"));
+      assert.deepEqual(lese("tenant.json"), tenantAusSite(site, client, { webPort: 8190 }));
+      const seiten = seitenAusSite(site, about);
+      assert.deepEqual(readdirSync(join(d, "neu", "inhalte")).sort(), Object.keys(seiten).map((p) => `${p}.json`).sort());
+      for (const [pfad, x] of Object.entries(seiten)) assert.deepEqual(lese(`inhalte/${pfad}.json`), x, pfad);
+      for (const [art, x] of Object.entries(rechtstexteAusSite(site))) assert.deepEqual(lese(`rechtstexte/${art}.json`), x, art);
+      assert.equal(lauf(d, "dateien", "neu", "--quelle", QUELLE).status, 1, "ohne --ueberschreiben nichts überschreiben");
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  test("seitenUndRechtstexteAusOrdner liest genau die Dateien von `dateien` zurück; maschenwerk hat seine fünf Seiten und drei Rechtstexte", () => {
+    const d = mkdtempSync(join(tmpdir(), "s3-quelle-"));
+    try {
+      assert.equal(lauf(d, "dateien", "neu", "--quelle", QUELLE).status, 0);
+      const x = seitenUndRechtstexteAusOrdner(join(d, "neu"));
+      assert.deepEqual(x.seiten, seitenAusSite(site, about));
+      assert.deepEqual(x.rechtstexte, rechtstexteAusSite(site));
+      assert.deepEqual(seitenUndRechtstexteAusOrdner(join(d, "gibt-es-nicht")), { seiten: {}, rechtstexte: {} });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+    const m = seitenUndRechtstexteAusOrdner(join(wurzel, "clients", "maschenwerk"));
+    assert.deepEqual(Object.keys(m.seiten).sort(), ["anfrage", "start", "ueber-mich", "versand", "widerruf"]);
+    assert.deepEqual(Object.keys(m.rechtstexte).sort(), ["agb", "datenschutz", "impressum"]);
+  });
+  test("Texte aus site.json und about.json sind in den Seiten: Überzeile, Titel, Abschnitte, Fakten, Gruß; Rechtstexte nennen Verkäufer und bleiben Entwurf", () => {
     const s = seitenAusSite(site, about);
     const alle = (p) => JSON.stringify(s[p]);
     assert.match(alle("start"), new RegExp(site.texts.de["shop.heroTitle"]));
-    assert.match(alle("start"), /ruinenkapelle-1280\.webp/);
+    assert.match(alle("start"), /testbild-1280\.webp/);
     for (const x of [about.title, about.intro.slice(0, 40), ...about.sections.map((z) => z.title), ...about.facts.map((f) => f.value), about.signature]) assert.match(alle("ueber-mich"), new RegExp(x.replace(/[()?+*.]/g, "\\$&")));
     assert.equal(s["ueber-mich"].bloecke.find((b) => b.typ === "inhalte.fakten").daten.eintraege.length, about.facts.length);
     assert.ok(s.anfrage.bloecke.some((b) => b.typ === "kontakt.formular"));
     assert.match(alle("widerruf"), /vierzehn Tagen/);
-    assert.match(alle("versand"), /3–5 Werktage/);
+    assert.match(alle("versand"), /2–4 Werktage/);
     const r = rechtstexteAusSite(site);
     for (const art of ["impressum", "datenschutz", "agb"]) {
       assert.match(r[art].inhalt, /Entwurf/);
       assert.match(r[art].inhalt, new RegExp(site.legal.name));
     }
-    assert.match(r.agb.inhalt, /§ 5 Handarbeit/, "Branchen-Paragraph aus site.json");
+    assert.match(r.agb.inhalt, /§ 5 Testabschnitt/, "Branchen-Paragraph aus site.json");
     assert.match(r.impressum.inhalt, /Kleinunternehmerin/);
     assert.doesNotMatch(r.agb.inhalt, /Stripe/, "keine Behauptungen über einen Zahlungsanbieter, den es hier nicht gibt");
+  });
+  test("maschenwerk: Dateien sind Entwurf, nennen die Verkäuferin und keinen Zahlungsanbieter", () => {
+    for (const art of ["impressum", "datenschutz", "agb"]) {
+      const t = lies(`rechtstexte/${art}.json`);
+      assert.equal(t.art, art);
+      assert.match(t.inhalt, /Entwurf/);
+    }
+    assert.doesNotMatch(lies("rechtstexte/agb.json").inhalt, /Stripe/);
+    assert.ok(lies("inhalte/start.json").veroeffentlicht);
   });
 });
 
@@ -217,8 +258,13 @@ describe("Struktur: der Kunde braucht nichts aus skeletons/", () => {
     }
     for (const f of ["bin/s3-umstellen-lib.mjs", "bin/s3-umstellen.mjs", "bin/kernel-export.mjs"]) assert.doesNotMatch(ohneKommentare(readFileSync(join(wurzel, f), "utf8")), /skeletons\//, f);
   });
-  test("alle Bilder, die Seiten und Theme nennen, liegen in public/", () => {
-    const pub = join(wurzel, "clients", "maschenwerk", "public");
-    for (const bild of [site.brand.logo, site.brand.favicon, site.brand.shareImage]) assert.ok(existsSync(join(pub, bild)), bild);
+  test("alle Bilder, die Seiten und Theme nennen, liegen in public/; die gelöschten Dateien sind weg", () => {
+    const ordner = join(wurzel, "clients", "maschenwerk");
+    const pub = join(ordner, "public");
+    for (const bild of ["logo.svg", "favicon.png"]) assert.ok(existsSync(join(pub, bild)), bild);
+    for (const f of readdirSync(join(ordner, "inhalte"))) {
+      for (const [, src] of readFileSync(join(ordner, "inhalte", f), "utf8").matchAll(/"src":\s*"\/([^"]+)"/g)) assert.ok(existsSync(join(pub, src)), `${f}: ${src}`);
+    }
+    for (const f of ["site.json", "about.json", "client.json", "design.md", "public/mondnacht.css", "public/bogen.webp", "public/bogen-maske.png"]) assert.equal(existsSync(join(ordner, f)), false, `${f} ist gelöscht`);
   });
 });

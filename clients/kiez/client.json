@@ -1,6 +1,0 @@
-{
-  "$schema": "../../packages/core/client.schema.json",
-  "slug": "kiez",
-  "tier": "s4",
-  "name": "KiezConnect"
-}

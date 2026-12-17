@@ -1,0 +1,31 @@
+{
+  "eyebrow": "Über uns",
+  "title": "Testüberschrift",
+  "intro": "Erfundener Einleitungstext für den Test.",
+  "photo": null,
+  "sections": [
+    {
+      "title": "Abschnitt Eins",
+      "text": "Erfundener Text eins."
+    },
+    {
+      "title": "Abschnitt Zwei",
+      "text": "Erfundener Text zwei."
+    }
+  ],
+  "facts": [
+    {
+      "label": "Seit",
+      "value": "2001"
+    },
+    {
+      "label": "Farbe",
+      "value": "Blau"
+    },
+    {
+      "label": "Teile",
+      "value": "ca. 7"
+    }
+  ],
+  "signature": "Erfundene Grußformel."
+}

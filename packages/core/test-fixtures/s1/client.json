@@ -1,0 +1,92 @@
+{
+  "slug": "testbude",
+  "tier": "s1",
+  "name": "Testbude",
+  "lang": "de",
+  "owner": {
+    "legalName": "Platzhalter: Name des Betreibers",
+    "address": "Platzhalter: Straße 1\n1010 Wien",
+    "email": "hallo@testbude.example"
+  },
+  "meta": {
+    "title": "Testbude · Visitenkarte",
+    "description": "Erfundene Testseite."
+  },
+  "theme": {
+    "tokens": {
+      "bg": "#efede8",
+      "tint": "#e5e2db",
+      "fg": "#1b1f1d",
+      "soft": "#434a46",
+      "muted": "#5f6460",
+      "line": "#dbd8d0",
+      "line-strong": "#a9a89f",
+      "accent": "#2f5d62",
+      "accent-fg": "#f4f6f4",
+      "radius": "4px",
+      "display": "Georgia, serif",
+      "body": "system-ui, sans-serif"
+    },
+    "fonts": []
+  },
+  "nav": [
+    {
+      "label": "Start",
+      "href": "#step-0"
+    },
+    {
+      "label": "Kontakt",
+      "href": "#details"
+    }
+  ],
+  "page": {
+    "sceneLabel": "3D-Ansicht eines Testhockers",
+    "steps": [
+      {
+        "eyebrow": "Test",
+        "title": "Erster Schritt.",
+        "text": "Erfundener Text.",
+        "blocks": [
+          {
+            "type": "note",
+            "text": "Testhinweis"
+          }
+        ]
+      },
+      {
+        "title": "Zweiter Schritt",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Eins",
+              "Zwei"
+            ]
+          }
+        ]
+      }
+    ],
+    "specs": {
+      "title": "Kontakt",
+      "items": [
+        {
+          "label": "E-Mail",
+          "value": "hallo@testbude.example"
+        }
+      ]
+    },
+    "end": {
+      "title": "Ende",
+      "text": "Erfundener Text."
+    },
+    "footer": "Testseite."
+  },
+  "legal": {
+    "impressum": [
+      "Platzhalter: Impressum."
+    ],
+    "datenschutz": [
+      "Platzhalter: Datenschutzerklärung."
+    ]
+  }
+}

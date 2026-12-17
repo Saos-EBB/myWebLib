@@ -3,17 +3,21 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { loadClient, validateClient, variants, formatPrice, themeCss, MODULES, contrastRatio, contrastProblems, type ShellClient } from "./index";
+import { loadClient, validateClient, variants, formatPrice, themeCss, MODULES, contrastRatio, contrastProblems } from "./index";
 
-const halde = () => loadClient(join(__dirname, "..", "..", "..", "clients", "halde"));
+// Neutrale Fixtures (erfundene Testwerte). Die echten Kunden haben seit U-loeschen keine client.json mehr.
+const FX = join(__dirname, "..", "test-fixtures");
+const fixture = (n: string) => loadClient(join(FX, n));
+const rohFixture = (n: string) => JSON.parse(readFileSync(join(FX, n, "client.json"), "utf8"));
+const halde = () => fixture("s2");
 
-test("halde client.json ist gültig", () => { assert.equal(halde().slug, "halde"); });
+test("Fixture s2 ist gültig", () => { assert.equal(halde().slug, "testladen"); });
 
 test("Varianten: eine pro Glasur, Preis aus Produkt", () => {
   const v = variants(halde().products[0]);
   assert.equal(v.length, 4);
-  assert.equal(v[0].sku, "halde-fjord");
-  assert.deepEqual(v[0].attributes, { glaze: "fjord" });
+  assert.equal(v[0].sku, "testtopf-rot");
+  assert.deepEqual(v[0].attributes, { glaze: "rot" });
   assert.equal(v[0].priceCents, 4900);
   assert.equal(v[0].color, "#2f5d62");
 });
@@ -49,11 +53,11 @@ test("Token-Namen und Link-Ziele sind eingeschränkt", () => {
 
 test("SKUs eindeutig, -pfand reserviert", () => {
   const c = structuredClone(halde()) as any;
-  c.products.push({ ...c.products[0], slug: "halde-fjord", options: [] });
-  assert.throws(() => validateClient(c), /SKU doppelt: halde-fjord/);
+  c.products.push({ ...c.products[0], slug: "testtopf-rot", options: [] });
+  assert.throws(() => validateClient(c), /SKU doppelt: testtopf-rot/);
   const p = structuredClone(halde()) as any;
   p.products[0].options[0].values[0].value = "pfand";
-  assert.throws(() => validateClient(p), /halde-pfand: SKU darf nicht/);
+  assert.throws(() => validateClient(p), /testtopf-pfand: SKU darf nicht/);
 });
 
 test("Mail-Tokens müssen Hex sein", () => {
@@ -73,30 +77,30 @@ test("Modulliste passt zum Schema", () => {
   assert.deepEqual(schema.properties.modules.items.enum, [...MODULES]);
 });
 
-const client = (slug: string) => loadClient(join(__dirname, "..", "..", "..", "clients", slug));
+const client = (name: string) => fixture(name);
 
-test("kern und zirbn sind gültig, Konfigurator ergibt 12 SKUs", () => {
-  assert.equal(variants(client("kern").products[0]).length, 12);
-  assert.equal(variants(client("kern").products[0]).at(-1)!.priceCents, 129000 + 20000 + 40000);
-  assert.equal(client("zirbn").products[0].depositCents, 600);
+test("Konfigurator ist gültig und ergibt 12 SKUs, Pfand steht am Produkt", () => {
+  assert.equal(variants(client("s2-konfig").products[0]).length, 12);
+  assert.equal(variants(client("s2-konfig").products[0]).at(-1)!.priceCents, 129000 + 20000 + 40000);
+  assert.equal(client("s2-konfig").products[0].depositCents, 600);
 });
 
 test("Block products: unbekanntes Produkt wird gemeldet", () => {
-  const c = structuredClone(client("kern")) as any;
-  c.page.steps[8].blocks[0].items.push("gibtsnicht");
+  const c = structuredClone(client("s2-konfig")) as any;
+  c.page.steps[2].blocks[0].items.push("gibtsnicht");
   assert.throws(() => validateClient(c), /Produkt "gibtsnicht"/);
 });
 
 test("Optionswert-Tokens müssen im Theme existieren", () => {
-  const c = structuredClone(client("zirbn")) as any;
-  c.products[0].options[0].values[0].tokens.erfunden = "#000000";
+  const c = structuredClone(client("s2-konfig")) as any;
+  c.products[0].options[2].values[0].tokens.erfunden = "#000000";
   assert.throws(() => validateClient(c), /Token "erfunden"/);
 });
 
-test("s1: werkraum ist gültig, ohne Kasse und Module", () => {
-  const w = loadClient(join(__dirname, "..", "..", "..", "clients", "werkraum"));
+test("s1: Fixture ist gültig, ohne Kasse und Module", () => {
+  const w = fixture("s1");
   assert.equal(w.tier, "s1");
-  const base = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
+  const base = rohFixture("s1");
   const h = halde();
   for (const extra of [{ products: h.products }, { commerce: h.commerce }, { modules: ["contact"] }]) assert.throws(() => validateClient({ ...base, ...extra }));
   const buy = structuredClone(base);
@@ -105,7 +109,7 @@ test("s1: werkraum ist gültig, ohne Kasse und Module", () => {
 });
 
 test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/", () => {
-  const base = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
+  const base = rohFixture("s1");
   const menu = { type: "menu", id: "karte", title: "Karte", categories: [{ title: "Pizza", columns: ["klein", "groß"], items: [{ name: "Margherita", priceCents: [900, 1200], tags: ["vegetarisch"] }, { name: "Brot", priceCents: 400 }] }] };
   const ok = structuredClone(base);
   ok.page.sections = [menu];
@@ -120,7 +124,7 @@ test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/"
   al.page.sections[0].categories[0].items[0].allergens = ["A", "G"];
   assert.throws(() => validateClient(al), /Allergen "A" fehlt/);
   al.page.sections[0].allergens = [{ code: "A", label: "Gluten" }, { code: "G", label: "Milch" }];
-  assert.equal(validateClient(al).slug, "werkraum");
+  assert.equal(validateClient(al).slug, "testbude");
   al.page.sections[0].allergens.push({ code: "A", label: "doppelt" });
   assert.throws(() => validateClient(al), /Allergen-Code doppelt/);
   const s1buy = structuredClone(ok);
@@ -134,7 +138,7 @@ test("Abschnitte: Speisekarte mit Preisspalten, Galerie mit Bildern aus public/"
   assert.throws(() => loadClient(dir), /public\/galerie\/1.webp fehlt/);
   mkdirSync(join(dir, "public", "galerie"), { recursive: true });
   writeFileSync(join(dir, "public", "galerie", "1.webp"), "");
-  assert.equal(loadClient(dir).slug, "werkraum");
+  assert.equal(loadClient(dir).slug, "testbude");
   gal.page.sections[0].images[0].src = "../client.json";
   assert.throws(() => validateClient(gal), /src/);
 });
@@ -145,15 +149,16 @@ test("Kontrast der Tokens nach WCAG: Formel, zu helle Farben und Sorten-Tokens f
   // vorher in pizzeria: muted auf tint 3,74:1
   assert.match(contrastProblems({ muted: "#6f7566", tint: "#ece3d3" })[0], /muted \(#6f7566\) auf tint .* 3\.74:1/);
   assert.deepEqual(contrastProblems({ muted: "#616659", tint: "#ece3d3", accent: "var(--x)", bg: "#fff" }), []);
-  const z = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "zirbn", "client.json"), "utf8"));
+  const z = rohFixture("s2-konfig");
   validateClient(z);
-  const v = z.products[0].options[0].values.find((x: { tokens?: object }) => x.tokens);
+  const opt = z.products[0].options[2];
+  const v = opt.values.find((x: { tokens?: object }) => x.tokens);
   v.tokens.muted = "#9aa59c";
-  assert.throws(() => validateClient(z), new RegExp(`${z.products[0].slug}/${z.products[0].options[0].key}=${v.value}: theme.tokens: muted`));
+  assert.throws(() => validateClient(z), new RegExp(`${z.products[0].slug}/${opt.key}=${v.value}: theme.tokens: muted`));
 });
 
 test("business: Pflicht nur Adresse, Telefon mit Ländervorwahl, Zeiten hh:mm, Tage Mo–So", () => {
-  const c = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "pizzeria", "client.json"), "utf8"));
+  const c = rohFixture("s1");
   c.business = { address: { street: "Hauptplatz 1", postalCode: "4020", city: "Linz", country: "AT" } };
   assert.equal(validateClient(c).business?.address.city, "Linz");
   c.business.telephone = "0732 123456";
@@ -174,7 +179,7 @@ test("business: Pflicht nur Adresse, Telefon mit Ländervorwahl, Zeiten hh:mm, T
 });
 
 test("meta.image: Datei muss da sein, kein Pfad aus public/ heraus", () => {
-  const c = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
+  const c = rohFixture("s1");
   const dir = mkdtempSync(join(tmpdir(), "mylib-meta-"));
   c.meta.image = "teilen.png";
   writeFileSync(join(dir, "client.json"), JSON.stringify(c));
@@ -187,7 +192,7 @@ test("meta.image: Datei muss da sein, kein Pfad aus public/ heraus", () => {
 });
 
 test("Bühne mit Fotos statt Szene: nur s1, Bilder müssen da sein", () => {
-  const base = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "clients", "werkraum", "client.json"), "utf8"));
+  const base = rohFixture("s1");
   base.page.stage = { images: [{ src: "hero.webp", alt: "Pizza" }] };
   base.page.steps = base.page.steps.slice(0, 1);
   const dir = mkdtempSync(join(tmpdir(), "mylib-"));
@@ -223,19 +228,10 @@ test("s3-Kunde braucht nur slug, tier, name", () => {
   assert.throws(() => validateClient({ slug: "laden", tier: "s2", name: "Laden" }), /owner/);
 });
 
-test("s4-Kunde braucht nur slug, tier, name; Beispiele passen zu ihrer tenant.json (Kernel-Format, marke.name)", () => {
+test("s4-Kunde braucht nur slug, tier, name", () => {
   assert.equal(validateClient({ slug: "verein", tier: "s4", name: "Verein" }).slug, "verein");
   assert.throws(() => validateClient({ slug: "verein", tier: "s4" }), /name/);
   assert.throws(() => validateClient({ slug: "verein", tier: "s5", name: "Verein" }), /tier/);
-  for (const slug of ["kiez", "campus-match"]) {
-    const dir = join(__dirname, "..", "..", "..", "clients", slug);
-    const tenant = JSON.parse(readFileSync(join(dir, "tenant.json"), "utf8"));
-    const c = loadClient(dir) as unknown as ShellClient;
-    // smoke vergleicht den Namen aus GET /tenant mit client.json → beide müssen gleich sein
-    assert.equal(c.tier, "s4");
-    assert.equal(c.name, tenant.marke.name);
-    assert.equal(tenant.slug, slug);
-  }
 });
 
 test("Preis und Tokens", () => {
