@@ -1,7 +1,8 @@
 // mylib für Kernel-Kunden (U-s1): Kunde = clients/<slug>/tenant.json mit Schlüssel `module`. Wird von bin/mylib.mjs aufgerufen;
 // alte Kunden (client.json, Stufen s2–s4) laufen unverändert über mylib.mjs weiter.
 //   new <slug> --from <vorlage> [--port 8080]   check   up | down | logs   smoke   deploy   admin <mail>   backup
-// Zwei Arten der Auslieferung (tenant.json → auslieferung): "statisch" (nur Caddy mit dem Export) und "kernel" (Postgres + Kernel + Caddy).
+// Drei Arten der Auslieferung (tenant.json → auslieferung): "statisch" (nur Caddy mit dem Export), "kernel" (Postgres + Kernel + Caddy,
+// Seiten aus inhalte als Export) und "app" (U-app: Postgres + Kernel + Caddy, nur die App, kein inhalte, z. B. Community).
 // Docker-Programm per MYLIB_DOCKER (Standard docker, z. B. podman); Wurzel der Kunden per MYLIB_CLIENTS (Tests).
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -19,6 +20,21 @@ export function istKernelKunde(dir) {
 }
 
 export class CliFehler extends Error {}
+
+const AUSLIEFERUNGEN = ["statisch", "kernel", "app"];
+
+/**
+ * Umgebung für `docker compose` aus der tenant.json (nicht aus der .env, damit sie nicht veralten kann): `DB_ZIEL` = `postgis` nur mit
+ * Modul orte (PostGIS ist nur dafür freigegeben), sonst `basis`; `KERNEL_SUPERUSER_MODULE` = aktive Module mit `module/<m>/sql/superuser.sql`
+ * (Erweiterungen, die nur ein Superuser anlegt: orte → postgis, wissen → vector).
+ */
+export function composeUmgebung(tenant, root) {
+  const aktiv = Object.keys(tenant.module ?? {}).filter((m) => /^[a-z][a-z0-9-]{0,40}$/.test(m));
+  return {
+    DB_ZIEL: aktiv.includes("orte") ? "postgis" : "basis",
+    KERNEL_SUPERUSER_MODULE: aktiv.filter((m) => existsSync(join(root, "module", m, "sql", "superuser.sql"))).sort().join(" "),
+  };
+}
 
 /** Zeilen der .env. `art` = auslieferung, `port` = WEB_PORT. */
 export function envZeilen({ slug, art, port, sicherheitsMail = process.env.MYLIB_SECURITY_EMAIL ?? "", fake = false }) {
@@ -48,7 +64,11 @@ export function kernelCli({ cmd, slug, rest, root, clientsRoot }) {
   const flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : d; };
   const readJson = (f) => JSON.parse(readFileSync(join(dir, f), "utf8"));
   const tenant = () => readJson("tenant.json");
-  const art = () => tenant().auslieferung ?? "kernel";
+  const art = () => {
+    const a = tenant().auslieferung ?? "kernel";
+    if (!AUSLIEFERUNGEN.includes(a)) throw new CliFehler(`auslieferung '${a}' unbekannt (statisch, kernel oder app)`);
+    return a;
+  };
   const readEnv = () => Object.fromEntries(readFileSync(envFile, "utf8").split("\n").filter((l) => l.includes("=") && !l.startsWith("#")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
   const port = () => {
     const p = flag("port", "8080");
@@ -75,10 +95,10 @@ export function kernelCli({ cmd, slug, rest, root, clientsRoot }) {
   const compose = (istProd, args, stdio = "inherit") => {
     if (!existsSync(envFile)) throw new CliFehler(`${envFile} fehlt (mylib env ${slug} legt sie an)`);
     const a = art();
-    const dateien = [a === "statisch" ? "compose.statisch.yml" : "compose.yml", ...(istProd ? ["compose.prod.yml"] : []), ...(a === "kernel" && !istProd && !prod() ? ["compose.mail-dev.yml"] : [])];
+    const dateien = [a === "statisch" ? "compose.statisch.yml" : "compose.yml", ...(istProd ? ["compose.prod.yml"] : []), ...(a !== "statisch" && !istProd && !prod() ? ["compose.mail-dev.yml"] : [])];
     const f = dateien.flatMap((d) => ["-f", join(betrieb, d)]);
     // BUILDAH_FORMAT=docker: podman behält sonst das HEALTHCHECK aus dem Dockerfile nicht (depends_on service_healthy hinge fest)
-    return spawnSync(dockerBin(), ["compose", ...f, "--env-file", envFile, ...args], { stdio, encoding: "utf8", env: { BUILDAH_FORMAT: "docker", ...process.env } });
+    return spawnSync(dockerBin(), ["compose", ...f, "--env-file", envFile, ...args], { stdio, encoding: "utf8", env: { BUILDAH_FORMAT: "docker", ...process.env, ...(a === "statisch" ? {} : composeUmgebung(tenant(), root)) } });
   };
   const status = (r) => r.status ?? 1;
 
@@ -94,6 +114,9 @@ export function kernelCli({ cmd, slug, rest, root, clientsRoot }) {
       cpSync(quelle, dir, { recursive: true, filter: (s) => !skip(s) });
       const t = tenant();
       t.slug = slug;
+      // Speicherpfad der Vorlage (clients/<von>/…) zeigt auf den neuen Kunden; ein fremder Pfad bleibt, wie er ist
+      const pfad = t.module?.medien?.speicher?.pfad;
+      if (typeof pfad === "string" && pfad.startsWith(`clients/${von}/`)) t.module.medien.speicher.pfad = `clients/${slug}/${pfad.slice(`clients/${von}/`.length)}`;
       writeFileSync(join(dir, "tenant.json"), JSON.stringify(t, null, 2) + "\n");
       if (existsSync(join(dir, "package.json"))) {
         const pkg = readJson("package.json");
@@ -106,7 +129,7 @@ export function kernelCli({ cmd, slug, rest, root, clientsRoot }) {
         }
       }
       schreibeEnv(envZeilen({ slug, art: art(), port: p, fake: tenant().module?.zahlung?.anbieter === "fake" }));
-      console.log(`Angelegt: clients/${slug} (Vorlage ${von}, auslieferung ${art()}). package-lock.json mit committen. Als Nächstes: tenant.json (Marke, Theme, Rahmen), inhalte/*.json, rechtstexte/*.json, public/ ersetzen, mylib check ${slug}, mylib up ${slug}`);
+      console.log(`Angelegt: clients/${slug} (Vorlage ${von}, auslieferung ${art()}). package-lock.json mit committen. Als Nächstes: tenant.json (Marke, Theme, Rahmen), ${art() === "app" ? "logo.svg/favicon.png" : "inhalte/*.json, public/"}, rechtstexte/*.json (Rechtstexte der Vorlage ersetzen, sie gehören nicht zu diesem Kunden) ersetzen, mylib check ${slug}, mylib up ${slug}`);
       return 0;
     }
     case "env": schreibeEnv(envZeilen({ slug, art: art(), port: port(), fake: tenant().module?.zahlung?.anbieter === "fake" })); console.log(`.env angelegt: clients/${slug}/.env`); return 0;
@@ -130,7 +153,7 @@ export function kernelCli({ cmd, slug, rest, root, clientsRoot }) {
         !isDomain(e.SITE_ADDRESS) ? "SITE_ADDRESS = Domain (z. B. pizzeria.example)" : "",
         e.PUBLIC_URL !== `https://${domain}` ? `PUBLIC_URL muss https://${domain} sein` : "",
       ];
-      if (art() === "kernel") {
+      if (art() !== "statisch") {
         fehler.push(
           tenant().module?.zahlung?.anbieter === "fake" || e.KERNEL_NODE_ENV === "development" ? "zahlung.anbieter in der tenant.json auf stripe stellen (erfolgUrl, abbruchUrl, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET in der .env) und KERNEL_NODE_ENV entfernen: die Testkasse gehört nicht in den Betrieb" : "",
           !e.KERNEL_SMTP_HOST || !e.KERNEL_SMTP_FROM ? "KERNEL_SMTP_HOST (SMTP-Postfach der Kundendomain, dazu KERNEL_SMTP_USER/KERNEL_SMTP_PASS) und KERNEL_SMTP_FROM" : "",
@@ -143,7 +166,7 @@ export function kernelCli({ cmd, slug, rest, root, clientsRoot }) {
     }
     case "backup":
       if (art() === "statisch") throw new CliFehler("statisch: keine Daten zu sichern, alles steht in clients/<slug>/ im Git");
-      throw new CliFehler("backup für auslieferung \"kernel\" ist noch nicht gebaut (docs/plan/status/U-s1.md, Weggelassen)");
+      throw new CliFehler(`backup für auslieferung "${art()}" ist noch nicht gebaut (docs/plan/status/U-s1.md, Weggelassen)`);
     case "admin": {
       if (art() === "statisch") throw new CliFehler("statisch: keine Verwaltung (es gibt keine API und keine Konten)");
       return null; // asynchron, siehe kernelAdmin

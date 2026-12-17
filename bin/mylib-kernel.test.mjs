@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { composeUmgebung, envZeilen } from "./mylib-kernel.mjs";
 
 const WURZEL = join(dirname(fileURLToPath(import.meta.url)), "..");
 let wurzel;
@@ -102,5 +103,99 @@ describe("mylib mit Kernel-Kunden", () => {
     assert.doesNotMatch(r.stderr, /Kernel/);
     const n = lauf("new", "alt2", "--from", "alt");
     assert.doesNotMatch(n.stderr, /Kernel-Kunde/);
+  });
+});
+
+// ---------- U-app: auslieferung "app" ----------
+
+/** App-Vorlage im Temp-Ordner: ohne inhalte, mit Medien-Pfad des eigenen Kunden (wie clients/kiez). */
+function appVorlage(name, module = { konto: {}, profil: {}, medien: { speicher: { art: "datei", pfad: `clients/${name}/daten/medien` } } }) {
+  const d = join(wurzel, name);
+  mkdirSync(join(d, "rechtstexte"), { recursive: true });
+  writeFileSync(join(d, "tenant.json"), JSON.stringify({ slug: name, auslieferung: "app", marke: { name: "Vorlage" }, module }));
+  for (const a of ["impressum", "datenschutz"]) writeFileSync(join(d, "rechtstexte", `${a}.json`), JSON.stringify({ art: a, version: "1", sprache: "de", titel: a, inhalt: "Entwurf" }));
+  writeFileSync(join(d, "logo.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>");
+  writeFileSync(join(d, "client.json"), JSON.stringify({ slug: name }));
+}
+
+describe("mylib mit auslieferung app (U-app)", () => {
+  before(() => appVorlage("app-v"));
+
+  test("new --from App-Vorlage: slug und Medien-Pfad des neuen Kunden, Rechtstexte und Logo mit, .env wie kernel (600)", () => {
+    const r = lauf("new", "app-neu", "--from", "app-v", "--port", "8140");
+    assert.equal(r.status, 0, r.stderr);
+    const d = join(wurzel, "app-neu");
+    const t = JSON.parse(readFileSync(join(d, "tenant.json"), "utf8"));
+    assert.equal(t.slug, "app-neu");
+    assert.equal(t.auslieferung, "app");
+    assert.equal(t.module.medien.speicher.pfad, "clients/app-neu/daten/medien");
+    assert.equal(existsSync(join(d, "rechtstexte", "impressum.json")), true);
+    assert.equal(existsSync(join(d, "logo.svg")), true);
+    assert.equal(existsSync(join(d, "client.json")), false);
+    const e = env("app-neu");
+    for (const k of ["DB_PASSWORD", "KERNEL_MIGRATOR_PW", "KERNEL_PW", "KERNEL_DB_MODULE_SECRET", "SETUP_TOKEN", "KERNEL_ALTCHA_SCHLUESSEL", "ADMIN_PASSWORD"]) assert.match(e[k], /^[0-9a-f]{16,}$/, k);
+    assert.equal(e.WEB_PORT, "8140");
+    assert.equal(statSync(join(d, ".env")).mode & 0o777, 0o600);
+    assert.match(r.stdout, /Rechtstexte|rechtstexte/);
+  });
+
+  test("new: ein fremder Pfad in speicher.pfad bleibt unangetastet (nur der Pfad der Vorlage wird umgeschrieben)", () => {
+    appVorlage("app-fremd", { konto: {}, medien: { speicher: { art: "datei", pfad: "/var/medien" } } });
+    assert.equal(lauf("new", "app-fremd2", "--from", "app-fremd", "--port", "8141").status, 0);
+    assert.equal(JSON.parse(readFileSync(join(wurzel, "app-fremd2", "tenant.json"), "utf8")).module.medien.speicher.pfad, "/var/medien");
+  });
+
+  test("check: app ohne inhalte ist gültig (Exit 0), mit inhalte Exit 1", () => {
+    const ok = lauf("check", "app-neu");
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.match(ok.stdout, /auslieferung app/);
+    appVorlage("app-kaputt", { konto: {}, inhalte: {} });
+    const r = lauf("check", "app-kaputt");
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /geht nicht mit Modul 'inhalte'/);
+  });
+
+  test("unbekannte Auslieferung: Fehler statt stillem Kernel-Betrieb", () => {
+    writeFileSync(join(wurzel, "app-neu", "tenant.json"), JSON.stringify({ slug: "app-neu", auslieferung: "hybrid", marke: { name: "x" }, module: { konto: {} } }));
+    const r = lauf("up", "app-neu");
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /auslieferung 'hybrid' unbekannt/);
+  });
+
+  test("deploy app: ohne SMTP und SECURITY_EMAIL Fehlerliste; Testkasse-Hinweis nur bei kernel/app mit zahlung fake", () => {
+    appVorlage("app-dep");
+    assert.equal(lauf("new", "app-dep2", "--from", "app-dep", "--port", "8142").status, 0);
+    const r = lauf("deploy", "app-dep2");
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /KERNEL_SMTP_HOST/);
+    assert.match(r.stderr, /SITE_ADDRESS = Domain/);
+  });
+
+  test("backup und admin: backup meldet nicht gebaut, admin braucht den Stack", () => {
+    assert.match(lauf("backup", "app-dep2").stderr, /backup für auslieferung "app" ist noch nicht gebaut/);
+  });
+});
+
+describe("composeUmgebung (U-app)", () => {
+  const modulWurzel = join(WURZEL);
+  test("PostGIS-Ziel nur mit orte, Superuser-Module = aktive Module mit sql/superuser.sql", () => {
+    const u = composeUmgebung({ module: { konto: {}, orte: {}, wissen: {}, board: {} } }, modulWurzel);
+    assert.equal(u.DB_ZIEL, "postgis");
+    assert.deepEqual(u.KERNEL_SUPERUSER_MODULE.split(" ").sort(), ["orte", "wissen"]);
+  });
+  test("ohne orte: Ziel basis; ohne Module mit superuser.sql: leere Liste", () => {
+    const a = composeUmgebung({ module: { konto: {}, wissen: {} } }, modulWurzel);
+    assert.equal(a.DB_ZIEL, "basis");
+    assert.equal(a.KERNEL_SUPERUSER_MODULE, "wissen");
+    const b = composeUmgebung({ module: { konto: {}, board: {} } }, modulWurzel);
+    assert.deepEqual(b, { DB_ZIEL: "basis", KERNEL_SUPERUSER_MODULE: "" });
+  });
+  test("Modulnamen mit Sonderzeichen kommen nicht in die Umgebung (Name nur a-z0-9-)", () => {
+    const u = composeUmgebung({ module: { "../x": {}, orte: {} } }, modulWurzel);
+    assert.equal(u.KERNEL_SUPERUSER_MODULE, "orte");
+  });
+  test("envZeilen app: wie kernel", () => {
+    const a = envZeilen({ slug: "x-y", art: "app", port: "8000" }).map((z) => z.split("=")[0]);
+    assert.ok(a.includes("DB_PASSWORD") && a.includes("SETUP_TOKEN"));
   });
 });

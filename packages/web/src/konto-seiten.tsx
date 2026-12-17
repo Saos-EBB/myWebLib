@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ApiFehler, erstelleApi, ladeUi, type Api } from "./api.js";
 import { Button, Card, Input, zeigeToast } from "./atome/index.js";
 import { sichererZurueck } from "./router.js";
@@ -17,48 +17,94 @@ const gehe = (ziel: string) => { window.location.assign(ziel); };
 type Weiter = (ziel: string) => void;
 
 // ---------- Anmelden ----------
+// Die eine Anmeldeseite aller Auslieferungen (U-app; vereint die Seite aus U-s2 `konto.tsx` und die aus U-s4): E-Mail und Passwort,
+// bei aktivem zweiten Faktor der Code (TOTP oder Wiederherstellungscode). Die Meldungen sagen nie, ob eine Adresse existiert.
+// Passkeys kommen mit der Domain (rpId/origin), sobald der Betrieb sie konfiguriert hat.
 
-export function AnmeldenSeite({ api = erstelleApi(), zurueck, weiter = gehe, ticket: start }: { api?: Api; zurueck?: string | null; weiter?: Weiter; ticket?: string }) {
+export type Schritt = { readonly art: "passwort" } | { readonly art: "code"; readonly ticket: string };
+export type Ergebnis = { readonly art: "angemeldet" } | { readonly art: "code"; readonly ticket: string } | { readonly art: "fehler"; readonly text: string };
+
+const FALSCH = "E-Mail oder Passwort stimmen nicht.";
+
+export function fehlerText(e: unknown): string {
+  if (e instanceof ApiFehler) {
+    if (e.status === 429) return "Zu viele Versuche. Bitte warte kurz.";
+    if (e.status === 401) return FALSCH;
+  }
+  return "Das hat nicht geklappt. Bitte versuche es später noch einmal.";
+}
+
+export async function meldeAn(api: Api, email: string, passwort: string): Promise<Ergebnis> {
+  try {
+    const r = await api<{ zweiterFaktor?: boolean; ticket?: string }>("/api/konto/anmelden", { methode: "POST", body: { email: email.trim(), passwort } });
+    return r?.zweiterFaktor && r.ticket ? { art: "code", ticket: r.ticket } : { art: "angemeldet" };
+  } catch (e) {
+    return { art: "fehler", text: fehlerText(e) };
+  }
+}
+
+export async function pruefeCode(api: Api, ticket: string, code: string): Promise<Ergebnis> {
+  try {
+    await api("/api/konto/anmelden/zweiter-faktor", { methode: "POST", body: { ticket, code: code.trim() } });
+    return { art: "angemeldet" };
+  } catch (e) {
+    return { art: "fehler", text: e instanceof ApiFehler && e.status === 401 ? "Der Code stimmt nicht oder ist abgelaufen." : fehlerText(e) };
+  }
+}
+
+/** Ziel nach der Anmeldung: nur Pfade dieser Seite, ohne Angabe `standard` (die Verwaltung). */
+export const zielNachAnmeldung = (suche: string, standard = "/admin"): string => {
+  const z = new URLSearchParams(suche).get("zurueck");
+  const s = sichererZurueck(z);
+  return s === "/" && !z ? standard : s;
+};
+
+export interface AnmeldenProps {
+  readonly api?: Api;
+  /** Query-String der Seite (`?zurueck=…`); Standard: die aktuelle Adresse. */
+  readonly suche?: string;
+  readonly weiter?: Weiter;
+  readonly start?: Schritt;
+  /** Kurzform von `start={{ art: "code", ticket }}`. */
+  readonly ticket?: string;
+  /** Link „Registrieren“ nur bei offener Registrierung (`/api/kernel/ui`); Standard: ja. */
+  readonly registrierung?: boolean;
+  /** Ziel ohne `zurueck`; Standard `/admin` (Kunden mit Seiten), eine App ohne Startseite nimmt `/`. */
+  readonly standardZiel?: string;
+}
+
+export function AnmeldenSeite({ api, suche, weiter = gehe, start, ticket, registrierung = true, standardZiel }: AnmeldenProps) {
+  const client = useMemo(() => api ?? erstelleApi(), [api]);
+  const [schritt, setSchritt] = useState<Schritt>(start ?? (ticket ? { art: "code", ticket } : { art: "passwort" }));
   const [email, setEmail] = useState("");
   const [passwort, setPasswort] = useState("");
-  const [ticket, setTicket] = useState<string | undefined>(start);
   const [code, setCode] = useState("");
-  const [fehler, setFehler] = useState<string | undefined>();
+  const [fehler, setFehler] = useState("");
   const [laeuft, setLaeuft] = useState(false);
-  const ziel = sichererZurueck(zurueck ?? (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("zurueck")));
-  async function senden(e: FormEvent) {
+  const fertig = () => weiter(zielNachAnmeldung(suche ?? (typeof window === "undefined" ? "" : window.location.search), standardZiel));
+  async function los(e: FormEvent) {
     e.preventDefault();
-    setFehler(undefined);
-    setLaeuft(true);
-    try {
-      if (ticket) {
-        await api("/api/konto/anmelden/zweiter-faktor", { methode: "POST", body: { ticket, code: code.trim() } });
-        weiter(ziel);
-      } else {
-        const r = await api<{ zweiterFaktor?: boolean; ticket?: string }>("/api/konto/anmelden", { methode: "POST", body: { email, passwort } });
-        if (r?.zweiterFaktor && r.ticket) setTicket(r.ticket);
-        else weiter(ziel);
-      }
-    } catch (x) {
-      setFehler(meldung(x, "Anmeldung fehlgeschlagen"));
-    } finally {
-      setLaeuft(false);
-    }
+    setLaeuft(true); setFehler("");
+    const r = schritt.art === "passwort" ? await meldeAn(client, email, passwort) : await pruefeCode(client, schritt.ticket, code);
+    setLaeuft(false);
+    if (r.art === "angemeldet") fertig();
+    else if (r.art === "code") setSchritt({ art: "code", ticket: r.ticket });
+    else setFehler(r.text);
   }
   return (
-    <form className="konto-form" onSubmit={(e) => void senden(e)} aria-labelledby="konto-anmelden-titel">
+    <form className="konto-form" onSubmit={(e) => void los(e)} aria-labelledby="konto-anmelden-titel">
       <h1 id="konto-anmelden-titel">Anmelden</h1>
-      {ticket ? (
-        <Input label="Code aus der Authenticator-App oder Backup-Code" autoComplete="one-time-code" inputMode="numeric" value={code} required onChange={(e) => setCode(e.target.value)} />
-      ) : (
+      {schritt.art === "passwort" ? (
         <>
-          <Input label="E-Mail" type="email" autoComplete="username" value={email} required onChange={(e) => setEmail(e.target.value)} />
-          <Input label="Passwort" type="password" autoComplete="current-password" value={passwort} required onChange={(e) => setPasswort(e.target.value)} />
+          <Input label="E-Mail" type="email" autoComplete="username" value={email} required maxLength={254} onChange={(e) => setEmail(e.target.value)} />
+          <Input label="Passwort" type="password" autoComplete="current-password" value={passwort} required maxLength={200} onChange={(e) => setPasswort(e.target.value)} />
         </>
+      ) : (
+        <Input label="Code aus der Authenticator-App oder Backup-Code" autoComplete="one-time-code" inputMode="numeric" value={code} required maxLength={40} onChange={(e) => setCode(e.target.value)} />
       )}
       {fehler && <p role="alert" className="mylib-feld-fehler">{fehler}</p>}
-      <Button type="submit" disabled={laeuft}>{ticket ? "Bestätigen" : "Anmelden"}</Button>
-      {!ticket && <p><a href="/konto/registrieren">Noch kein Konto? Registrieren</a></p>}
+      <Button type="submit" disabled={laeuft}>{schritt.art === "passwort" ? "Anmelden" : "Bestätigen"}</Button>
+      {schritt.art === "passwort" && registrierung && <p><a href="/konto/registrieren">Noch kein Konto? Registrieren</a></p>}
     </form>
   );
 }

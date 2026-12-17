@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // mylib: Kunden anlegen und deren Stack starten. Kunden liegen in clients/<slug>, das Skelett bleibt unberührt.
-// Kernel-Kunden (clients/<slug>/tenant.json mit `module`, U-s1): bin/mylib-kernel.mjs. Wurzel der Kunden: MYLIB_CLIENTS.
+// Kernel-Kunden (clients/<slug>/tenant.json mit `module`, U-s1): bin/mylib-kernel.mjs, mit drei Auslieferungen (statisch, kernel, app).
+// Das ist der Weg für alle neuen Kunden; der alte Weg unten (client.json, skeletons/) bleibt bis U-loeschen. Wurzel der Kunden: MYLIB_CLIENTS.
 //   mylib new <slug> [--from halde] [--port 8081]   Kundenordner aus Vorlage, .env mit frischen Geheimnissen
 //   mylib env <slug> [--port 8081]                   nur .env anlegen (z. B. nach frischem Clone)
 //   mylib check <slug>                                client.json prüfen (Kernel-Kunde: Export-Prüfung, siehe bin/mylib-kernel.mjs)

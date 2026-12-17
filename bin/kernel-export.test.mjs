@@ -185,3 +185,123 @@ describe("kernel-export: Prüfung", () => {
     assert.match(r.stdout, /\*\*inhalte\*\*/);
   });
 });
+
+// ---------- U-app: auslieferung "app" (ohne inhalte), Caddy-Pfade ----------
+
+const APP_TENANT = { auslieferung: "app", marke: { name: "Kiez Test" }, module: { konto: { registrierung: true }, profil: {}, board: {}, orte: {} } };
+
+/** Kunde ohne Seiten: tenant.json, Rechtstexte, Logo im Kundenordner (nicht in public/). */
+function appKunde(name, aendere = () => {}) {
+  const ordner = join(wurzel, name);
+  mkdirSync(join(ordner, "rechtstexte"), { recursive: true });
+  const dat = { tenant: structuredClone(APP_TENANT), rechtstexte: { impressum: rechts("impressum"), datenschutz: rechts("datenschutz") }, dateien: { "logo.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>' } };
+  aendere(dat);
+  dat.tenant.slug = name;
+  writeFileSync(join(ordner, "tenant.json"), JSON.stringify(dat.tenant));
+  for (const [a, r] of Object.entries(dat.rechtstexte)) writeFileSync(join(ordner, "rechtstexte", `${a}.json`), JSON.stringify(r));
+  for (const [f, inhalt] of Object.entries(dat.dateien)) writeFileSync(join(ordner, f), inhalt);
+  return name;
+}
+
+describe("kernel-export: auslieferung app (U-app)", () => {
+  let aus;
+  before(() => { appKunde("app-ok"); aus = join(wurzel, "aus-app"); });
+
+  test("check: ok ohne inhalte, Auslieferung steht in der Meldung", () => {
+    const r = lauf("--tenant", "app-ok", "--nur-pruefen");
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Kiez Test: ok/);
+    assert.match(r.stdout, /auslieferung app/);
+  });
+
+  test("Export: index.html, 404.html und app.html sind die App-Hülle; App-Bundle; Rechtsseiten; Logo aus der Wurzel", () => {
+    const r = lauf("--tenant", "app-ok", "--aus", aus);
+    assert.equal(r.status, 0, r.stderr);
+    for (const f of ["index.html", "404.html", "app.html"]) {
+      const h = lies(aus, f);
+      assert.match(h, /<title>Kiez Test<\/title>/, f);
+      assert.match(h, /<div id="app"><\/div>/, f);
+      assert.match(h, /<link rel="stylesheet" href="\/api\/kernel\/theme\.css">/, f);
+      assert.match(h, /<meta name="robots" content="noindex">/, f);
+      assert.match(h, /<script type="module" src="\/assets\/[^"]+\.js">/, f);
+      assert.match(h, /<link rel="icon" href="\/logo\.svg">/, f);
+    }
+    assert.ok(readdirSync(join(aus, "assets")).some((f) => f.endsWith(".js")));
+    assert.match(lies(aus, "dsgvo", "impressum.html"), /Platzhalter impressum/);
+    assert.match(lies(aus, "api", "kernel", "theme.css"), /--bg/);
+    assert.match(lies(aus, "logo.svg"), /<svg/);
+    assert.equal(existsSync(join(aus, "ueber.html")), false);
+  });
+
+  test("favicon.png aus der Wurzel wird Favicon der Hülle; public/ geht vor der Wurzel", () => {
+    appKunde("app-fav", (d) => { d.dateien["favicon.png"] = "PNG"; });
+    mkdirSync(join(wurzel, "app-fav", "public"));
+    writeFileSync(join(wurzel, "app-fav", "public", "logo.svg"), "<svg xmlns='http://www.w3.org/2000/svg'><title>public</title></svg>");
+    const a = join(wurzel, "aus-fav");
+    const r = lauf("--tenant", "app-fav", "--aus", a);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(lies(a, "index.html"), /<link rel="icon" href="\/favicon\.png">/);
+    assert.match(lies(a, "logo.svg"), /public/);
+    assert.equal(lies(a, "favicon.png"), "PNG");
+  });
+
+  test("auslieferung app mit Modul inhalte: Exit 1 mit Hinweis auf kernel", () => {
+    appKunde("app-inh", (d) => { d.tenant.module.inhalte = {}; });
+    const r = lauf("--tenant", "app-inh", "--nur-pruefen");
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /auslieferung "app" geht nicht mit Modul 'inhalte'.*auslieferung "kernel"/);
+  });
+
+  test("kernel ohne inhalte: Exit 1 mit Hinweis auf auslieferung app", () => {
+    appKunde("kern-ohne", (d) => { d.tenant.auslieferung = "kernel"; });
+    const r = lauf("--tenant", "kern-ohne", "--nur-pruefen");
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /Modul 'inhalte' fehlt.*auslieferung "app"/);
+  });
+
+  test("unbekannte Auslieferung: Exit 1", () => {
+    appKunde("app-xx", (d) => { d.tenant.auslieferung = "hybrid"; });
+    const r = lauf("--tenant", "app-xx", "--nur-pruefen");
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /auslieferung 'hybrid' unbekannt \(statisch, kernel oder app\)/);
+  });
+
+  test("app: fehlender Rechtstext ist weiter ein Fehler", () => {
+    appKunde("app-rt", (d) => { delete d.rechtstexte.datenschutz; });
+    const r = lauf("--tenant", "app-rt", "--nur-pruefen");
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /rechtstexte\/datenschutz\.json fehlt/);
+  });
+});
+
+describe("kernel-export: Caddy-Pfade der App (U-app)", () => {
+  const pfade = (name) => /^@app path (.*)$/m.exec(lies(wurzel, name))?.[1].split(" ");
+
+  test("app: Konto, Verwaltung, jedes aktive Modul mit Seiten und die Startseite; Module ohne Seiten (orte, medien) fehlen", () => {
+    const r = lauf("--tenant", "app-ok", "--nur-pruefen", "--caddy", join(wurzel, "app.caddy"));
+    assert.equal(r.status, 0, r.stderr);
+    const p = pfade("app.caddy");
+    for (const soll of ["/", "/konto", "/konto/*", "/admin", "/admin/*", "/profil", "/profil/*", "/board", "/board/*"]) assert.ok(p.includes(soll), soll);
+    assert.equal(p.some((x) => x.startsWith("/orte")), false);
+    assert.equal(new Set(p).size, p.length);
+  });
+
+  test("kernel: nicht '/' (die Startseite ist der Export); enthält die bisher feste Liste von maschenwerk-artigen Kunden", () => {
+    kunde("ca-kern", (d) => {
+      d.tenant.auslieferung = "kernel";
+      Object.assign(d.tenant.module, { bestellung: { gastCheckout: true, versandarten: null, linkTage: null, verfallStunden: null, nachfassStunden: null, lieferlaender: ["DE"], inhaberMail: "a@example.org", basisUrl: "http://localhost:8110" }, zahlung: { anbieter: "fake", waehrung: "EUR" }, reklamation: { fristTage: null }, bewertungen: {}, katalog: { waehrung: "EUR", steuersaetze: null, bestandswarnungAb: null }, medien: {} });
+    });
+    const r = lauf("--tenant", "ca-kern", "--nur-pruefen", "--caddy", join(wurzel, "kern.caddy"));
+    if (r.status !== 0) assert.fail(r.stderr);
+    const p = pfade("kern.caddy");
+    assert.equal(p.includes("/"), false);
+    for (const soll of ["/bestellung/*", "/konto/*", "/zahlung/*", "/reklamation", "/reklamation/*", "/bewertungen/*", "/admin", "/admin/*"]) assert.ok(p.includes(soll), soll);
+    assert.equal(p.some((x) => x.startsWith("/katalog")), false, "katalog liefert der Kernel");
+  });
+
+  test("statisch: nur Konto und Verwaltung (Caddyfile der statischen Auslieferung importiert die Datei nicht)", () => {
+    kunde("ca-stat");
+    assert.equal(lauf("--tenant", "ca-stat", "--nur-pruefen", "--caddy", join(wurzel, "stat.caddy")).status, 0);
+    assert.deepEqual(pfade("stat.caddy"), ["/konto", "/konto/*", "/admin", "/admin/*"]);
+  });
+});

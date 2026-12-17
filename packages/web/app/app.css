@@ -1,4 +1,0 @@
-/* Rahmen der App für Kernel-Kunden. Nur Tokens. */
-.app-marke { display: inline-flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--gutter); color: var(--text); text-decoration: none; font-family: var(--font-display); font-weight: 700; }
-.app-fuss { max-width: var(--max); margin: var(--s6) auto var(--s4); padding: 0 var(--gutter); color: var(--text-soft); font-size: var(--fs-small); }
-body { padding-bottom: var(--s6); }

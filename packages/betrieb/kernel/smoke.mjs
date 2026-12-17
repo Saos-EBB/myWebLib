@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // HTTP-Smoke für Kernel-Kunden (U-s1), gegen den laufenden Stack. Aufruf (macht `mylib smoke`):
-//   AUSLIEFERUNG=statisch|kernel MARKE="Name" node packages/betrieb/kernel/smoke.mjs <PUBLIC_URL>
+//   AUSLIEFERUNG=statisch|kernel|app MARKE="Name" node packages/betrieb/kernel/smoke.mjs <PUBLIC_URL>
 // Prüft: / mit Namen und theme.css-Link, jedes eigene Asset 200, Sicherheits-Header, Rechtsseiten 200, Unbekanntes 404 mit
-// Fehlerseite; statisch: keine API (/api/kernel/ui 404), kernel: /api/kernel/ui 200. Exit 0 grün, 1 rot.
+// Fehlerseite; statisch: keine API (/api/kernel/ui 404), kernel und app: /api/kernel/ui 200;
+// app (U-app): zusätzlich liefert /konto/anmelden die App-Hülle (Caddy kennt die App-Pfade). Exit 0 grün, 1 rot.
 const basis = (process.argv[2] ?? "").replace(/\/$/, "");
 const art = process.env.AUSLIEFERUNG ?? "statisch";
 const marke = process.env.MARKE ?? "";
@@ -26,6 +27,8 @@ for (const r of new Set(refs)) {
   await a.arrayBuffer();
   // Produktseiten (/katalog/<slug>) gibt es erst, wenn das Produkt angelegt ist (Kaufen-Block zeigt vorher schon darauf, U-s2)
   if (r.startsWith("/katalog/") && a.status === 404) { ok(true, `Asset ${r}: Produkt noch nicht angelegt (404, erlaubt)`); continue; }
+  // Die AGB liefert der Kernel aus der Datenbank (Fußlink `/dsgvo/agb`); bis sie dort veröffentlicht sind (Verwaltung oder Datenschritt), antwortet er 404
+  if (r === "/dsgvo/agb" && a.status === 404) { ok(true, `Asset ${r}: AGB noch nicht in der Datenbank veröffentlicht (404, erlaubt)`); continue; }
   ok(a.status === 200, `Asset ${r} liefert 200`);
 }
 
@@ -50,9 +53,15 @@ const versteckt = await hol("/.kernel-export");
 await versteckt.arrayBuffer();
 ok(versteckt.status === 404, "/.kernel-export (Marker) wird nicht ausgeliefert");
 
+if (art === "app") {
+  const k = await hol("/konto/anmelden");
+  const kText = await k.text();
+  ok(k.status === 200 && kText.includes('id="app"') && /<link rel="stylesheet" href="\/api\/kernel\/theme\.css">/.test(kText), "/konto/anmelden liefert die App-Hülle");
+}
 const ui = await hol("/api/kernel/ui");
 await ui.arrayBuffer();
-ok(art === "kernel" ? ui.status === 200 : ui.status === 404, `/api/kernel/ui liefert ${art === "kernel" ? 200 : 404} (${art})`);
+const mitApi = art !== "statisch";
+ok(mitApi ? ui.status === 200 : ui.status === 404, `/api/kernel/ui liefert ${mitApi ? 200 : 404} (${art})`);
 
 console.log(rot ? `Smoke ROT (${rot})` : "Smoke grün");
 process.exit(rot ? 1 : 0);

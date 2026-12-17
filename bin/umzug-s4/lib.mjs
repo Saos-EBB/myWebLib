@@ -11,6 +11,27 @@ import kernel from "../../packages/kernel/dist/index.js";
 
 const { ModuleDb, hashePasswort } = kernel;
 
+/**
+ * Rechtstexte als ENTWURF aus der Marke (tenant.json `marke`): Impressum mit Name, Anschrift und Mail, Datenschutz als Platzhalter mit dem Verantwortlichen.
+ * Kein Rechtstext im Sinne des Gesetzes: er ist nicht geprüft und muss vor dem Livegang ersetzt werden (RECHTLICH OFFEN, U-app).
+ * Fehlende Angaben stehen als `[ausfüllen]`, es wird nichts erfunden. Format wie `POST /api/dsgvo/rechtstexte`.
+ */
+export function rechtstexteAusMarke(marke) {
+  const f = (w) => (typeof w === "string" && w.trim() ? w.trim() : "[ausfüllen]");
+  const kopf = "**Entwurf.** Dieser Text ist eine Vorlage und noch nicht rechtlich geprüft. Vor dem Livegang prüfen und ersetzen lassen.";
+  const gueltigAb = "2026-12-16T00:00:00Z";
+  return {
+    impressum: {
+      art: "impressum", version: "1", sprache: "de", titel: "Impressum", gueltigAb,
+      inhalt: `${kopf}\n\n## Angaben gemäß § 5 DDG\n\n${f(marke?.rechtlicherName)}\n${f(marke?.adresse)}\n\n## Kontakt\n\nE-Mail: ${f(marke?.email)}`,
+    },
+    datenschutz: {
+      art: "datenschutz", version: "1", sprache: "de", titel: "Datenschutzerklärung", gueltigAb,
+      inhalt: `${kopf}\n\n## 1. Verantwortliche\n\n${f(marke?.rechtlicherName)}\n${f(marke?.adresse)}\nE-Mail: ${f(marke?.email)}\n\n## 2. Verarbeitete Daten\n\n[ausfüllen: Zwecke, Rechtsgrundlagen, Speicherdauer, Empfänger. Die Grundlage liefert das Verarbeitungsverzeichnis des Kernels (Art. 30 DSGVO).]`,
+    },
+  };
+}
+
 /** Mail aus dem alten Feld: v2 = "v2:" | IV (12) | Tag (16) | Chiffrat (AES-256-GCM), sonst IV (16) | Chiffrat (AES-256-CBC). null bei Fehler. */
 export function entschluesseleMail(buf, schluesselHex) {
   if (!buf) return null;

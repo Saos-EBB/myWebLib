@@ -4,7 +4,12 @@ name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME fehlt}
 
 services:
   db:
-    image: docker.io/pgvector/pgvector:pg16
+    # DB_ZIEL setzt mylib: `postgis` nur mit Modul orte, sonst `basis` (pgvector). Rezept: postgres.Containerfile
+    build: &db-build
+      context: .
+      dockerfile: postgres.Containerfile
+      target: ${DB_ZIEL:-basis}
+    image: mylib-kernel-db:${DB_ZIEL:-basis}
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD fehlt}
@@ -21,6 +26,32 @@ services:
       timeout: 3s
       retries: 20
 
+  # Erweiterungen, die nur ein Superuser anlegen darf (module/<m>/sql/superuser.sql, z. B. PostGIS für orte, vector für wissen).
+  # Läuft bei jedem `up` einmal (idempotent: CREATE EXTENSION IF NOT EXISTS), also auch wenn ein Modul später dazukommt.
+  # KERNEL_SUPERUSER_MODULE setzt mylib aus der tenant.json (Liste der aktiven Module mit sql/superuser.sql).
+  # Der Dienst bleibt danach als `healthy` stehen (sleep): `depends_on: service_completed_successfully` startet unter podman-compose
+  # nicht verlässlich (podman verlangt von Abhängigkeiten den Zustand „läuft“, ein beendeter Container ist „improper“).
+  db-erweiterungen:
+    build: *db-build
+    image: mylib-kernel-db:${DB_ZIEL:-basis}
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD fehlt}
+      DB_NAME: ${DB_NAME:-kernel}
+      MODULE: ${KERNEL_SUPERUSER_MODULE:-}
+    volumes:
+      - ../../../module:/module:ro,z
+    entrypoint: ["sh", "-c"]
+    command:
+      - 'for m in $$MODULE; do psql -v ON_ERROR_STOP=1 -h db -U postgres -d "$$DB_NAME" -f "/module/$$m/sql/superuser.sql" || exit 1; done; touch /tmp/fertig; exec sleep infinity'
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/fertig"]
+      interval: 2s
+      timeout: 2s
+      retries: 150
+
   kernel:
     build:
       context: ../../..
@@ -30,8 +61,11 @@ services:
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
+      db-erweiterungen: { condition: service_healthy }
     volumes:
+      # `medien {}` ohne Pfad legt unter daten/ ab; Kunden mit speicher.pfad "clients/<slug>/daten/medien" (U-app) unter ihrem Ordner
       - mediendata:/repo/daten
+      - kundendata:/repo/${CLIENT}/daten
     environment:
       KERNEL_MIGRATOR_URL: postgres://mylib_migrator:${KERNEL_MIGRATOR_PW}@db:5432/${DB_NAME:-kernel}
       KERNEL_MODUL_URL: postgres://db:5432/${DB_NAME:-kernel}
@@ -65,3 +99,4 @@ services:
 volumes:
   dbdata:
   mediendata:
+  kundendata:

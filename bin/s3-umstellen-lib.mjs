@@ -87,6 +87,8 @@ export function tenantAusSite(site, client, { webPort = 8080 } = {}) {
     theme: {
       tokens,
       dunkel: dunkel.tokens,
+      // S3 `theme.default: dark` = Standard-Look nachts; der Kernel kennt ihn seit U-s4 (`theme.standardLook`), Besucher wechseln über data-look
+      ...(site.theme.default === "dark" ? { standardLook: "dunkel" } : {}),
       schriften: schriften.map((s) => ({ familie: s.familie, datei: `/fonts/${s.datei}`, gewicht: s.gewicht })),
     },
     module: {
@@ -153,7 +155,6 @@ export function ausgelassenAusSite(site) {
   aus.push("theme.arch: Spitzbogen-Maske auf „Über mich“ (photo ist null)");
   aus.push("theme.ornament (moon), theme.placeholder (yarn): Mondsichel und Garnknäuel");
   aus.push("theme.fonts.brand (pirata-one): Markenschrift nur im Logo-Schriftzug (Logo ist ein SVG)");
-  aus.push("theme.default (dark): Standard-Look; folgt dem Gerät, bis `theme.standardLook` (U-s4) im Kernel ist");
   aus.push("locale.default, texts.en: Seiten nur deutsch");
   aus.push("legal.taxNumber: keine UID, kommt nicht auf die Rechnung; Impressum nennt sie");
   aus.push("legal.smallBusiness: rechnungen kennt keinen Hinweis „keine USt“ (RECHTLICH OFFEN)");

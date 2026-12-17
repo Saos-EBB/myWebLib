@@ -40,6 +40,21 @@ describe("tenantAusSite: S3-Steckbrief → Kernel-Format", () => {
     assert.throws(() => tenantAusSite({ ...site, theme: { ...site.theme, fonts: { sans: "unbekannt" } } }, client), /Tabelle/);
     assert.throws(() => tenantAusSite({ ...site, legal: { ...site.legal, shipsTo: "Mond" } }, client), /Land/);
   });
+  test("Standard-Look (U-app): theme.default dark → standardLook dunkel, sonst kein Feld; kein Hinweis „folgt dem Gerät“ mehr", () => {
+    assert.equal(site.theme.default, "dark");
+    assert.equal(tenantAusSite(site, client).theme.standardLook, "dunkel");
+    assert.equal("standardLook" in tenantAusSite({ ...site, theme: { ...site.theme, default: "light" } }, client).theme, false);
+    assert.doesNotMatch(ausgelassenAusSite(site).join("\n"), /folgt dem Gerät|theme\.default/);
+  });
+  test("tenant.json von maschenwerk: standardLook dunkel; Kernel-Theme: :root dunkel, data-look hell hell", async () => {
+    const tenant = lies("tenant.json");
+    assert.equal(tenant.theme.standardLook, "dunkel");
+    const k = (await import(join(wurzel, "packages/kernel/dist/index.js"))).default;
+    const css = k.baueTheme(tenant.theme).css;
+    assert.match(css, /:root,:root\[data-look="dunkel"\]\{[^}]*--bg:#0b0e13/);
+    assert.match(css, /:root\[data-look="hell"\]\{[^}]*--bg:#f3ebe0/);
+    assert.doesNotMatch(css, /prefers-color-scheme/);
+  });
   test("nicht abbildbare Angaben stehen in ausgelassen (Tokens, Texte, Design)", () => {
     const aus = ausgelassenAusSite(site).join("\n");
     for (const n of ["surface-container-high", "error-container", "tint-rose", "mondnacht.css", "theme.frame", "theme.arch", "pirata-one", "texts.en", "shop.pbIntro", "legal.smallBusiness"]) assert.match(aus, new RegExp(n), n);

@@ -11,7 +11,7 @@ import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { manifeste } from "./kernel-module.mjs";
 import { ERWARTET, legeAltDbAn, TEST_SCHLUESSEL, verschluessele } from "./umzug-s4/demo-alt.mjs";
-import { berichtText, entschluesseleMail, umzug } from "./umzug-s4/lib.mjs";
+import { berichtText, entschluesseleMail, rechtstexteAusMarke, umzug } from "./umzug-s4/lib.mjs";
 
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -64,6 +64,29 @@ describe("Teil A: Kunden-Konfiguration", () => {
       for (const d of ["logo.svg", "favicon.png"]) assert.ok(readFileSync(join(wurzel, "clients", slug, d)).length > 0);
     });
   }
+
+  for (const slug of Object.keys(MODULE)) {
+    test(`${slug} (U-app): auslieferung app, Rechtstexte als Entwurf aus der Marke, Dateien = Ausgabe von rechtstexteAusMarke`, () => {
+      const neu = lies(`clients/${slug}/tenant.json`);
+      assert.equal(neu.auslieferung, "app");
+      assert.equal("inhalte" in neu.module, false);
+      const soll = rechtstexteAusMarke(neu.marke);
+      for (const art of ["impressum", "datenschutz"]) {
+        assert.deepEqual(lies(`clients/${slug}/rechtstexte/${art}.json`), soll[art], art);
+        const r = kernel.NeuerRechtstext.safeParse(soll[art]);
+        assert.ok(r.success, JSON.stringify(r.error?.issues));
+        assert.match(soll[art].inhalt, /Entwurf/);
+        assert.match(soll[art].inhalt, /nicht rechtlich geprüft/);
+      }
+      for (const wert of [neu.marke.rechtlicherName, neu.marke.adresse, neu.marke.email]) assert.ok(soll.impressum.inhalt.includes(wert), wert);
+    });
+  }
+
+  test("rechtstexteAusMarke erfindet nichts: fehlt ein Feld der Marke, steht ein Platzhalter, kein Wert", () => {
+    const r = rechtstexteAusMarke({ name: "X" });
+    assert.match(r.impressum.inhalt, /\[ausfüllen\]/);
+    assert.ok(kernel.NeuerRechtstext.safeParse(r.impressum).success);
+  });
 
   test("smoke-matrix.sh nimmt beide auf: Schlüssel module vorhanden", () => {
     for (const slug of Object.keys(MODULE)) assert.ok("module" in lies(`clients/${slug}/tenant.json`));

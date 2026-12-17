@@ -1,7 +1,9 @@
 # Gemeinsame Teile der Caddyfiles (import /etc/caddy/sicher.caddy). Header aus skeletons/s2-product/nginx.static.conf.
 (sicher) {
 	encode zstd gzip
-	request_body {
+	# 1 MB für alles außer den Uploads (/api/medien, /api/upload/*): deren Grenze setzt Caddyfile.kernel (verschachtelte Grenzen gelten beide, die kleinere gewinnt)
+	@klein not path /api/medien /api/upload/*
+	request_body @klein {
 		max_size 1MB
 	}
 	root * /srv

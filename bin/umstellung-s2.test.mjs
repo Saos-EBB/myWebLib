@@ -141,7 +141,7 @@ describe("Struktur (Test 16): die drei Kunden und die App brauchen nichts aus sk
     }
   });
   test("Export, App und Mandanten-Code im Repo: kein Pfad nach skeletons/ im Code (nur in Kommentaren als Herkunft)", () => {
-    for (const f of ["bin/kernel-export.mjs", "bin/s2-umstellen-lib.mjs", "bin/s2-umstellen.mjs", "packages/web/src/app.tsx", "packages/web/src/konto.tsx", "packages/web/src/buehne/buehne.ts", "packages/web/src/buehne/studio.ts"]) {
+    for (const f of ["bin/kernel-export.mjs", "bin/s2-umstellen-lib.mjs", "bin/s2-umstellen.mjs", "packages/web/src/app.tsx", "packages/web/src/konto-seiten.tsx", "packages/web/src/buehne/buehne.ts", "packages/web/src/buehne/studio.ts"]) {
       assert.doesNotMatch(ohneKommentare(readFileSync(join(wurzel, f), "utf8")), /skeletons\//, f);
     }
   });

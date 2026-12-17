@@ -123,13 +123,13 @@ Module: beide `konto, profil, medien, benachrichtigungen, moderation, support, c
 
 ## Was fehlt
 
-- ~~Keine echte Frontend-App, keine Login-Seite~~ (seit U-s2): `packages/web/src/app.tsx` (`starteApp`) und `konto.tsx` (`/konto/anmelden`). `bin/kernel-export.mjs` erzeugt bei `auslieferung: "kernel"` die App-Hülle `app.html`, Caddy liefert sie für `/bestellung/*`, `/konto/*`, `/zahlung/*`, `/reklamation*`, `/bewertungen/*`, `/admin*`. Die Demo unter `packages/web/demo` bleibt ein Beispiel.
+- ~~Keine echte Frontend-App, keine Login-Seite~~ (seit U-s2): `packages/web/src/app.tsx` (`starteApp`, der einzige App-Einstieg) und `konto-seiten.tsx` (`/konto/anmelden`). `bin/kernel-export.mjs` erzeugt bei `auslieferung: "kernel"` die App-Hülle `app.html`, bei `auslieferung: "app"` (ohne `inhalte`, z. B. Community) ist die Hülle auch `index.html` und `404.html` (U-app). Welche Pfade Caddy an die Hülle gibt, schreibt `--caddy <datei>` aus den aktiven Modulen mit `ui.seiten` (`/konto`, `/admin`, `/<modul>`, bei `app` auch `/`). Die Demo unter `packages/web/demo` bleibt ein Beispiel.
 - ~~Kein Compose/Caddy für den Kernel~~ (seit U-s1 vorhanden): `packages/betrieb/kernel/` (Compose, Caddy, Dockerfile), `kernel-start.mjs --host 0.0.0.0` im Container, CLI `mylib up|smoke|deploy|admin <slug>` für Kunden mit `tenant.json` (`module`). Noch ohne SPA-App, ohne DB-Sicherung und ohne Rechtstexte in der DB.
 - **Passwort ändern oder zurücksetzen, Zwei-Faktor- und Passkey-Verwaltung** haben keine Seite (die API gibt es).
 - Eine Seite für den ersten Owner (`/setup`) gibt es nicht: `POST /api/konto/setup` mit dem Header `x-setup-token`.
 
 ## Kunden mit Kernel (U-s1)
-`node bin/mylib.mjs new <slug> --from pizzeria --port 8080`, `mylib check|up|smoke <slug>`; Static Export allein: `node bin/kernel-export.mjs --tenant <slug> --aus <ordner> [--url https://…]`. Ablauf in `AGENTS.md` (Abschnitt Kernel).
+`node bin/mylib.mjs new <slug> --from pizzeria --port 8080`, `mylib check|up|smoke <slug>`; Export allein: `node bin/kernel-export.mjs --tenant <slug> --aus <ordner> [--url https://…] [--caddy <datei>]`. Ablauf in `AGENTS.md` (Abschnitt Kernel).
 
 ## S2-Kunden auf dem Kernel (U-s2)
 halde, kern und zirbn sind Kernel-Kunden: `clients/<slug>/tenant.json` (Module, Theme, Rahmen), `inhalte/start.json`, `rechtstexte/*.json`, `scene.ts` (3D-Szene, Kunden-Code), `package.json` (Schriften, three). Katalog (Produkte, Optionen, Varianten, Pfand) liegt in der DB: `node bin/s2-umstellen.mjs daten <slug> --url <url> --steuersatz <n>` überträgt ihn aus `client.json` (nur Migration, idempotent); danach pflegt die Inhaberin ihn unter `/admin/katalog`. Ohne Steuersätze (Saos) bleibt die Kasse „nicht eingerichtet“. Lokal ohne Docker: `bin/s2-browser.mjs` (Kernel, Export, Browser, siehe Dateikopf).

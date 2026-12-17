@@ -122,11 +122,14 @@ try {
     const r = await seite.goto(`${web}${pfad}`);
     assert.equal(r.status(), 200, pfad);
     await dunkel.goto(`${web}${pfad}`);
+    // U-app: Standard-Look ist dunkel (theme.standardLook), auch auf einem hellen Gerät; hell nur über data-look="hell" am <html>
+    assert.equal(await farbe(seite), "rgb(11, 14, 19)", `${pfad}: Standard-Look dunkel auch bei hellem Gerät`);
+    await seite.evaluate(() => { document.documentElement.dataset.look = "hell"; });
     await bild(seite, `${name}-hell`); await bild(dunkel, `${name}-dunkel`);
     const [h, dk] = [await farbe(seite), await farbe(dunkel)];
     assert.notEqual(h, dk, `${pfad}: hell und dunkel unterscheiden sich`);
   }
-  assert.equal(await farbe(seite), "rgb(243, 235, 224)", "hell: Pergament #f3ebe0");
+  assert.equal(await farbe(seite), "rgb(243, 235, 224)", "hell (data-look): Pergament #f3ebe0");
   assert.equal(await farbe(dunkel), "rgb(11, 14, 19)", "dunkel: Nachtschwarz #0b0e13");
   await seite.goto(`${web}/`);
   await seite.getByRole("heading", { name: site.texts.de["shop.heroTitle"] }).waitFor();
