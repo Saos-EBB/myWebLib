@@ -2,7 +2,7 @@
 
 Bibliothek für Kundenseiten, Shops und Webapps: ein kleiner **Kernel** mit **Modulen** (je Kunde per `tenant.json` gewählt) und ein Frontend-Baukasten. Ziel ist, dass jeder Beispielkunde nur noch aus Kernel + Modulen läuft und die alten Skelette gelöscht werden ([Ziel](plan/ziel-kernel.md)).
 
-Stand 2026-12-17, nach Welle 5b: 35 Module, alle `live` und gemessen; maschenwerk mit Kleinunternehmer-Hinweis, Versandarten ohne Preis und Reklamationsfrist ab Versand (U-s3b). Alle 9 Beispielkunden laufen auf dem Kernel und mit `mylib check|up|smoke`, in drei Auslieferungen (`tenant.json → auslieferung`): `statisch` (S1: werkraum, pizzeria, verdealbero), `kernel` (S2: halde, kern, zirbn; S3: maschenwerk), `app` (S4: kiez, campus-match). Offen: das Löschen der Skelette (U-loeschen). Werte in [`katalog.json`](../katalog.json).
+Stand 2026-12-17, nach Welle 5c: 35 Module, alle `live` und gemessen; maschenwerk mit Kleinunternehmer-Hinweis, Versandarten ohne Preis und Reklamationsfrist ab Versand (U-s3b). Alle 9 Beispielkunden laufen auf dem Kernel und mit `mylib check|up|smoke`, in drei Auslieferungen (`tenant.json → auslieferung`): `statisch` (S1: werkraum, pizzeria, verdealbero), `kernel` (S2: halde, kern, zirbn; S3: maschenwerk), `app` (S4: kiez, campus-match). Offen: das Löschen der Skelette (U-loeschen, Welle 5c: [PR #205](https://github.com/Saos-EBB/myWebLib/pull/205) offen, noch nicht gemergt). Werte in [`katalog.json`](../katalog.json).
 
 ## Loslegen
 
