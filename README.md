@@ -65,4 +65,4 @@ Ohne Docker entwickeln: siehe [skeletons/s2-product/AGENTS.md](skeletons/s2-prod
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) bei Push und PR auf `main`: Typen, Tests, S2-Build je S1- und S2-Kunde, S2-Smoke (`halde` mit Postgres), S3 Jest/Typen/Lint.
+GitHub Actions (`.github/workflows/ci.yml`) bei Push und PR auf `main`, Job `lib`: Test-DB aus `packages/betrieb/kernel/postgres.Containerfile`, Typen, Tests, Lizenzen, Export jedes `clients/*/tenant.json` (`bin/ci-kunden.sh`), Smoke-Matrix ohne und mit DB; dazu `audit`. Die CI läuft zurzeit nicht (Actions-Abrechnung), dieselben Befehle laufen lokal; Details in [AGENTS.md](AGENTS.md#prüfen).

@@ -2,7 +2,7 @@
 
 Bibliothek für Kundenseiten, Shops und Webapps: ein kleiner **Kernel** mit **Modulen** (je Kunde per `tenant.json` gewählt) und ein Frontend-Baukasten. Ziel ist, dass jeder Beispielkunde nur noch aus Kernel + Modulen läuft und die alten Skelette gelöscht werden ([Ziel](plan/ziel-kernel.md)).
 
-Stand 2026-12-16, nach Welle 4b: 35 Module, alle `live` und gemessen. Alle 9 Beispielkunden laufen auf dem Kernel (S1: werkraum, pizzeria, verdealbero; S2: halde, kern, zirbn; S3: maschenwerk; S4: kiez, campus-match). Offen: das Löschen der Skelette (U-loeschen). Werte in [`katalog.json`](../katalog.json).
+Stand 2026-12-17, nach Welle 5a: 35 Module, alle `live` und gemessen. Alle 9 Beispielkunden laufen auf dem Kernel und mit `mylib check|up|smoke`, in drei Auslieferungen (`tenant.json → auslieferung`): `statisch` (S1: werkraum, pizzeria, verdealbero), `kernel` (S2: halde, kern, zirbn; S3: maschenwerk), `app` (S4: kiez, campus-match). Offen: das Löschen der Skelette (U-loeschen). Werte in [`katalog.json`](../katalog.json).
 
 ## Loslegen
 
@@ -14,18 +14,19 @@ npm run katalog               # baut packages/ und module/, schreibt katalog.jso
 # Kernel ohne Postgres probestarten (prüft Config, zeigt Module):
 NODE_ENV=development KERNEL_ALTCHA_SCHLUESSEL=$(openssl rand -hex 32) node bin/kernel-start.mjs --tenant docs/kernel/beispiele/halde.json --ohne-db
 KERNEL_TEST_PG=postgres://… npm run messen   # Hardwarebedarf je Modul + Katalog, nur gegen eine Test-Postgres
-node bin/mylib.mjs check pizzeria && node bin/mylib.mjs up pizzeria && node bin/mylib.mjs smoke pizzeria   # Kernel-Kunde mit Static Export
+node bin/mylib.mjs check kiez && node bin/mylib.mjs up kiez && node bin/mylib.mjs admin kiez <mail> && node bin/mylib.mjs smoke kiez   # Kunde im Stack (podman: MYLIB_DOCKER=podman)
+bin/ci-kunden.sh              # Export jedes clients/*/tenant.json, wie die CI
 ```
 
-Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). Kunden anlegen und prüfen: [AGENTS.md](../AGENTS.md). Alte Skelett-Stacks (bis U-loeschen): [einstieg.md](einstieg.md).
+Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). Kunden anlegen und prüfen: [AGENTS.md](../AGENTS.md#neuer-kunde-immer-aus-einer-kernel-vorlage). Alte Skelett-Stacks (bis U-loeschen): [einstieg.md](einstieg.md).
 
 ## Aufbau
 
 | Teil | Was | Link |
 |---|---|---|
 | `packages/kernel` | Lädt Module, migriert ihre Schemas, HTTP, Konto, DSGVO, Events/Queue, Mail, Theme, Smoke. | [AGENTS](../packages/kernel/AGENTS.md), [Vertrag](kernel/manifest.md) |
-| `packages/web` | Frontend für alle Mandanten: Router, Atome, Block-Registry, Layouts, Static Export (U-s1), App für Kernel-Kunden `app/` (U-s4). | [AGENTS](../packages/web/AGENTS.md), [f02](kernel/frontend/f02-baukasten.md) |
-| `packages/core`, `payment`, `mail`, `betrieb` | Steckbrief-Schema; Stripe/Testkasse; alte Mails (abgelöst); Backup, Monitoring, Updates, Compose/Caddy für Kernel-Kunden (`betrieb/kernel`). | [core](../packages/core/AGENTS.md), [betrieb](../packages/betrieb/AGENTS.md) |
+| `packages/web` | Frontend für alle Mandanten: Router, Atome, Block-Registry, Layouts, Static Export, ein App-Einstieg `starteApp` mit Konto-Seiten (`app/` ist nur noch Dev-Hülle). | [AGENTS](../packages/web/AGENTS.md), [f02](kernel/frontend/f02-baukasten.md) |
+| `packages/core`, `payment`, `mail`, `betrieb` | Steckbrief-Schema; Stripe/Testkasse; alte Mails (abgelöst); Backup, Monitoring, Updates, Compose/Caddy und Postgres-Image für Kernel-Kunden (`betrieb/kernel`). | [core](../packages/core/AGENTS.md), [betrieb](../packages/betrieb/AGENTS.md) |
 | Module: Seiten | inhalte, medien, upload, virenscan, web-kit, studio, suche | [Specs](kernel/module/) |
 | Module: Kontakt | kontakt, newsletter, support, benachrichtigungen, chat, mail-eingang (Postfach per IMAP lesen, einstufen, Antwort nur nach Freigabe) | [mail-eingang](kernel/module/mail-eingang.md) |
 | Module: Geld | zahlung, rechnungen, guthaben, mitglieder, belege | [Specs](kernel/module/) |
@@ -34,8 +35,8 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). K
 | Module: Community | profil, moderation, board, matching, orgs, orte, spiele | [Specs](kernel/module/) |
 | Module: KI | llm, wissen, automation (Einstufen über den llm-Port, mit Feedback-Schleife); belege nutzt ebenfalls ein lokales Modell | [wissen](kernel/module/wissen.md), [automation](kernel/module/automation.md) |
 | `skeletons/` | Alte Stacks S2, S3 Shop, S4 Community; kein Beispielkunde braucht sie mehr, gelöscht wird mit U-loeschen. | [u04](kernel/umstellung/u04-s1-aufraeumen.md) |
-| `clients/` | 9 Beispielkunden, nur Daten: `tenant.json`, `inhalte/`, `rechtstexte/`; alte Dateien (`client.json`, `site.json`, …) bleiben bis Saos' Ja. | [Regeln](../AGENTS.md) |
-| `bin/` | `mylib.mjs` (leitet Kernel-Kunden an `mylib-kernel.mjs`), `kernel-start.mjs`, `kernel-export.mjs`, Umzüge `s2-umstellen.mjs`/`s3-umstellen.mjs`/`umzug-s4.mjs`, `messen*.mjs`, `katalog.mjs`, Backup-/Update-Skripte. | [starten](starten.md) |
+| `clients/` | 9 Beispielkunden, nur Daten: `tenant.json` (mit `auslieferung`), `inhalte/`, `rechtstexte/`; alte Dateien (`client.json`, `site.json`, …) bleiben bis Saos' Ja. | [Regeln](../AGENTS.md) |
+| `bin/` | `mylib.mjs` (leitet Kernel-Kunden an `mylib-kernel.mjs`), `kernel-start.mjs`, `kernel-export.mjs` (auch `--caddy`), `ci-kunden.sh`, `smoke-matrix.sh`, Umzüge `s2-umstellen.mjs`/`s3-umstellen.mjs`/`umzug-s4.mjs`, `messen*.mjs`, `katalog.mjs`, Backup-/Update-Skripte. | [starten](starten.md) |
 | `webLab/` | Wissen und Helfer zum Kopieren in Seiten (Checkliste, Design, Rechtstexte, Smoke), keine Abhängigkeit. | [README](../webLab/README.md) |
 
 ## ⚠ Besonderheiten
@@ -51,13 +52,16 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). K
 - **reklamation nimmt keine Fälle an, solange `fristTage` `null` ist** (409 `nicht_eingerichtet`), und der Bestell-Link (`bestellung.linkTage`) muss mindestens so lange gelten. → [reklamation](../module/reklamation/AGENTS.md)
 - **mail-eingang:** der Smoke öffnet das Postfach, ohne erreichbaren IMAP-Server ist er rot (im Messlauf 503); Antworten gehen von `KERNEL_MAIL_VON`, ohne Threading. → [N-mail-eingang](plan/status/N-mail-eingang.md), [Messung](plan/messung.md)
 - **Saos-Werte bleiben `null`** (Preise, Schwellen, Fristen, Bankformate), nie erfinden. → [Entscheidungen](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
-- **CI läuft nicht** (Actions-Abrechnung): geprüft wird lokal, Beleg im PR. → [Ziel](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16)
-- **`mylib check|up|smoke` kennt nur Kunden mit Static Export** (Modul `inhalte`); kiez und campus-match brechen dort ab und starten von Hand mit `kernel-start` + `packages/web/app`. → [U-s4](plan/status/U-s4.md#offen), [starten](starten.md#s4-kunden-kiez-und-campus-match-auf-dem-kernel-u-s4)
-- **Zwei App-Einstiege in `packages/web`:** `starteApp` (U-s2) und `app/` (U-s4), `/konto/anmelden` gibt es zweimal; Zusammenführen ist offen. → [U-s4](plan/status/U-s4.md#offen)
+- **CI läuft nicht** (Actions-Abrechnung): geprüft wird lokal mit denselben Befehlen (Job `lib`), Beleg im PR. → [Ziel](plan/ziel-kernel.md#entscheidungen-saos-2026-12-16), [Prüfen](../AGENTS.md#prüfen)
+- **`auslieferung: "app"` verbietet `inhalte`** (kein Mischbetrieb); Seiten mit `inhalte` → `kernel`. Die Caddy-Pfade der App schreibt der Export aus den aktiven Modulen (`--caddy`), keine feste Liste. → [U-app](plan/status/U-app.md)
+- **PostGIS nur im DB-Image von Kunden mit `orte`:** `mylib` setzt `DB_ZIEL=postgis` und `KERNEL_SUPERUSER_MODULE` aus der `tenant.json`, nicht in der `.env`. → [betrieb](../packages/betrieb/AGENTS.md)
+- **Upload-Grenze in Caddy:** 1 MB je Request, nur `/api/medien` und `/api/upload/*` bis 100 MB. → [betrieb](../packages/betrieb/AGENTS.md)
+- **`mylib up` baut je Kunde das ganze Repo-Image neu** (~10 min nach Änderungen in `packages/`/`module/`); darum baut die CI den Stack nicht, er ist lokale Abnahme. → [U-app](plan/status/U-app.md#offen--blocker)
+- **Rechtstexte von kiez und campus-match sind Entwürfe** (RECHTLICH OFFEN); der Smoke erlaubt 404 für `/dsgvo/agb`, solange keine AGB in der DB stehen. → [U-app](plan/status/U-app.md#offen--blocker)
 - **S2-Kasse bleibt `nicht_eingerichtet` (409),** bis Saos Steuersätze und Versandarten setzt; `s2-umstellen.mjs daten` überspringt den Katalog ohne `--steuersatz`. → [U-s2](plan/status/U-s2.md#offen--blocker), [starten](starten.md#s2-kunden-auf-dem-kernel-u-s2)
 - **maschenwerk (Kleinunternehmer):** rechnungen druckt USt je Satz und kennt keinen Hinweis „keine USt“, Steuersätze sind `null`; rechtlich offen. → [U-s3](plan/status/U-s3.md#offen--blocker)
 - **Die Rechnung entsteht asynchron nach „bezahlt“**: wer sie prüft, lädt neu, bis der Rechnungs-Link da ist (Browser-Abnahme). → [U-s3](plan/status/U-s3.md#abnahme-lokal)
-- **`client.json` der umgestellten Kunden bleibt liegen,** bis Saos das Löschen freigibt; die alte CI-Schleife baut daraus weiter das S2-Skelett, den Static Export baut CI nicht. → [U-s1](plan/status/U-s1.md#offen)
+- **`client.json` der umgestellten Kunden bleibt liegen,** bis Saos das Löschen freigibt (`packages/core`-Tests lesen sie); die CI exportiert stattdessen jede `tenant.json`. → [U-s1](plan/status/U-s1.md#offen)
 - **podman:** `MYLIB_DOCKER=podman` (die CLI setzt dann `BUILDAH_FORMAT=docker`, sonst fehlt das HEALTHCHECK). → [U-s1](plan/status/U-s1.md)
 - **`packages/mail` ist abgelöst:** neue Module nutzen `ctx.mail`. → [mail](../packages/mail/AGENTS.md)
 - **Lizenzen:** nur MIT, Apache-2.0, BSD, ISC; Copyleft nur nach Rückfrage. → [Regeln](../AGENTS.md#grundregeln)
