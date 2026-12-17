@@ -175,7 +175,7 @@ export default defineModul({
   zweck: "Fragen über eigene Dokumente: Texte und PDFs, Vektor- plus Volltextsuche, Antwort eines lokalen Modells mit Quellen.",
   status: "live",
   bedarf: {
-    ramMb: 13, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64",
+    ramMb: 14, cpuKerne: 0.1, diskMb: 1, gpu: false, gemessenAm: "2026-12-17", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64",
     modelle: [
       { modell: "bge-m3", ramMb: null, vramMb: null, gemessenAm: null, messMaschine: null },
       { modell: "qwen2.5vl:7b", ramMb: null, vramMb: null, gemessenAm: null, messMaschine: null },
