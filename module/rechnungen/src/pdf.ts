@@ -32,6 +32,8 @@ export interface PdfDaten {
   readonly steuerCent: number;
   readonly bruttoCent: number;
   readonly waehrung: string;
+  /** Kleinunternehmer (U-s3b): Hinweistext statt Umsatzsteuer; ohne Spalte USt und ohne Netto-/USt-Zeilen. */
+  readonly steuerhinweis?: string;
 }
 
 export function betrag(cent: number, waehrung: string): string {
@@ -63,19 +65,32 @@ export function rechnungPdf(d: PdfDaten, opt: { komprimieren?: boolean } = {}): 
   if (d.art === "rechnung") doc.text(`Zahlbar bis: ${datumDe(d.faellig)}`);
   doc.moveDown();
 
-  // Tabelle: Bezeichnung | Menge | Einzelpreis | USt | Gesamt
-  const spalten = [links, links + breite * 0.5, links + breite * 0.6, links + breite * 0.77, links + breite * 0.85];
+  // Tabelle: Bezeichnung | Menge | Einzelpreis | USt | Gesamt (Kleinunternehmer: ohne USt)
+  const ku = !!d.steuerhinweis;
+  const spalten = ku
+    ? [links, links + breite * 0.55, links + breite * 0.68, links + breite * 0.84]
+    : [links, links + breite * 0.5, links + breite * 0.6, links + breite * 0.77, links + breite * 0.85];
   const zeile = (werte: string[], fett = false) => {
     const y = doc.y;
     doc.font(fett ? "Helvetica-Bold" : "Helvetica");
     werte.forEach((w, i) => {
-      const x = spalten[i];
-      const bis = i + 1 < spalten.length ? spalten[i + 1] - 6 : links + breite;
+      const x = spalten[i]!;
+      const bis = i + 1 < spalten.length ? spalten[i + 1]! - 6 : links + breite;
       doc.text(w, x, y, { width: bis - x, align: i === 0 ? "left" : "right" });
     });
     doc.x = links;
     doc.moveDown(0.3);
   };
+  if (ku) {
+    zeile(["Bezeichnung", "Menge", "Einzelpreis", "Gesamt"], true);
+    for (const p of d.positionen) zeile([p.bezeichnung, String(p.menge), betrag(p.einzelBruttoCent, d.waehrung), betrag(p.bruttoCent, d.waehrung)]);
+    doc.moveDown();
+    zeile(["Gesamtbetrag", "", "", betrag(d.bruttoCent, d.waehrung)], true);
+    doc.moveDown();
+    doc.font("Helvetica").fontSize(9).text(d.steuerhinweis!, links, doc.y, { width: breite });
+    doc.end();
+    return fertig;
+  }
   zeile(["Bezeichnung", "Menge", "Einzelpreis", "USt", "Gesamt"], true);
   for (const p of d.positionen) {
     zeile([p.bezeichnung, String(p.menge), betrag(p.einzelBruttoCent, d.waehrung), `${p.steuersatz} %`, betrag(p.bruttoCent, d.waehrung)]);

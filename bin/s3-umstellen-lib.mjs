@@ -59,6 +59,15 @@ export const navigationAusSite = () => [
   { label: "Warenkorb", pfad: "/bestellung/warenkorb" },
 ];
 
+/** Text von Saos (2026-12-16/17) für Kleinunternehmer in Deutschland, § 19 UStG. Für andere Länder nennt Saos den Text, bis dahin keiner. */
+export const KLEINUNTERNEHMER_DE = "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.";
+/** Deutsche Anschrift = fünfstellige PLZ vor dem Ort (AT hat vier Stellen). */
+const deutscheAnschrift = (adresse) => /(?:^|[\s,])\d{5}\s+\S/.test(adresse);
+/** Hinweistext für Kleinunternehmer (`legal.smallBusiness`) in Deutschland, sonst `null`. */
+export function kleinunternehmerHinweis(legal) {
+  return legal.smallBusiness === true && deutscheAnschrift(legal.address ?? "") ? KLEINUNTERNEHMER_DE : null;
+}
+
 /** tenant.json im Kernel-Format. `webPort` für die lokale Basis-URL, der Betrieb setzt die echte Domain. */
 export function tenantAusSite(site, client, { webPort = 8080 } = {}) {
   const legal = site.legal;
@@ -75,6 +84,8 @@ export function tenantAusSite(site, client, { webPort = 8080 } = {}) {
   const land = LAENDER[(legal.shipsTo ?? "Deutschland").toLowerCase()];
   if (!land) throw new Error(`legal.shipsTo '${legal.shipsTo}': Land nicht in der Tabelle (bin/s3-umstellen-lib.mjs)`);
   const basisUrl = `http://localhost:${webPort}`;
+  const ku = kleinunternehmerHinweis(legal);
+  const kuFeld = ku ? { kleinunternehmerHinweis: ku } : {};
   const texte = site.texts?.de ?? {};
   const logo = "/logo.svg";
   const navigation = navigationAusSite();
@@ -107,6 +118,7 @@ export function tenantAusSite(site, client, { webPort = 8080 } = {}) {
       katalog: {
         waehrung: "EUR",
         steuersaetze: null,
+        ...kuFeld,
         bestandswarnungAb: null,
         produktseite: {
           warenkorbPfad: "/bestellung/warenkorb",
@@ -126,10 +138,12 @@ export function tenantAusSite(site, client, { webPort = 8080 } = {}) {
         lieferlaender: [land],
         inhaberMail: legal.email,
         basisUrl,
+        ...kuFeld,
       },
       zahlung: { anbieter: "fake", waehrung: "EUR" },
       rechnungen: {
         firma: { name: legal.name, adresse: zeilenText(legal.address), email: legal.email },
+        ...kuFeld,
         lieferschein: {
           ...(site.documents?.thanks ? { schlusssatz: site.documents.thanks } : {}),
           ...(site.documents?.packingNote ? { hinweis: site.documents.packingNote } : {}),
@@ -157,7 +171,7 @@ export function ausgelassenAusSite(site) {
   aus.push("theme.fonts.brand (pirata-one): Markenschrift nur im Logo-Schriftzug (Logo ist ein SVG)");
   aus.push("locale.default, texts.en: Seiten nur deutsch");
   aus.push("legal.taxNumber: keine UID, kommt nicht auf die Rechnung; Impressum nennt sie");
-  aus.push("legal.smallBusiness: rechnungen kennt keinen Hinweis „keine USt“ (RECHTLICH OFFEN)");
+  if (site.legal.smallBusiness === true && !kleinunternehmerHinweis(site.legal)) aus.push("legal.smallBusiness: Kleinunternehmer-Hinweis für dieses Land nicht bekannt (Saos)");
   const genutzt = new Set(["nav.footerMade", "shop.landingEyebrow", "shop.landingTagline", "shop.landingCredit", "shop.heroEyebrow", "shop.heroTitle", "shop.heroText",
     "shop.reqMessagePlaceholder", "legal.agbProductTitle", "legal.agbProductText", "legal.withdrawalExample"]);
   const rest = Object.keys(site.texts?.de ?? {}).filter((k) => !genutzt.has(k));
@@ -397,9 +411,10 @@ const gleichJson = (a, b) => JSON.stringify(kanon(a)) === JSON.stringify(kanon(b
  * `api(methode, pfad, body?)` → { status, json }.
  * `steuersaetze`: die Sätze des Mandanten (tenant.json, Saos); `null` = Katalog wird übersprungen („Steuersätze fehlen (Saos)“).
  * `steuersatz`: fester Satz für alle Produkte (Saos) oder `"quelle"` = der alte Satz je Produkt. Ein Satz außerhalb von `steuersaetze` überspringt das Produkt.
+ * `kleinunternehmer` (tenant.json hat `kleinunternehmerHinweis`): keine Steuersätze nötig, jedes Produkt bekommt Satz 0.
  * Gibt eine Bilanz ohne Personendaten zurück, wirft nur bei unerwarteten Antworten.
  */
-export async function uebertrage({ alt, seiten, rechtstexte }, api, { steuersaetze = null, steuersatz = null, log = () => {} } = {}) {
+export async function uebertrage({ alt, seiten, rechtstexte }, api, { steuersaetze = null, steuersatz = null, kleinunternehmer = false, log = () => {} } = {}) {
   const bilanz = { katalog: "uebersprungen", produkte: 0, varianten: 0, rabatte: 0, seiten: 0, rechtstexte: 0, uebersprungen: [] };
   class NichtEingerichtet extends Error {}
   const erwarte = (r, ok, was) => {
@@ -411,7 +426,7 @@ export async function uebertrage({ alt, seiten, rechtstexte }, api, { steuersaet
   // Katalog
   if (!alt) {
     log("Keine Quelldatenbank angegeben: Katalog und Rabattcodes werden übersprungen");
-  } else if (!steuersaetze || steuersatz === null) {
+  } else if (!kleinunternehmer && (!steuersaetze || steuersatz === null)) {
     log(`Steuersätze fehlen (Saos): Katalog wird übersprungen${steuersaetze ? " (--steuersatz oder --steuersatz-aus-quelle angeben)" : ""}`);
   } else try {
     bilanz.katalog = "geschrieben";
@@ -419,8 +434,8 @@ export async function uebertrage({ alt, seiten, rechtstexte }, api, { steuersaet
     bilanz.uebersprungen.push(...k.uebersprungen);
     for (const { produkt, varianten, altSatz } of k.produkte) {
       const sku = produkt.sku;
-      const satz = steuersatz === "quelle" ? altSatz : steuersatz;
-      if (!steuersaetze.includes(satz)) { bilanz.uebersprungen.push(`${sku}: Steuersatz ${satz} steht nicht in katalog.steuersaetze (Saos)`); continue; }
+      const satz = kleinunternehmer ? 0 : steuersatz === "quelle" ? altSatz : steuersatz;
+      if (!kleinunternehmer && !steuersaetze.includes(satz)) { bilanz.uebersprungen.push(`${sku}: Steuersatz ${satz} steht nicht in katalog.steuersaetze (Saos)`); continue; }
       const gesucht = erwarte(await api("GET", `/api/katalog/admin/produkte?q=${encodeURIComponent(sku)}&limit=50`), [200], `Produkt ${sku} suchen`);
       const hit = gesucht.json.produkte.find((x) => x.sku === sku);
       const body = { ...produkt, steuersatz: satz, optionen: [], pfandCent: null };

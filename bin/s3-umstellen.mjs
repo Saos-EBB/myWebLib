@@ -7,6 +7,7 @@
 //       überträgt Katalog (Produkte, Varianten, Fertigungszeit), Rabattcodes, Seiten und Rechtstexte über die öffentlichen APIs. Idempotent.
 //       Die alte Datenbank wird nur gelesen (READ ONLY). Owner-Anmeldung: ADMIN_EMAIL und ADMIN_PASSWORD aus der Umgebung oder clients/<slug>/.env.
 // Steuersätze sind ein Saos-Wert: ohne tenant.json → module.katalog.steuersaetze und --steuersatz wird der Katalog übersprungen
+// (Kleinunternehmer mit `kleinunternehmerHinweis` in der tenant.json braucht keine: Satz 0)
 // („Steuersätze fehlen (Saos)“), alles andere läuft. --tenant liest die Steuersätze aus einer anderen Datei (nur für Abnahme-Läufe mit Testwerten). site.json, about.json und client.json bleiben liegen (Quelle; Löschen erst mit U-loeschen).
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -52,7 +53,8 @@ if (cmd === "dateien") {
     if (!existsSync(ziel) || opt.ueberschreiben) { copyFileSync(join(ordner, datei), ziel); console.log(`kopiert: ${slug}/public/${datei}`); }
   }
   console.log(`nicht übernommen:\n- ${ausgelassenAusSite(site).join("\n- ")}`);
-  console.log("Saos-Werte (bleiben null): katalog.steuersaetze, Steuersatz je Produkt, bestellung.versandarten, linkTage, verfallStunden, nachfassStunden, reklamation.fristTage");
+  console.log("Saos-Werte (bleiben null): katalog.steuersaetze (nicht nötig bei Kleinunternehmer), Steuersatz je Produkt, bestellung.versandarten, linkTage, verfallStunden, nachfassStunden, reklamation.fristTage");
+  console.log("Von Hand nach der Umstellung gesetzt (Entscheidung Saos 2026-12-16/17, steht NICHT in site.json): bestellung.versandarten (normal, express) und reklamation.fristAb. `dateien --ueberschreiben` setzt sie zurück, danach neu eintragen.");
 } else {
   if (!opt.url) { console.error("--url fehlt"); process.exit(2); }
   const env = { ...process.env };
@@ -80,7 +82,10 @@ if (cmd === "dateien") {
     await c.connect();
     try { alt = await leseAlt(c); } finally { await c.end(); }
   }
-  const steuersaetze = (opt.tenant ? JSON.parse(readFileSync(opt.tenant, "utf8")) : lies("tenant.json")).module?.katalog?.steuersaetze ?? null;
-  const b = await uebertrage({ alt, seiten, rechtstexte }, api, { steuersaetze, steuersatz, log: (t) => console.log(t) });
+  const mandant = (opt.tenant ? JSON.parse(readFileSync(opt.tenant, "utf8")) : lies("tenant.json")).module?.katalog ?? {};
+  const steuersaetze = mandant.steuersaetze ?? null;
+  const kleinunternehmer = !!mandant.kleinunternehmerHinweis;
+  if (kleinunternehmer && steuersatz !== null && steuersatz !== "quelle" && steuersatz !== 0) { console.error("--steuersatz: Kleinunternehmer (kleinunternehmerHinweis in der tenant.json) kennt nur Satz 0"); process.exit(2); }
+  const b = await uebertrage({ alt, seiten, rechtstexte }, api, { steuersaetze, steuersatz, kleinunternehmer, log: (t) => console.log(t) });
   console.log(JSON.stringify(b));
 }

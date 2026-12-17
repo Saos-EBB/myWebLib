@@ -1,7 +1,8 @@
 // U-s3: S3-Kunde maschenwerk läuft nur aus Kernel + Modulen (echte Module, zahlung fake).
 // 1. Datenschritt (bin/s3-umstellen-lib.mjs) gegen eine Kopie der Demo-Daten des alten Shops (Fixture bin/s3-umstellen/fixtures, eigene DB):
 //    Quelle bleibt unverändert, zweiter Lauf schreibt nichts, ohne Steuersätze (Saos) läuft der Rest.
-// 2. Kauf-Durchlauf mit den Testwerten NUR HIER (Steuersätze, Versandart, Frist): Produktseite mit Formular → Kasse mit Rabattcode → Testkasse →
+//    maschenwerk ist Kleinunternehmer (U-s3b): keine Steuersätze nötig, Produkte mit Satz 0, Rechnung ohne USt mit Hinweis.
+// 2. Kauf-Durchlauf mit den Testwerten NUR HIER (Versandpreis, linkTage, Frist): Produktseite mit Formular → Kasse mit Rabattcode → Testkasse →
 //    bezahlt → Rechnung Σ = gesamt, Lieferschein mit Schlusssatz, Inhaber-Mail → versendet → Reklamation → Erstattung → Bewertung → Freigabe.
 // 3. Mit der echten tenant.json (Saos-Werte null): Kasse und Reklamation 409 nicht_eingerichtet, Seiten und Smoke grün.
 // Braucht KERNEL_TEST_PG und gebaute Module (npm run build -w module).
@@ -34,12 +35,13 @@ const json = { "content-type": "application/json" };
 const DB = "s3_durchlauf_maschenwerk";
 const ALT = "s3_alt_fixture";
 
-/** Testwerte, kein Kundenwert: nur in diesem Test gesetzt, damit Kasse und Reklamation laufen. */
+const HINWEIS = "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.";
+
+/** Testwerte, kein Kundenwert: nur in diesem Test gesetzt, damit Kasse und Reklamation laufen. Steuersätze gibt es nicht (Kleinunternehmer). */
 function mitTestwerten(tenant) {
   const t = structuredClone(tenant);
-  t.module.katalog = { ...t.module.katalog, steuersaetze: [19] };
-  t.module.bestellung = { ...t.module.bestellung, versandarten: [{ id: "standard", name: "Versand", preisCent: 490, steuersatz: 19 }], linkTage: 30, rate: { checkoutMax: 1000, leseMax: 1000 } };
-  t.module.reklamation = { fristTage: 30, rate: { schreibenMax: 1000, leseMax: 1000 } };
+  t.module.bestellung = { ...t.module.bestellung, versandarten: [{ id: "standard", name: "Versand", preisCent: 490 }, { id: "express", name: "Express", preisCent: null }], linkTage: 30, rate: { checkoutMax: 1000, leseMax: 1000 } };
+  t.module.reklamation = { fristTage: 30, fristAb: "versand", rate: { schreibenMax: 1000, leseMax: 1000 } };
   t.module.konto = { hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 };
   return t;
 }
@@ -129,15 +131,15 @@ describe("S3-Kunde maschenwerk auf dem Kernel", { skip }, () => {
     assert.equal((await sql("SELECT count(*)::int AS n FROM katalog.produkte"))[0].n, 0);
   });
 
-  test("Datenschritt: 10 Produkte, 9 Varianten, Preise, Bestand und Fertigungszeit gleich; Rabattcode; zweiter Lauf ändert nichts; Quelle unverändert", async () => {
+  test("Datenschritt (Kleinunternehmer, ohne Steuersätze): 10 Produkte, 9 Varianten, Preise, Bestand und Fertigungszeit gleich, Satz 0; Rabattcode; zweiter Lauf ändert nichts; Quelle unverändert", async () => {
     const vorher = await sumAlt();
     const alt = await liesAlt();
-    const b1 = await uebertrage({ ...daten(), alt }, admApi, { steuersaetze: [19], steuersatz: "quelle" });
+    const b1 = await uebertrage({ ...daten(), alt }, admApi, { steuersaetze: null, steuersatz: null, kleinunternehmer: true });
     assert.deepEqual([b1.katalog, b1.produkte, b1.varianten, b1.rabatte, b1.seiten, b1.rechtstexte], ["geschrieben", 10, 9, 0, 0, 0], JSON.stringify(b1));
     const neu = await sql("SELECT sku, slug, preis_cent, bestand, aktiv, fertigung_tage, steuersatz::float8 AS satz FROM katalog.produkte ORDER BY sku");
     for (const p of alt.produkte) {
       const n = neu.find((x) => x.sku === p.sku);
-      assert.deepEqual([n.preis_cent, n.bestand, n.aktiv, n.satz, n.fertigung_tage], [p.price_cents, p.stock, p.active, p.vat_rate, p.stock === null ? p.production_days : null], p.sku);
+      assert.deepEqual([n.preis_cent, n.bestand, n.aktiv, n.satz, n.fertigung_tage], [p.price_cents, p.stock, p.active, 0, p.stock === null ? p.production_days : null], p.sku);
     }
     assert.deepEqual(neu.filter((x) => x.fertigung_tage).map((x) => [x.sku, x.fertigung_tage]), [["ACC-BUCKET", 7], ["CARD-HAFER", 28], ["TASCHE-MARKT", 5], ["TOP-SONNE", 14]]);
     const vs = await sql("SELECT p.sku, v.label, v.aufpreis_cent, v.bestand FROM katalog.varianten v JOIN katalog.produkte p ON p.id = v.produkt_id ORDER BY p.sku, v.position");
@@ -147,18 +149,18 @@ describe("S3-Kunde maschenwerk auf dem Kernel", { skip }, () => {
 
     const stand = (await sql("SELECT count(*)::int AS n, max(geaendert) AS g FROM katalog.produkte"))[0];
     const audit = (await sql("SELECT count(*)::int AS n FROM kernel.audit"))[0].n;
-    const b2 = await uebertrage({ ...daten(), alt: await liesAlt() }, admApi, { steuersaetze: [19], steuersatz: "quelle" });
+    const b2 = await uebertrage({ ...daten(), alt: await liesAlt() }, admApi, { steuersaetze: null, steuersatz: null, kleinunternehmer: true });
     assert.deepEqual([b2.produkte, b2.varianten, b2.rabatte, b2.seiten, b2.rechtstexte], [0, 0, 0, 0, 0], `zweiter Lauf ändert nichts: ${JSON.stringify(b2)}`);
     assert.deepEqual((await sql("SELECT count(*)::int AS n, max(geaendert) AS g FROM katalog.produkte"))[0], stand);
     assert.equal((await sql("SELECT count(*)::int AS n FROM kernel.audit"))[0].n, audit, "auch kein Audit-Eintrag");
     assert.equal(await sumAlt(), vorher, "Quelle unverändert (Prüfsumme)");
     // eine Änderung in der Quelle kommt beim nächsten Lauf an (Preis), sonst nichts
     await admin("UPDATE shop_products SET price_cents = 6100 WHERE sku = 'TOP-SONNE'", ALT);
-    const b3 = await uebertrage({ ...daten(), alt: await liesAlt() }, admApi, { steuersaetze: [19], steuersatz: "quelle" });
+    const b3 = await uebertrage({ ...daten(), alt: await liesAlt() }, admApi, { steuersaetze: null, steuersatz: null, kleinunternehmer: true });
     assert.deepEqual([b3.produkte, b3.varianten], [1, 0]);
     assert.equal((await sql("SELECT preis_cent FROM katalog.produkte WHERE sku = 'TOP-SONNE'"))[0].preis_cent, 6100);
     await admin("UPDATE shop_products SET price_cents = 6900 WHERE sku = 'TOP-SONNE'", ALT);
-    await uebertrage({ ...daten(), alt: await liesAlt() }, admApi, { steuersaetze: [19], steuersatz: "quelle" });
+    await uebertrage({ ...daten(), alt: await liesAlt() }, admApi, { steuersaetze: null, steuersatz: null, kleinunternehmer: true });
   });
 
   test("Kauf-Durchlauf: Produktseite mit Formular → Kasse mit Rabattcode → Testkasse → bezahlt → Rechnung, Lieferschein, Inhaber-Mail → versendet", async () => {
@@ -188,6 +190,12 @@ describe("S3-Kunde maschenwerk auf dem Kernel", { skip }, () => {
     await warte(async () => (await sql(`SELECT count(*)::int AS n FROM rechnungen.rechnungen WHERE quelle = 'bestellung' AND quelle_id = '${j.id}'`))[0].n === 1);
     const re = (await sql(`SELECT id, brutto_cent FROM rechnungen.rechnungen WHERE quelle = 'bestellung' AND quelle_id = '${j.id}'`))[0];
     assert.equal(re.brutto_cent, vor.gesamtCent, "Σ Rechnung = gesamt");
+    const reZ = (await sql(`SELECT steuer_cent, netto_cent, steuerhinweis FROM rechnungen.rechnungen WHERE id = '${re.id}'`))[0];
+    assert.deepEqual([reZ.steuer_cent, reZ.netto_cent, reZ.steuerhinweis], [0, vor.gesamtCent, HINWEIS], "keine Umsatzsteuer, Hinweis gespeichert");
+    const pdf = await fetch(`${url}/api/rechnungen/${re.id}/pdf`, { headers: { cookie } });
+    const pdfInhalt = pdfText(Buffer.from(await pdf.arrayBuffer()));
+    assert.ok(pdfInhalt.includes(HINWEIS) && pdfInhalt.includes("Gesamtbetrag"), "PDF mit Hinweis");
+    assert.ok(!pdfInhalt.replace("UStG", "").includes("USt") && !pdfInhalt.includes("Netto"), "PDF ohne USt-Zeilen");
     // Verwaltung der Rechnungen: Liste mit Filter nach Quelle, PDF und Lieferschein mit Schlusssatz und Hinweis
     const liste = await admApi("GET", `/api/rechnungen?quelle=bestellung&quelleId=${j.id}`);
     assert.deepEqual(liste.json.rechnungen.map((x) => x.id), [re.id]);
@@ -202,6 +210,10 @@ describe("S3-Kunde maschenwerk auf dem Kernel", { skip }, () => {
     assert.equal(inhaber.length, 1, "genau eine Inhaber-Mail");
     assert.match(inhaber[0].text, new RegExp(`/admin/bestellung/${j.id}`));
     assert.ok(trocken.gesendet.some((m) => m.an === "anna@example.at" && /Rechnung/.test(m.betreff)), "Rechnung per Mail");
+    const annaMails = trocken.gesendet.filter((m) => m.an === "anna@example.at");
+    assert.ok(annaMails.length >= 3, "Bestell-, Zahlungs- und Rechnungsmail");
+    for (const m of annaMails) assert.ok(m.text.includes(HINWEIS), `Hinweis in Mail ${m.betreff}`);
+    assert.ok(!inhaber[0].text.includes("§ 19"), "Inhaber-Mail ohne Hinweis");
     assert.equal((await sql("SELECT genutzt::int AS n FROM (SELECT count(*) AS genutzt FROM bestellung.bestellungen WHERE rabattcode_id IS NOT NULL) x"))[0].n, 1);
     assert.equal((await admApi("POST", `/api/bestellung/${j.id}/versendet`, { sendungsnummer: "DE-1" })).status, 200);
     assert.equal((await sql(`SELECT status AS s FROM bestellung.bestellungen WHERE id = '${j.id}'`))[0].s, "versendet");
@@ -270,13 +282,19 @@ describe("S3-Kunde maschenwerk auf dem Kernel", { skip }, () => {
     hostRoh = kernel.erstelleHost({ router: kRoh.router, altcha: kRoh.altcha, log: () => {}, authentifiziere: kRoh.authentifiziere });
     urlRoh = `http://127.0.0.1:${(await hostRoh.starten(0)).port}`;
     assert.equal(original.module.katalog.steuersaetze, null);
-    assert.equal(original.module.bestellung.versandarten, null);
     assert.equal(original.module.reklamation.fristTage, null);
+    assert.deepEqual(original.module.bestellung.versandarten.map((v) => [v.id, v.preisCent]), [["normal", null], ["express", null]]);
+    assert.equal(original.module.reklamation.fristAb, "versand");
     assert.equal((await api(urlRoh, "/api/inhalte/seiten/start")).status, 200);
     const { produktId } = durchlauf;
-    const r = await api(urlRoh, "/api/bestellung/vorschau", "POST", { positionen: [{ produktId, variantenId: null, menge: 1 }] });
-    assert.equal(r.status, 409);
-    assert.equal((await r.json()).fehler.details.grund, "nicht_eingerichtet");
+    for (const body of [{ positionen: [{ produktId, variantenId: null, menge: 1 }] }, { positionen: [{ produktId, variantenId: null, menge: 1 }], versandart: "normal" }]) {
+      const r = await api(urlRoh, "/api/bestellung/vorschau", "POST", body);
+      assert.equal(r.status, 409);
+      assert.equal((await r.json()).fehler.details.grund, "nicht_eingerichtet");
+    }
+    const neu = await fetch(`${urlRoh}/api/katalog/produkte`, { method: "POST", headers: { cookie, ...json }, body: JSON.stringify({ sku: "KU-TEST", titel: "Probe", kategorie: "probe", preisCent: 1000 }) });
+    assert.equal(neu.status, 201, "Katalog schreiben geht ohne Steuersätze (Kleinunternehmer)");
+    assert.equal((await neu.json()).steuersatz, 0);
     const rk = await api(urlRoh, "/api/reklamation", "POST", { token: durchlauf.token, grund: "beschaedigt", beschreibung: "Die Naht hat sich gelöst." });
     assert.equal(rk.status, 409);
     assert.equal((await rk.json()).fehler.details.grund, "nicht_eingerichtet");

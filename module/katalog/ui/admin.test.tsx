@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Api } from "@mylib/web";
-import { admin, alsBetrag, ImportFehlerListe, ImportSeite, ListeSeite, ProduktSeite, zuCent, type Produkt } from "./admin";
+import { admin, alsBetrag, ImportFehlerListe, ImportSeite, ListeSeite, ProduktSeite, steuersatzAusFeld, zuCent, type Produkt } from "./admin";
 
 const api = (() => Promise.reject(new Error("kein Netz im Test"))) as unknown as Api;
 const eintrag = { id: "p1", slug: "tasse", titel: "Tasse <b>", kategorie: "tassen", preisCent: 1250, waehrung: "EUR", aktiv: true, bestand: null, sku: "T-1" };
@@ -64,5 +64,21 @@ describe("katalog: Admin-Seiten", () => {
     assert.match(fertig, /Importiert: 2 neu/);
     assert.doesNotMatch(fertig, />Übernehmen</);
     assert.doesNotMatch(renderToStaticMarkup(<ImportSeite />), />Übernehmen</);
+  });
+});
+
+describe("katalog: Steuersatz-Feld (U-s3b, Kleinunternehmer)", () => {
+  test("leeres Feld sendet keinen Satz, sonst die Zahl, Unsinn ist NaN", () => {
+    assert.equal(steuersatzAusFeld(""), undefined);
+    assert.equal(steuersatzAusFeld("  "), undefined);
+    assert.equal(steuersatzAusFeld("19"), 19);
+    assert.equal(steuersatzAusFeld("7,5"), 7.5);
+    assert.ok(Number.isNaN(steuersatzAusFeld("abc")));
+  });
+  test("Formular: Steuersatz nicht Pflicht, Hinweis auf Kleinunternehmer", () => {
+    const h = renderToStaticMarkup(<ProduktSeite params={{ id: "neu" }} api={api} />);
+    assert.match(h, /Steuersatz in %/);
+    assert.match(h, /Kleinunternehmer/);
+    assert.doesNotMatch(h, /<input[^>]*required[^>]*inputMode="decimal"[^>]*steuersatz|steuersatz[^>]*required/i);
   });
 });

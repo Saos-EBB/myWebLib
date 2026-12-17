@@ -19,7 +19,7 @@ export interface SeitenRahmen {
   readonly verweise?: readonly { readonly text: string; readonly pfad: string }[] | undefined;
   readonly rahmen?: { readonly name: string; readonly logo?: string | undefined; readonly navigation: readonly { readonly label: string; readonly pfad: string }[]; readonly fusszeile?: string | undefined; readonly fusslinks?: readonly { readonly label: string; readonly pfad: string }[] | undefined } | undefined;
 }
-export interface SeitenOptionen { readonly sprache: string; readonly waehrung: string | null; readonly t: Beschriftung; readonly seite?: SeitenRahmen | null | undefined }
+export interface SeitenOptionen { readonly sprache: string; readonly waehrung: string | null; readonly t: Beschriftung; readonly seite?: SeitenRahmen | null | undefined; /** Kleinunternehmer (U-s3b): Text statt „inkl. x % USt.“. */ readonly kleinunternehmerHinweis?: string | undefined }
 
 export function preisText(cent: number, o: Pick<SeitenOptionen, "sprache" | "waehrung">): string {
   const n = cent / 100;
@@ -129,7 +129,7 @@ export function produktHtml(o: SeitenOptionen, p: ProduktSeite): string {
 <p class="katalog-kategorie">${esc(p.kategorie)}</p>
 ${bilder.length ? `<div class="katalog-bilder">${bilder.map((b) => `<img src="${esc(b)}" alt="${esc(p.titel)}" decoding="async">`).join("")}</div>` : ""}
 <p class="katalog-preis">${esc(preis)}</p>
-${p.fertigungTage ? `<p class="katalog-fertigung">${esc(t("fertigung", { tage: p.fertigungTage }))}</p>\n` : ""}${p.pfandCent ? `<p class="katalog-pfand">${esc(t("pfand", { preis: preisText(p.pfandCent, o) }))}</p>\n` : ""}<p class="katalog-hinweis">${esc(t("steuer", { satz: String(p.steuersatz).replace(".", o.sprache === "de" ? "," : ".") }))}${p.lieferbar ? "" : ` · ${esc(t("nichtLieferbar"))}`}</p>
+${p.fertigungTage ? `<p class="katalog-fertigung">${esc(t("fertigung", { tage: p.fertigungTage }))}</p>\n` : ""}${p.pfandCent ? `<p class="katalog-pfand">${esc(t("pfand", { preis: preisText(p.pfandCent, o) }))}</p>\n` : ""}<p class="katalog-hinweis">${esc(o.kleinunternehmerHinweis || t("steuer", { satz: String(p.steuersatz).replace(".", o.sprache === "de" ? "," : ".") }))}${p.lieferbar ? "" : ` · ${esc(t("nichtLieferbar"))}`}</p>
 ${absaetze(p.beschreibung)}
 ${p.varianten.length ? `<h2>${esc(t("varianten"))}</h2>
 <ul class="katalog-varianten">${p.varianten.map((v) => `<li>${esc(v.label)}: ${esc(preisText(v.preisCent, o))}${v.lieferbar ? "" : ` (${esc(t("nichtLieferbar"))})`}</li>`).join("")}</ul>` : ""}

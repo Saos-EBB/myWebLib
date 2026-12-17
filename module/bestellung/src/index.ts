@@ -22,8 +22,10 @@ const STATUS = ["offen", "bezahlt", "versendet", "verfallen", "erstattet"] as co
 const Versandart = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]{0,30}$/, "a-z, 0-9 und -, mit Buchstabe am Anfang"),
   name: z.string().trim().min(1).max(60),
-  preisCent: z.number().int().min(0).max(100_000_00),
-  steuersatz: z.number().min(0).max(100).refine((s) => Math.round(s * 100) / 100 === s, "höchstens 2 Nachkommastellen"),
+  /** `null` = Preis noch nicht festgelegt (Wert des Betriebs): diese Versandart ist nicht bestellbar (409), die anderen schon. */
+  preisCent: z.number().int().min(0).max(100_000_00).nullable(),
+  /** Pflicht, außer die Kleinunternehmer-Option ist an (dann fehlt er oder ist 0); geprüft in `BestellungConfig`. */
+  steuersatz: z.number().min(0).max(100).refine((s) => Math.round(s * 100) / 100 === s, "höchstens 2 Nachkommastellen").optional(),
 }).strict();
 
 export const BestellungConfig = z.object({
@@ -39,6 +41,11 @@ export const BestellungConfig = z.object({
   nachfassStunden: z.number().int().min(1).max(87_600).nullable().default(null),
   /** Umsatzsteuersatz des Pfands in %. `null`/fehlt = nicht eingerichtet: ein Warenkorb mit Pfand wird dann mit 409 abgelehnt (RECHTLICH OFFEN, nur der Steuerberater legt ihn fest). */
   pfandSteuersatz: z.number().min(0).max(100).refine((s) => Math.round(s * 100) / 100 === s, "höchstens 2 Nachkommastellen").nullable().optional(),
+  /**
+   * Kleinunternehmerregelung (z. B. § 19 UStG): Text gesetzt = keine Umsatzsteuer; Ware, Versand und Pfand werden mit Satz 0 gespeichert,
+   * `pfandSteuersatz` und die Steuersätze der Versandarten sind nicht nötig. Der Text steht in den Kundenmails. Fehlt oder leer = Option aus.
+   */
+  kleinunternehmerHinweis: z.string().trim().max(300).optional(),
   /** Länder (ISO 3166-1 Alpha-2), in die geliefert wird. `null`/fehlt = keine Einschränkung, kein Feld an der Kasse. */
   lieferlaender: z.array(z.string().regex(/^[A-Z]{2}$/, "zwei Großbuchstaben")).min(1).max(50).refine((a) => new Set(a).size === a.length, "Land doppelt").nullable().optional(),
   /** Bei bezahlter Bestellung geht eine Mail mit Link in die Verwaltung an diese Adresse. */
@@ -51,6 +58,11 @@ export const BestellungConfig = z.object({
   if (c.nachfassStunden !== null && c.verfallStunden !== null && c.nachfassStunden >= c.verfallStunden) {
     ctx.addIssue({ code: "custom", path: ["nachfassStunden"], message: "muss kleiner als verfallStunden sein" });
   }
+  (c.versandarten ?? []).forEach((v, i) => {
+    if (c.kleinunternehmerHinweis ? v.steuersatz !== undefined && v.steuersatz !== 0 : v.steuersatz === undefined) {
+      ctx.addIssue({ code: "custom", path: ["versandarten", i, "steuersatz"], message: c.kleinunternehmerHinweis ? "Kleinunternehmer: steuersatz weglassen oder 0" : "steuersatz fehlt (nur bei Kleinunternehmer entbehrlich)" });
+    }
+  });
 });
 export type BestellungConfig = z.output<typeof BestellungConfig>;
 type Ctx = ModulKontext<BestellungConfig>;
@@ -93,6 +105,14 @@ function eingerichtet(ctx: Ctx): { versandarten: NonNullable<BestellungConfig["v
   return { versandarten, linkTage };
 }
 
+const kleinunternehmer = (ctx: Ctx): string | undefined => ctx.config.kleinunternehmerHinweis || undefined;
+
+/** Eine Versandart mit Preis, sonst 409: ohne Preis (Wert des Betriebs) ist sie noch nicht bestellbar. */
+function versandMitPreis(ctx: Ctx, v: { id: string; name: string; preisCent: number | null; steuersatz?: number | undefined }): { id: string; name: string; preisCent: number; steuersatz: number } {
+  if (v.preisCent === null) throw new HttpFehler("konflikt", "Bestellung nicht eingerichtet: für diese Versandart fehlt der Preis", { grund: "nicht_eingerichtet" });
+  return { id: v.id, name: v.name, preisCent: v.preisCent, steuersatz: kleinunternehmer(ctx) ? 0 : v.steuersatz ?? 0 };
+}
+
 const schluessel = (ctx: Ctx): string => ctx.secrets[SCHLUESSEL_ENV] ?? "";
 
 // ---------------------------------------------------------------- Ports
@@ -116,7 +136,7 @@ async function holePreise(ctx: Ctx, wuensche: readonly Wunsch[]): Promise<{ waeh
     const w = wuensche[i]!;
     if (p.preisCent < 1) throw new HttpFehler("konflikt", "Ein Artikel ist nicht mehr verfügbar", { grund: "nicht_verfuegbar", index: i });
     if (!p.lieferbar || (p.bestand !== null && p.bestand < w.menge)) throw new HttpFehler("konflikt", "Ein Artikel ist nicht in dieser Menge lieferbar", { grund: "nicht_lieferbar", index: i });
-    return { ...p, pfandCent: p.pfandCent ?? 0, menge: w.menge };
+    return { ...p, ...(kleinunternehmer(ctx) ? { steuersatz: 0 } : {}), pfandCent: p.pfandCent ?? 0, menge: w.menge };
   });
   return { waehrung: r.waehrung, positionen };
 }
@@ -124,6 +144,7 @@ async function holePreise(ctx: Ctx, wuensche: readonly Wunsch[]): Promise<{ waeh
 /** Hat der Warenkorb Pfand, braucht es den Steuersatz dafür (Wert des Steuerberaters). Gibt ihn zurück oder null ohne Pfand. */
 function pfandSatz(ctx: Ctx, positionen: readonly { pfandCent: number }[]): number | null {
   if (!positionen.some((p) => p.pfandCent > 0)) return null;
+  if (kleinunternehmer(ctx)) return 0;
   const satz = ctx.config.pfandSteuersatz;
   if (satz === null || satz === undefined) {
     throw new HttpFehler("konflikt", "Bestellung nicht eingerichtet: pfandSteuersatz fehlt in der Config", { grund: "nicht_eingerichtet" });
@@ -183,6 +204,8 @@ const MailDaten = z.object({
   gesamtCent: z.number().int(),
   waehrung: z.string().length(3),
   versandart: z.string().max(60),
+  /** Kleinunternehmer (U-s3b): Hinweis unter den Fakten; alte Outbox-Zeilen ohne das Feld bleiben gültig. */
+  steuerhinweis: z.string().max(300).optional(),
   sendungsnummer: z.string().max(100).nullable(),
   positionen: z.array(z.object({ titel: z.string(), menge: z.number().int(), summeCent: z.number().int() }).strict()),
   pfandCent: z.number().int().min(0).optional(),
@@ -210,7 +233,7 @@ async function sendeMail(ctx: Ctx, c: PoolClient, vorlage: Vorlage, b: BestellZe
   if (!b.email || !b.name) return;
   const daten: MailDaten = {
     bestellungId: b.id, name: b.name, link: absolut(ctx, linkPfad(ctx, b.id, b.erstellt)), gesamtCent: b.gesamt_cent, waehrung: b.waehrung,
-    versandart: b.versandart_name, sendungsnummer: b.sendungsnummer, ...(b.pfand_cent > 0 ? { pfandCent: b.pfand_cent } : {}),
+    versandart: b.versandart_name, sendungsnummer: b.sendungsnummer, ...(kleinunternehmer(ctx) ? { steuerhinweis: kleinunternehmer(ctx)! } : {}), ...(b.pfand_cent > 0 ? { pfandCent: b.pfand_cent } : {}),
     positionen: pos.map((p) => ({ titel: p.varianten_label ? `${p.titel} (${p.varianten_label})` : p.titel, menge: p.menge, summeCent: p.einzelpreis_cent * p.menge })),
   };
   await ctx.mail.senden(c, vorlage, b.email, daten, { schluessel: `${vorlage}-${b.id}` });
@@ -246,6 +269,7 @@ function mailVorlage(art: Vorlage) {
           inhalt: [
             b.absatz(ctx.text(`${art}Text`, { name: d.name })),
             b.fakten(zeilen),
+            ...(d.steuerhinweis ? [b.klein(d.steuerhinweis)] : []),
             ...linkBaustein(b, d.link, ctx.text(bezahlbar ? "linkBezahlen" : "linkAnsehen"), ctx.text("linkHinweis")),
           ],
         }),
@@ -563,7 +587,7 @@ const RABATT_SPALTEN = "id, code, prozent, betrag_cent, mindestwert_cent, max_nu
 
 export default defineModul({
   name: "bestellung",
-  version: "0.1.0",
+  version: "0.2.0",
   zweck: "Warenkorb, Checkout (Gast und Konto), Rabattcodes, Bestellstatus, Versand.",
   status: "live",
   // Noch nicht gemessen (null): `npm run messen` trägt die Werte ein, danach `npm run katalog`.
@@ -681,7 +705,7 @@ export default defineModul({
         const warenwert = k.positionen.reduce((a, p) => a + p.preisCent * p.menge, 0);
         const rabatt = await db(ctx).tx(null, (c) => rabattErgebnis(c, body.rabattcode, warenwert, false));
         pfandSatz(ctx, k.positionen);
-        const s = summenMitPfand(k.positionen, rabatt.rabattCent, versandart?.preisCent ?? 0);
+        const s = summenMitPfand(k.positionen, rabatt.rabattCent, versandart ? versandMitPreis(ctx, versandart).preisCent : 0);
         return {
           waehrung: k.waehrung,
           positionen: k.positionen.map((p) => ({
@@ -702,6 +726,7 @@ export default defineModul({
         if (!key) throw new HttpFehler("ungueltig", "Header Idempotency-Key fehlt oder ist ungültig (8 bis 100 Zeichen: A-Z a-z 0-9 _ -)");
         const versand = cfg.versandarten.find((v) => v.id === body.versandart);
         if (!versand) throw new HttpFehler("ungueltig", "Unbekannte Versandart");
+        const versandMitSatz = versandMitPreis(ctx, versand);
         const korb = pruefeKorb(body.positionen);
         const land = pruefeLand(ctx, body.land);
         const hash = sha256(JSON.stringify({
@@ -714,7 +739,7 @@ export default defineModul({
           const preise = await holePreise(ctx, korb);
           const pfandSteuersatz = pfandSatz(ctx, preise.positionen);
           try {
-            const a = await legeAn(ctx, nutzer?.id ?? null, key, hash, preise, body, versand, land, pfandSteuersatz);
+            const a = await legeAn(ctx, nutzer?.id ?? null, key, hash, preise, body, versandMitSatz, land, pfandSteuersatz);
             zeile = await finde(ctx, key);
             if (!zeile || zeile.id !== a.id) throw new Error("bestellung: angelegte Bestellung nicht lesbar");
           } catch (e) {

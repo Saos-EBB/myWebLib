@@ -51,7 +51,13 @@ export const KatalogConfig = z.object({
   /** Meldet `katalog.bestand_niedrig`, wenn der Bestand diesen Wert erreicht oder unterschreitet. null = nie. */
   bestandswarnungAb: z.number().int().min(0).nullable().default(null),
   produktseite: Produktseite.nullable().default(null),
-}).strict();
+  /**
+   * Kleinunternehmerregelung (U-s3b, z. B. § 19 UStG): Text gesetzt = keine Umsatzsteuer, jedes Produkt hat Satz 0, `steuersaetze` wird nicht gebraucht
+   * (leer lassen oder `[0]`). Der Text steht auf den Produktseiten. Leer (Standard) = Option aus.
+   */
+  kleinunternehmerHinweis: z.string().trim().max(300).default(""),
+}).strict().refine((c) => !c.kleinunternehmerHinweis || c.steuersaetze === null || (c.steuersaetze.length === 1 && c.steuersaetze[0] === 0),
+  { message: "Kleinunternehmer: steuersaetze leer lassen (oder [0])", path: ["steuersaetze"] });
 export type KatalogConfig = z.output<typeof KatalogConfig>;
 type Ctx = ModulKontext<KatalogConfig>;
 
@@ -85,7 +91,8 @@ const Basis = z.object({
   beschreibung: Text(0, 20_000, "beschreibung").default(""),
   kategorie: Kategorie,
   preisCent: Cent,
-  steuersatz: Satz,
+  /** Pflicht, außer die Kleinunternehmer-Option ist an (dann fehlt er oder ist 0); geprüft in `steuersatzFuer`. */
+  steuersatz: Satz.optional(),
 });
 /** Anlegen (POST) und eine CSV-Zeile: dasselbe Schema. */
 export const ProduktNeu = Basis.extend({ sku: Sku, slug: Slug.optional(), bestand: Bestand.nullable().default(null), aktiv: z.boolean().default(true) }).strict();
@@ -168,14 +175,21 @@ function db(ctx: Ctx) {
 
 function eingerichtet(ctx: Ctx): { waehrung: string; steuersaetze: number[] } {
   const { waehrung, steuersaetze } = ctx.config;
-  if (waehrung === null || steuersaetze === null) {
+  if (waehrung === null || (steuersaetze === null && !ctx.config.kleinunternehmerHinweis)) {
     throw new HttpFehler("konflikt", "Katalog nicht eingerichtet: waehrung und steuersaetze fehlen in der Config", { grund: "nicht_eingerichtet" });
   }
-  return { waehrung, steuersaetze };
+  return { waehrung, steuersaetze: ctx.config.kleinunternehmerHinweis ? [0] : steuersaetze! };
 }
 
-function steuerOk(ctx: Ctx, satz: number): void {
-  if (!eingerichtet(ctx).steuersaetze.includes(satz)) throw new HttpFehler("ungueltig", `steuersatz ${satz} steht nicht in der Config`);
+/** Der gültige Satz zum Speichern: Kleinunternehmer immer 0 (ein anderer → 400), sonst Pflicht und aus `steuersaetze`. */
+function steuersatzFuer(ctx: Ctx, satz: number | undefined): number {
+  const { steuersaetze } = eingerichtet(ctx);
+  if (satz === undefined) {
+    if (ctx.config.kleinunternehmerHinweis) return 0;
+    throw new HttpFehler("ungueltig", "steuersatz fehlt");
+  }
+  if (!steuersaetze.includes(satz)) throw new HttpFehler("ungueltig", `steuersatz ${satz} steht nicht in der Config`);
+  return satz;
 }
 
 /** Doppelte SKU/Slug/Label (Unique-Verletzung) → 409. Außerhalb der tx aufrufen: sie ist da schon zurückgerollt. */
@@ -276,7 +290,7 @@ async function detail(ctx: Ctx, c: PoolClient, wo: "slug" | "id", wert: string, 
   const kopf = listenEintrag(ctx, p, admin);
   return {
     ...kopf,
-    beschreibung: p.beschreibung, steuersatz: p.steuersatz, optionen: p.optionen, pfandCent: p.pfand_cent, fertigungTage: p.fertigung_tage,
+    beschreibung: p.beschreibung, steuersatz: ctx.config.kleinunternehmerHinweis ? 0 : p.steuersatz, optionen: p.optionen, pfandCent: p.pfand_cent, fertigungTage: p.fertigung_tage,
     ...(admin ? { geaendert: p.geaendert } : { sku: p.sku }),
     varianten: vs.map((v) => varianteAus(v, p.preis_cent, admin)),
     bilder: bs.map((b) => ({ id: b.medien_id, varianten: bildVon(b.medien_id, b.varianten)?.varianten ?? {}, ...(admin ? { wartet: b.wartet } : {}) })),
@@ -346,13 +360,14 @@ const BEKANNT = new Set<string>([...PFLICHT, ...OPTIONAL]);
 interface Zeile { zeile: number; w: z.output<typeof ProduktNeu> }
 
 /** Text → geprüfte Zeilen oder Fehlerliste mit Zeilennummern (Kopfzeile = 1). Liest nur, schreibt nichts. */
-export function pruefeCsv(text: string, steuersaetze: readonly number[]): { zeilen: Zeile[]; spalten: Spalte[]; fehler: CsvFehler[] } {
+export function pruefeCsv(text: string, steuersaetze: readonly number[], opt: { steuersatzPflicht?: boolean } = {}): { zeilen: Zeile[]; spalten: Spalte[]; fehler: CsvFehler[] } {
   const roh = leseCsv(text);
   const leer = { zeilen: [], spalten: [] as Spalte[] };
   if (roh.length === 0) return { ...leer, fehler: [{ zeile: 1, meldung: "Datei ist leer" }] };
   const kopf = roh[0]!.felder.map((h) => h.trim().toLowerCase());
   const vorhanden = kopf.filter((h) => h !== "");
-  const fehlt = PFLICHT.filter((s) => !vorhanden.includes(s));
+  const pflicht = opt.steuersatzPflicht === false ? PFLICHT.filter((s) => s !== "steuersatz") : PFLICHT;
+  const fehlt = pflicht.filter((s) => !vorhanden.includes(s));
   if (fehlt.length) return { ...leer, fehler: [{ zeile: 1, meldung: `Spalten fehlen: ${fehlt.join(", ")}` }] };
   const unbekannt = vorhanden.filter((h) => !BEKANNT.has(h));
   if (unbekannt.length) return { ...leer, fehler: [{ zeile: 1, meldung: `Unbekannte Spalten: ${unbekannt.join(", ")}` }] };
@@ -375,7 +390,8 @@ export function pruefeCsv(text: string, steuersaetze: readonly number[]): { zeil
     if (skuZeile) skus.set(skuZeile, zeile);
     const preis = preisZuCent(hol("preis"));
     if (preis === null) { melde(`Preis „${hol("preis")}“ ist keine eindeutige Zahl`); continue; }
-    const satz = prozent(hol("steuersatz"));
+    // Kleinunternehmer (Spalte nicht Pflicht): fehlende oder leere Spalte = Satz 0.
+    const satz = opt.steuersatzPflicht === false && hol("steuersatz") === "" ? 0 : prozent(hol("steuersatz"));
     if (satz === null) { melde(`Steuersatz „${hol("steuersatz")}“ ist keine Zahl`); continue; }
     const bestandRoh = spalten.includes("bestand") ? hol("bestand") : "";
     if (bestandRoh !== "" && !/^\d{1,8}$/.test(bestandRoh)) { melde(`Bestand „${bestandRoh}“ ist keine ganze Zahl`); continue; }
@@ -390,7 +406,7 @@ export function pruefeCsv(text: string, steuersaetze: readonly number[]): { zeil
       ...(aktiv !== undefined ? { aktiv } : {}),
     });
     if (!r.success) { melde(r.error.issues.map((i) => i.message).join("; ")); continue; }
-    if (!steuersaetze.includes(r.data.steuersatz)) { melde(`Steuersatz ${r.data.steuersatz} steht nicht in der Config`); continue; }
+    if (!steuersaetze.includes(r.data.steuersatz ?? 0)) { melde(`Steuersatz ${r.data.steuersatz} steht nicht in der Config`); continue; }
     const slug = r.data.slug ?? slugAus(r.data.sku);
     if (!slug) { melde("Aus der SKU lässt sich kein Slug bilden, Spalte slug füllen"); continue; }
     const slugZeile = slugs.get(slug);
@@ -403,7 +419,7 @@ export function pruefeCsv(text: string, steuersaetze: readonly number[]): { zeil
 
 async function importiere(ctx: Ctx, c: PoolClient, nutzerId: string, text: string, schreiben: boolean) {
   const { steuersaetze } = eingerichtet(ctx);
-  const p = pruefeCsv(text, steuersaetze);
+  const p = pruefeCsv(text, steuersaetze, { steuersatzPflicht: !ctx.config.kleinunternehmerHinweis });
   const fehler = [...p.fehler];
   if (!fehler.length) {
     // Slug darf nicht einem anderen Produkt (anderer SKU) gehören; Fehler mit Zeilennummer statt DB-Fehler.
@@ -434,7 +450,7 @@ async function importiere(ctx: Ctx, c: PoolClient, nutzerId: string, text: strin
       `INSERT INTO produkte (slug, sku, titel, beschreibung, kategorie, preis_cent, steuersatz, bestand, aktiv)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (sku) DO UPDATE SET ${setzen.join(", ")} RETURNING id`,
-      [w.slug, w.sku, w.titel, w.beschreibung, w.kategorie, w.preisCent, w.steuersatz, w.bestand, w.aktiv]);
+      [w.slug, w.sku, w.titel, w.beschreibung, w.kategorie, w.preisCent, w.steuersatz ?? 0, w.bestand, w.aktiv]);
     ids.push(rows[0]!.id);
   }
   for (const id of ids) await meldeProdukt(ctx, c, id);
@@ -494,7 +510,7 @@ const csp = (formular: boolean) => `default-src 'none'; img-src 'self'; style-sr
 const htmlKopf = (formular: boolean) => ({ ...HTML_KOPF, "Content-Security-Policy": csp(formular) });
 
 function seitenOptionen(ctx: Ctx): SeitenOptionen {
-  return { sprache: ctx.text("sprache"), waehrung: ctx.config.waehrung, t: (k, w) => ctx.text(k, w), seite: ctx.config.produktseite };
+  return { sprache: ctx.text("sprache"), waehrung: ctx.config.waehrung, t: (k, w) => ctx.text(k, w), seite: ctx.config.produktseite, kleinunternehmerHinweis: ctx.config.kleinunternehmerHinweis };
 }
 
 function routen(ctx: Ctx): Route<any, any>[] {
@@ -519,15 +535,14 @@ function routen(ctx: Ctx): Route<any, any>[] {
     {
       methode: "POST", pfad: "/api/katalog/produkte", recht: BEARBEITEN, body: ProduktAnlegen,
       handler: async ({ body, nutzer }) => {
-        eingerichtet(ctx);
-        steuerOk(ctx, body.steuersatz);
+        const steuersatz = steuersatzFuer(ctx, body.steuersatz);
         const slug = body.slug ?? slugAus(body.sku);
         if (!slug) throw new HttpFehler("ungueltig", "Aus der SKU lässt sich kein Slug bilden, slug angeben");
         const p = await mitKonflikt(() => db(ctx).tx(nutzer!.id, async (c) => {
           const { rows } = await c.query<{ id: string }>(
             `INSERT INTO produkte (slug, sku, titel, beschreibung, kategorie, preis_cent, steuersatz, bestand, aktiv, optionen, pfand_cent, fertigung_tage)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12) RETURNING id`,
-            [slug, body.sku, body.titel, body.beschreibung, body.kategorie, body.preisCent, body.steuersatz, body.bestand, body.aktiv, JSON.stringify(body.optionen), body.pfandCent, body.fertigungTage]);
+            [slug, body.sku, body.titel, body.beschreibung, body.kategorie, body.preisCent, steuersatz, body.bestand, body.aktiv, JSON.stringify(body.optionen), body.pfandCent, body.fertigungTage]);
           const id = rows[0]!.id;
           await fertigungPruefen(c, id);
           await ctx.audit.log(c, { aktion: "produkt_angelegt", ziel: id });
@@ -541,8 +556,7 @@ function routen(ctx: Ctx): Route<any, any>[] {
       methode: "PUT", pfad: "/api/katalog/produkte/:id", recht: BEARBEITEN, body: ProduktErsetzen,
       handler: async ({ params, body, nutzer }) => {
         const id = idAus(params);
-        eingerichtet(ctx);
-        steuerOk(ctx, body.steuersatz);
+        const steuersatz = steuersatzFuer(ctx, body.steuersatz);
         return mitKonflikt(() => db(ctx).tx(nutzer!.id, async (c) => {
           await sperre(c, id);
           if (body.optionen) {
@@ -555,7 +569,7 @@ function routen(ctx: Ctx): Route<any, any>[] {
                                  slug = COALESCE($9, slug), optionen = COALESCE($10::jsonb, optionen),
                                  pfand_cent = CASE WHEN $11::boolean THEN $12::integer ELSE pfand_cent END,
                                  fertigung_tage = CASE WHEN $13::boolean THEN $14::integer ELSE fertigung_tage END, geaendert = now() WHERE id = $1`,
-            [id, body.titel, body.beschreibung, body.kategorie, body.preisCent, body.steuersatz, body.bestand, body.aktiv, body.slug ?? null,
+            [id, body.titel, body.beschreibung, body.kategorie, body.preisCent, steuersatz, body.bestand, body.aktiv, body.slug ?? null,
               body.optionen ? JSON.stringify(body.optionen) : null, body.pfandCent !== undefined, body.pfandCent ?? null,
               body.fertigungTage !== undefined, body.fertigungTage ?? null]);
           if (!rowCount) throw new HttpFehler("nicht_gefunden", "Produkt nicht gefunden");
@@ -681,7 +695,7 @@ function routen(ctx: Ctx): Route<any, any>[] {
 
 export default defineModul({
   name: "katalog",
-  version: "0.1.0",
+  version: "0.2.0",
   zweck: "Produkte, Varianten, Bilder, Preise und CSV-Import.",
   status: "live",
   // Noch nicht gemessen (null): `npm run messen` trägt die Werte ein.
@@ -764,7 +778,7 @@ export default defineModul({
               const bestand = v ? v.bestand : p.bestand;
               return {
                 produktId: p.id, variantenId: v?.id ?? null, sku: v?.sku ?? p.sku, titel: p.titel, variantenLabel: v?.label ?? null,
-                preisCent: p.preis_cent + (v?.aufpreis_cent ?? 0), steuersatz: p.steuersatz, bestand, lieferbar: lieferbar(bestand), pfandCent: p.pfand_cent,
+                preisCent: p.preis_cent + (v?.aufpreis_cent ?? 0), steuersatz: ctx.config.kleinunternehmerHinweis ? 0 : p.steuersatz, bestand, lieferbar: lieferbar(bestand), pfandCent: p.pfand_cent,
               };
             }),
           };

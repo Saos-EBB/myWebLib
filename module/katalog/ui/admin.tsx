@@ -106,6 +106,11 @@ async function bildHochladen(datei: File): Promise<string> {
   return j.id;
 }
 
+/** Steuersatz-Feld: leer = nicht senden (Kleinunternehmer, der Server setzt 0), sonst die Zahl (NaN bei Unsinn). */
+export function steuersatzAusFeld(text: string): number | undefined {
+  return text.trim() === "" ? undefined : Number(text.replace(",", "."));
+}
+
 const LEER = { sku: "", titel: "", beschreibung: "", kategorie: "", preis: "", steuersatz: "", bestand: "", aktiv: true, pfand: "", fertigung: "", optionen: "" };
 
 export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<SeitenProps> & { api?: Api; start?: Produkt | null }) {
@@ -138,15 +143,15 @@ export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<Sei
     e.preventDefault();
     return ablauf(async () => {
       const cent = zuCent(f.preis);
-      const satz = Number(f.steuersatz.replace(",", "."));
+      const satz = steuersatzAusFeld(f.steuersatz);
       if (cent === null) throw new Error("Preis: Zahl wie 12,50 erwartet");
-      if (f.steuersatz.trim() === "" || !Number.isFinite(satz)) throw new Error("Steuersatz: Zahl erwartet");
+      if (satz !== undefined && !Number.isFinite(satz)) throw new Error("Steuersatz: Zahl erwartet");
       const bestand = f.bestand.trim() === "" ? null : Number(f.bestand);
       const pfandCent = f.pfand.trim() === "" ? null : zuCent(f.pfand);
       if (f.pfand.trim() !== "" && pfandCent === null) throw new Error("Pfand: Zahl wie 6,00 erwartet");
       const fertigungTage = f.fertigung.trim() === "" ? null : Number(f.fertigung);
       if (fertigungTage !== null && !Number.isInteger(fertigungTage)) throw new Error("Fertigungszeit: ganze Tage erwartet");
-      const basis = { titel: f.titel, beschreibung: f.beschreibung, kategorie: f.kategorie, preisCent: cent, steuersatz: satz, bestand, aktiv: f.aktiv, optionen: optionenAusText(f.optionen), pfandCent, fertigungTage };
+      const basis = { titel: f.titel, beschreibung: f.beschreibung, kategorie: f.kategorie, preisCent: cent, ...(satz === undefined ? {} : { steuersatz: satz }), bestand, aktiv: f.aktiv, optionen: optionenAusText(f.optionen), pfandCent, fertigungTage };
       uebernehmen(id === null
         ? await api<Produkt>("/api/katalog/produkte", { body: { ...basis, sku: f.sku } })
         : await api<Produkt>(`/api/katalog/produkte/${id}`, { methode: "PUT", body: basis }));
@@ -185,7 +190,7 @@ export function ProduktSeite({ params, api = erstelleApi(), start }: Partial<Sei
         </div>
         <Input label="Kategorie" required maxLength={40} {...feld("kategorie")} />
         <Input label="Preis (brutto)" required inputMode="decimal" {...feld("preis")} />
-        <Input label="Steuersatz in %" required inputMode="decimal" {...feld("steuersatz")} />
+        <Input label="Steuersatz in %" hinweis="leer lassen bei Kleinunternehmer" inputMode="decimal" {...feld("steuersatz")} />
         <Input label="Bestand" hinweis="leer = unbegrenzt" inputMode="numeric" {...feld("bestand")} />
         <Input label="Pfand je Stück" hinweis="leer = kein Pfand" inputMode="decimal" {...feld("pfand")} />
         <Input label="Fertigungszeit in Tagen" hinweis="leer = sofort lieferbar; nur bei unbegrenztem Bestand" inputMode="numeric" {...feld("fertigung")} />
@@ -290,7 +295,7 @@ export function ImportSeite({ start }: Partial<SeitenProps> & { start?: { ergebn
   return (
     <Card className="katalog-admin">
       <h1>CSV-Import</h1>
-      <p className="katalog-hinweis">Spalten: sku, titel, kategorie, preis, steuersatz; optional slug, beschreibung, bestand, aktiv. Trenner ; oder , aus der Kopfzeile, höchstens 2000 Zeilen. Vorhandene SKUs werden aktualisiert, nur die Spalten der Kopfzeile.</p>
+      <p className="katalog-hinweis">Spalten: sku, titel, kategorie, preis, steuersatz (Pflicht, außer bei Kleinunternehmer); optional slug, beschreibung, bestand, aktiv. Trenner ; oder , aus der Kopfzeile, höchstens 2000 Zeilen. Vorhandene SKUs werden aktualisiert, nur die Spalten der Kopfzeile.</p>
       <div className="mylib-feld">
         <label htmlFor="katalog-csv">CSV-Datei</label>
         <input id="katalog-csv" type="file" accept=".csv,text/csv,text/plain" onChange={(e) => { setDatei(e.target.files?.[0] ?? null); setErgebnis(undefined); setFehler(undefined); }} />

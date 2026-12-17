@@ -24,6 +24,12 @@ const NICHT_GEFUNDEN = "Nicht gefunden oder der Link ist abgelaufen";
 export const ReklamationConfig = z.object({
   /** Saos-/Mandantenwert (Reklamationsfrist in Tagen ab Versand, sonst ab Zahlung). `null` = nicht eingerichtet, Anlegen antwortet 409. */
   fristTage: z.number().int().min(1).max(3650).nullable().default(null),
+  /**
+   * Bezugspunkt der Frist (U-s3b). `versand_sonst_zahlung` (fehlt = dieser Wert): ab Versand, bis dahin ab Zahlung.
+   * `versand`: nur ab Versand; vor dem Versand gibt es kein Fristende (Reklamation möglich, `fristBis` null). „Ab Zustellung“ gibt es nicht:
+   * `bestellung` kennt keinen Zustell-Zeitpunkt.
+   */
+  fristAb: z.enum(["versand", "versand_sonst_zahlung"]).optional(),
   /** Drosselung je IP und Minute: `schreibenMax` für melden und antworten, `leseMax` für ansehen. */
   rate: z.object({ schreibenMax: z.number().int().min(1).max(10_000).default(10), leseMax: z.number().int().min(1).max(10_000).default(60) }).strict().prefault({}),
 }).strict();
@@ -70,9 +76,9 @@ const ladeViaToken = async (ctx: Ctx, token: string): Promise<Best> => {
   return b;
 };
 
-/** Beginn der Frist: Versand, sonst Zahlung (Gewährleistung ginge ab Übergabe, `bestellung` kennt nur diese beiden Zeitpunkte). */
-function fristEnde(b: Best, tage: number | null): Date | null {
-  const ab = b.versendetAm ?? b.bezahltAm;
+/** Beginn der Frist: Versand, sonst (außer `fristAb: "versand"`) Zahlung (Gewährleistung ginge ab Übergabe, `bestellung` kennt nur diese beiden Zeitpunkte). */
+function fristEnde(b: Best, tage: number | null, ab0: ReklamationConfig["fristAb"] = "versand_sonst_zahlung"): Date | null {
+  const ab = ab0 === "versand" ? b.versendetAm : b.versendetAm ?? b.bezahltAm;
   if (tage === null || !ab) return null;
   return new Date(new Date(ab).getTime() + tage * 86_400_000);
 }
@@ -135,7 +141,7 @@ async function zahlungErstattet(daten: unknown, ctx: Ctx): Promise<void> {
 
 export default defineModul({
   name: "reklamation",
-  version: "0.1.0",
+  version: "0.2.0",
   zweck: "Reklamationsfälle zu Bestellungen, Erstattung anstoßen.",
   status: "live",
   bedarf: { ramMb: 41, cpuKerne: 0.2, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
@@ -216,7 +222,7 @@ export default defineModul({
           if (tage === null) throw new HttpFehler("konflikt", "Reklamationen sind noch nicht eingerichtet", { grund: "nicht_eingerichtet" });
           const b = await ladeViaToken(ctx, body.token);
           if (!reklamierbar(b)) throw new HttpFehler("konflikt", "Zu dieser Bestellung kann keine Reklamation angelegt werden", { grund: "nicht_reklamierbar" });
-          const ende = fristEnde(b, tage);
+          const ende = fristEnde(b, tage, ctx.config.fristAb);
           if (ende && ende.getTime() < Date.now()) throw new HttpFehler("konflikt", "Die Frist für Reklamationen ist abgelaufen", { grund: "frist_abgelaufen" });
           if (body.fotos.length > 0 && !nutzer) throw new HttpFehler("ungueltig", "Fotos lassen sich nur mit Anmeldung anhängen");
           const id = await db(ctx).tx(nutzer?.id ?? null, async (c) => {
@@ -249,7 +255,7 @@ export default defineModul({
             const medien = await fotosVon(c, faelle.flatMap((f) => f.fotos));
             return {
               bestellung: { id: b.id, status: b.status, gesamtCent: b.gesamtCent, erstattetCent: b.erstattetCent, waehrung: b.waehrung },
-              fristBis: fristEnde(b, ctx.config.fristTage)?.toISOString() ?? null,
+              fristBis: fristEnde(b, ctx.config.fristTage, ctx.config.fristAb)?.toISOString() ?? null,
               faelle: faelle.map((f) => ({
                 id: f.id, grund: f.grund, status: f.status, beschreibung: f.beschreibung, fotos: fotoListe(f.fotos, medien), erstellt: f.erstellt.toISOString(),
                 ergebnis: f.ergebnis, erstattetCent: f.erstattet_cent,

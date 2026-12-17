@@ -70,7 +70,7 @@ export interface Vorschau {
   /** Länder, in die geliefert wird; null/fehlt = kein Feld an der Kasse. */
   readonly lieferlaender?: readonly string[] | null;
   readonly rabattFehler: string | null;
-  readonly versandarten: readonly { id: string; name: string; preisCent: number }[];
+  readonly versandarten: readonly { id: string; name: string; preisCent: number | null }[];
   readonly versandCent: number;
   readonly gesamtCent: number;
 }
@@ -212,6 +212,11 @@ export async function bestelle(api: Api, korb: readonly KorbPosition[], d: Kasse
   }
 }
 
+/** Vorauswahl: die erste Versandart mit Preis (eine ohne Preis ist noch nicht bestellbar), sonst leer. */
+export function versandStart(arten: Vorschau["versandarten"]): string {
+  return arten.find((x) => x.preisCent !== null)?.id ?? "";
+}
+
 const LEER: KasseDaten = { versandart: "", rabattcode: "", name: "", email: "", telefon: "", lieferadresse: "", rechnungsadresse: "", notiz: "", land: "" };
 const laenderName = (code: string) => { try { return new Intl.DisplayNames("de-AT", { type: "region" }).of(code) ?? code; } catch { return code; } };
 
@@ -226,7 +231,8 @@ export function KasseSeite({ api = erstelleApi(), start, speicher, session, weit
   const [laeuft, setLaeuft] = useState(false);
   const { v, fehler } = useVorschau(api, korb, d.versandart, d.rabattcode, start?.vorschau);
   const feld = (k: keyof KasseDaten) => (e: { target: { value: string } }) => setD((alt) => ({ ...alt, [k]: e.target.value }));
-  useEffect(() => { if (v && !d.versandart && v.versandarten[0]) setD((alt) => ({ ...alt, versandart: v.versandarten[0]!.id })); }, [v, d.versandart]);
+  useEffect(() => { const x = v ? versandStart(v.versandarten) : ""; if (v && !d.versandart && x) setD((alt) => ({ ...alt, versandart: x })); }, [v, d.versandart]);
+  const nichtBestellbar = !!v && !versandStart(v.versandarten);
 
   if (!korb.length) return <Card className="bestellung-karte"><h1>Kasse</h1><p className="bestellung-hinweis">Dein Warenkorb ist leer. <a href="/bestellung/warenkorb">Zum Warenkorb</a></p></Card>;
 
@@ -258,13 +264,16 @@ export function KasseSeite({ api = erstelleApi(), start, speicher, session, weit
       )}
       {fehler && <p role="alert" className="mylib-feld-fehler">{fehler}</p>}
       {v?.rabattFehler && <p role="alert" className="mylib-feld-fehler">{RABATT_TEXT[v.rabattFehler] ?? "Der Rabattcode ist nicht gültig."}</p>}
-      {!fertig && (
+      {nichtBestellbar && !fertig && <p role="alert" className="bestellung-hinweis">Bestellen ist hier noch nicht freigeschaltet.</p>}
+      {!fertig && !nichtBestellbar && (
         <form onSubmit={(e) => void los(e)}>
           {v && (
             <div className="mylib-feld">
               <label htmlFor="bestellung-versand">Versandart</label>
               <select id="bestellung-versand" value={d.versandart} onChange={feld("versandart")} required>
-                {v.versandarten.map((x) => <option key={x.id} value={x.id}>{x.name} ({geld(x.preisCent, v.waehrung)})</option>)}
+                {v.versandarten.map((x) => x.preisCent === null
+                  ? <option key={x.id} value={x.id} disabled>{x.name} (Preis folgt)</option>
+                  : <option key={x.id} value={x.id}>{x.name} ({geld(x.preisCent, v.waehrung)})</option>)}
               </select>
             </div>
           )}

@@ -57,7 +57,8 @@ describe("tenantAusSite: S3-Steckbrief → Kernel-Format", () => {
   });
   test("nicht abbildbare Angaben stehen in ausgelassen (Tokens, Texte, Design)", () => {
     const aus = ausgelassenAusSite(site).join("\n");
-    for (const n of ["surface-container-high", "error-container", "tint-rose", "mondnacht.css", "theme.frame", "theme.arch", "pirata-one", "texts.en", "shop.pbIntro", "legal.smallBusiness"]) assert.match(aus, new RegExp(n), n);
+    for (const n of ["surface-container-high", "error-container", "tint-rose", "mondnacht.css", "theme.frame", "theme.arch", "pirata-one", "texts.en", "shop.pbIntro"]) assert.match(aus, new RegExp(n), n);
+    assert.doesNotMatch(aus, /smallBusiness|rechnungen kennt keinen Hinweis/, "Kleinunternehmer ist abgebildet (U-s3b)");
     const { ungenutzt } = farbenAus(site.theme.dark);
     assert.ok(ungenutzt.includes("outline-variant") && !ungenutzt.includes("gold"));
     assert.deepEqual(schriftenAusSite(site).map((s) => s.paket), ["@fontsource-variable/figtree", "@fontsource-variable/texturina"], "Pirata One bewusst weggelassen");
@@ -78,9 +79,43 @@ describe("tenantAusSite: S3-Steckbrief → Kernel-Format", () => {
   });
 });
 
+describe("Kleinunternehmer, Versandarten, Fristbeginn (U-s3b)", () => {
+  const HINWEIS = "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.";
+  const mitLegal = (legal) => tenantAusSite({ ...site, legal: { ...site.legal, ...legal } }, client);
+  test("smallBusiness und fünfstellige PLZ → Hinweis in katalog, bestellung, rechnungen (gleicher Text, Text von Saos)", () => {
+    const t = mitLegal({ smallBusiness: true, address: "Weg 1\n80331 München" });
+    for (const m of ["katalog", "bestellung", "rechnungen"]) assert.equal(t.module[m].kleinunternehmerHinweis, HINWEIS, m);
+    assert.equal(t.module.katalog.steuersaetze, null, "Steuersätze bleiben leer");
+  });
+  test("vierstellige PLZ (AT), keine PLZ oder smallBusiness false → kein Hinweis; AT steht in ausgelassen", () => {
+    for (const legal of [{ smallBusiness: true, address: "Gasse 1\n1010 Wien" }, { smallBusiness: true, address: "Irgendwo" }, { smallBusiness: false, address: "Weg 1\n80331 München" }]) {
+      const t = mitLegal(legal);
+      for (const m of ["katalog", "bestellung", "rechnungen"]) assert.ok(!("kleinunternehmerHinweis" in t.module[m]), `${m} ${JSON.stringify(legal)}`);
+    }
+    const aus = ausgelassenAusSite({ ...site, legal: { ...site.legal, smallBusiness: true, address: "Gasse 1\n1010 Wien" } }).join("\n");
+    assert.match(aus, /Kleinunternehmer-Hinweis für dieses Land nicht bekannt \(Saos\)/);
+    assert.doesNotMatch(ausgelassenAusSite({ ...site, legal: { ...site.legal, smallBusiness: false } }).join("\n"), /Kleinunternehmer-Hinweis/);
+  });
+  test("maschenwerk: Hinweis in den drei Modulen gleich und wie von Saos vorgegeben", () => {
+    const t = lies("tenant.json");
+    assert.deepEqual(["katalog", "bestellung", "rechnungen"].map((m) => t.module[m].kleinunternehmerHinweis), [HINWEIS, HINWEIS, HINWEIS]);
+    assert.equal(t.module.katalog.steuersaetze, null);
+  });
+  test("maschenwerk: Versandarten normal und express ohne Preis (Saos nennt ihn später), Frist ab Versand, Tage null", () => {
+    const t = lies("tenant.json");
+    assert.deepEqual(t.module.bestellung.versandarten, [{ id: "normal", name: "Normal", preisCent: null }, { id: "express", name: "Express", preisCent: null }]);
+    assert.deepEqual(t.module.reklamation, { fristTage: null, fristAb: "versand" });
+    for (const k of ["linkTage", "verfallStunden", "nachfassStunden"]) assert.equal(t.module.bestellung[k], null, k);
+  });
+});
+
 describe("Dateien des Kunden = Ausgabe der Funktionen (Skript und eingecheckte Dateien stimmen überein)", () => {
   test("tenant.json, inhalte/*.json, rechtstexte/*.json", () => {
-    assert.deepEqual(lies("tenant.json"), tenantAusSite(site, client, { webPort: 8110 }));
+    // Von Hand nach der Umstellung (Entscheidung Saos 2026-12-16/17, U-s3b): Versandarten und Fristbeginn; die Zeile wird einzeln geprüft.
+    const echt = structuredClone(lies("tenant.json"));
+    delete echt.module.reklamation.fristAb;
+    echt.module.bestellung.versandarten = null;
+    assert.deepEqual(echt, tenantAusSite(site, client, { webPort: 8110 }));
     const seiten = seitenAusSite(site, about);
     assert.deepEqual(readdirSync(join(wurzel, "clients", "maschenwerk", "inhalte")).sort(), Object.keys(seiten).map((p) => `${p}.json`).sort());
     for (const [pfad, s] of Object.entries(seiten)) assert.deepEqual(lies(`inhalte/${pfad}.json`), s, pfad);

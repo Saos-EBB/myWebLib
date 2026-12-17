@@ -24,6 +24,11 @@ export const RechnungenConfig = z.object({
     email: z.email().optional(),
   }).strict(),
   /**
+   * Kleinunternehmerregelung (U-s3b, z. B. § 19 UStG): Text gesetzt = keine Umsatzsteuer ausweisen und berechnen, der Text steht auf
+   * Rechnung (PDF) und in der Mail. Leer (Standard) = Option aus. Der Text wird je Rechnung gespeichert (Snapshot).
+   */
+  kleinunternehmerHinweis: z.string().trim().max(300).default(""),
+  /**
    * Text unten auf dem Lieferschein (U-s3): `schlusssatz` (Dank, Gruß) und `hinweis` (z. B. Pflege oder Kontakt). `{email}` = `firma.email`.
    * Nur Text; Aussehen und Rechnung bleiben unverändert.
    */
@@ -123,11 +128,14 @@ export async function erstelleRechnung(ctx: Ctx, eingabe: RechnungEingabe, c?: P
     const jahr = Number(datum.slice(0, 4));
     const nr = await naechsteNummer(c, "rechnung", jahr);
     const nummer = `${ctx.config.nummernPrefix}${jahr}-${String(nr).padStart(5, "0")}`;
-    const s = rechnePositionen(e.positionen);
+    const hinweis = ctx.config.kleinunternehmerHinweis || null;
+    // Kleinunternehmer: keine Umsatzsteuer ausweisen (wäre sonst geschuldet, § 14c UStG), Satz der Eingabe wird ignoriert.
+    if (hinweis && e.positionen.some((p) => p.steuersatz !== 0)) ctx.log("warn", "steuersatz_ignoriert", { quelle: e.quelle });
+    const s = rechnePositionen(hinweis ? e.positionen.map((p) => ({ ...p, steuersatz: 0 })) : e.positionen);
     const r = await c.query(
-      `INSERT INTO rechnungen (nummer, art, user_id, empfaenger, positionen, netto_cent, steuer_cent, brutto_cent, waehrung, datum, faellig, quelle, quelle_id)
-       VALUES ($1, 'rechnung', $2, $3, $4, $5, $6, $7, $8, $9, $9::date + $10::integer, $11, $12) RETURNING id`,
-      [nummer, e.userId, JSON.stringify(e.empfaenger), JSON.stringify(s.zeilen), s.nettoCent, s.steuerCent, s.bruttoCent, ctx.config.waehrung, datum, ctx.config.zahlungszielTage, e.quelle, e.quelleId],
+      `INSERT INTO rechnungen (nummer, art, user_id, empfaenger, positionen, netto_cent, steuer_cent, brutto_cent, waehrung, datum, faellig, quelle, quelle_id, steuerhinweis)
+       VALUES ($1, 'rechnung', $2, $3, $4, $5, $6, $7, $8, $9, $9::date + $10::integer, $11, $12, $13) RETURNING id`,
+      [nummer, e.userId, JSON.stringify(e.empfaenger), JSON.stringify(s.zeilen), s.nettoCent, s.steuerCent, s.bruttoCent, ctx.config.waehrung, datum, ctx.config.zahlungszielTage, e.quelle, e.quelleId, hinweis],
     );
     const id = r.rows[0].id;
     await ctx.events.senden(c, "rechnungen.erstellt", { rechnungId: id, nummer, quelle: e.quelle, quelleId: e.quelleId, bruttoCent: s.bruttoCent, waehrung: ctx.config.waehrung });
@@ -160,9 +168,9 @@ export async function storniere(ctx: Ctx, rechnungId: string, grund: string, c: 
     ...p, einzelBruttoCent: -p.einzelBruttoCent, bruttoCent: -p.bruttoCent, steuerCent: -p.steuerCent,
   }));
   const n = await c.query(
-    `INSERT INTO rechnungen (nummer, art, bezug_id, user_id, empfaenger, positionen, netto_cent, steuer_cent, brutto_cent, waehrung, datum, faellig, quelle, quelle_id)
-     VALUES ($1, 'storno', $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12) RETURNING id`,
-    [nummer, r.id, r.user_id, JSON.stringify(r.empfaenger), JSON.stringify(positionen), -r.netto_cent, -r.steuer_cent, -r.brutto_cent, r.waehrung, datum, r.quelle, r.quelle_id],
+    `INSERT INTO rechnungen (nummer, art, bezug_id, user_id, empfaenger, positionen, netto_cent, steuer_cent, brutto_cent, waehrung, datum, faellig, quelle, quelle_id, steuerhinweis)
+     VALUES ($1, 'storno', $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12, $13) RETURNING id`,
+    [nummer, r.id, r.user_id, JSON.stringify(r.empfaenger), JSON.stringify(positionen), -r.netto_cent, -r.steuer_cent, -r.brutto_cent, r.waehrung, datum, r.quelle, r.quelle_id, r.steuerhinweis],
   );
   const id = n.rows[0].id;
   await ctx.audit.log(c, { aktion: "storniert", ziel: r.id, grund, details: { stornoId: id, stornoNummer: nummer, rechnungNummer: r.nummer, bruttoCent: -r.brutto_cent } });
@@ -188,6 +196,7 @@ export async function pdfDaten(ctx: Ctx, id: string): Promise<(PdfDaten & { user
     userId: r.user_id, art: r.art, nummer: r.nummer, bezugNummer: r.bezug_nummer ?? undefined, datum: r.datum_t, faellig: r.faellig_t,
     firma: ctx.config.firma, empfaenger: { name: r.empfaenger.name, adresse: r.empfaenger.adresse ?? "" }, positionen: r.positionen,
     nettoCent: r.netto_cent, steuerCent: r.steuer_cent, bruttoCent: r.brutto_cent, waehrung: r.waehrung,
+    ...(r.steuerhinweis ? { steuerhinweis: r.steuerhinweis } : {}),
     ...(ctx.config.lieferschein ? { lieferschein: lieferscheinTexte(ctx.config.lieferschein, ctx.config.firma.email) } : {}),
   };
 }
@@ -200,7 +209,7 @@ const Liste = z.object({
 
 export default defineModul({
   name: "rechnungen",
-  version: "0.6.0",
+  version: "0.7.0",
   zweck: "Rechnung und Lieferschein als PDF, lückenlose Nummern, Storno als Gegenrechnung.",
   status: "live",
   bedarf: { ramMb: 22, cpuKerne: 0.2, diskMb: 1, gpu: false, gemessenAm: "2026-12-16", messMaschine: "AMD Ryzen 7 PRO 5850U with Radeon Graphics, 16 Threads, 30 GB RAM, Linux 7.3.8-300.fc45.x86_64" },
@@ -294,6 +303,7 @@ export default defineModul({
               b.fakten(storno
                 ? [["Stornorechnung", r.nummer], ["Zu Rechnung", r.bezugNummer ?? ""], ["Betrag", betrag(r.bruttoCent, r.waehrung)]]
                 : [["Rechnung", r.nummer], ["Betrag", betrag(r.bruttoCent, r.waehrung)], ["Fällig am", datumDe(r.faellig)]]),
+              ...(r.steuerhinweis ? [b.klein(r.steuerhinweis)] : []),
               b.klein(r.firma.name),
             ],
           }),
@@ -322,7 +332,7 @@ export default defineModul({
   // Art. 15: alle Rechnungen der Person mit Snapshot.
   export: async (personId, ctx) => {
     const r = await db(ctx).tx(null, (c) => c.query(
-      "SELECT nummer, art, empfaenger, positionen, netto_cent, steuer_cent, brutto_cent, waehrung, datum::text FROM rechnungen WHERE user_id = $1 ORDER BY nummer", [personId],
+      "SELECT nummer, art, empfaenger, positionen, netto_cent, steuer_cent, brutto_cent, waehrung, datum::text, steuerhinweis FROM rechnungen WHERE user_id = $1 ORDER BY nummer", [personId],
     ));
     return { rechnungen: r.rows };
   },

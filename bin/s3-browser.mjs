@@ -53,9 +53,9 @@ const ordner = join(wurzel, "clients", SLUG);
 const site = JSON.parse(readFileSync(join(ordner, "site.json"), "utf8"));
 const tenant = JSON.parse(readFileSync(join(ordner, "tenant.json"), "utf8"));
 // Testwerte, kein Kundenwert:
-tenant.module.katalog.steuersaetze = [19];
-tenant.module.bestellung = { ...tenant.module.bestellung, versandarten: [{ id: "standard", name: "Versand", preisCent: 490, steuersatz: 19 }], linkTage: 30, rate: { checkoutMax: 1000, leseMax: 1000 } };
-tenant.module.reklamation = { fristTage: 30, rate: { schreibenMax: 1000, leseMax: 1000 } };
+// maschenwerk ist Kleinunternehmer (U-s3b): keine Steuersätze. Eine Versandart ohne Preis bleibt wie in der echten tenant.json.
+tenant.module.bestellung = { ...tenant.module.bestellung, versandarten: [{ id: "standard", name: "Versand", preisCent: 490 }, { id: "express", name: "Express", preisCent: null }], linkTage: 30, rate: { checkoutMax: 1000, leseMax: 1000 } };
+tenant.module.reklamation = { fristTage: 30, fristAb: "versand", rate: { schreibenMax: 1000, leseMax: 1000 } };
 tenant.module.konto = { hibp: false, cookieUnsicher: true, anmeldungenProViertelstunde: 1000 };
 const webPort = 14810, kernelPort = 18810, web = `http://127.0.0.1:${webPort}`;
 tenant.module.bestellung.basisUrl = web;
@@ -157,6 +157,8 @@ try {
   await seite.getByLabel("Lieferadresse", { exact: true }).fill("Weg 1, 80331 München");
   await seite.getByLabel("Land").selectOption("DE");
   await seite.locator(".bestellung-tabelle tbody tr").first().waitFor();
+  await seite.getByRole("option", { name: "Express (Preis folgt)" }).waitFor({ state: "attached" });
+  assert.equal(await seite.getByRole("option", { name: "Express (Preis folgt)" }).isDisabled(), true, "Versandart ohne Preis nicht wählbar");
   await bild(seite, "kasse");
   await seite.getByRole("button", { name: "Zahlungspflichtig bestellen" }).click();
   await seite.waitForURL(/\/zahlung\/fake\//);
@@ -219,6 +221,9 @@ try {
   await seite.goto(`${web}/admin/rechnungen`);
   await seite.locator("table tbody tr").first().waitFor();
   assert.equal(await seite.locator('a[href$="/pdf"]').count(), 1);
+  const pdfAntwort = await seite.request.get(await seite.locator('a[href$="/pdf"]').first().evaluate((a) => a.href));
+  assert.equal(pdfAntwort.status(), 200);
+  assert.equal((await pdfAntwort.body()).subarray(0, 5).toString(), "%PDF-", "Rechnung als PDF");
   await bild(seite, "admin-rechnungen");
   await seite.getByRole("button", { name: "Stornieren" }).click();
   const dialog = seite.getByRole("dialog");
@@ -248,7 +253,7 @@ try {
   await seite.getByLabel("Titel").fill("Stirnband „Kerzenschein“");
   await seite.getByLabel("Kategorie").fill("accessoires");
   await seite.getByLabel("Preis").fill("18,00");
-  await seite.getByLabel("Steuersatz").fill("19");
+  // Steuersatz bleibt leer (Kleinunternehmer)
   await seite.getByLabel(/Fertigungszeit/).fill("10");
   await bild(seite, "admin-katalog-neu");
   await seite.getByRole("button", { name: "Speichern" }).click();

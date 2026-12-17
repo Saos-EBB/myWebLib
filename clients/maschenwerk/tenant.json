@@ -95,6 +95,7 @@
     "katalog": {
       "waehrung": "EUR",
       "steuersaetze": null,
+      "kleinunternehmerHinweis": "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
       "bestandswarnungAb": null,
       "produktseite": {
         "warenkorbPfad": "/bestellung/warenkorb",
@@ -145,7 +146,18 @@
     },
     "bestellung": {
       "gastCheckout": true,
-      "versandarten": null,
+      "versandarten": [
+        {
+          "id": "normal",
+          "name": "Normal",
+          "preisCent": null
+        },
+        {
+          "id": "express",
+          "name": "Express",
+          "preisCent": null
+        }
+      ],
       "linkTage": null,
       "verfallStunden": null,
       "nachfassStunden": null,
@@ -153,7 +165,8 @@
         "DE"
       ],
       "inhaberMail": "hallo@example.com",
-      "basisUrl": "http://localhost:8110"
+      "basisUrl": "http://localhost:8110",
+      "kleinunternehmerHinweis": "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
     },
     "zahlung": {
       "anbieter": "fake",
@@ -165,13 +178,15 @@
         "adresse": "Musterstraße 1, 12345 Musterstadt",
         "email": "hallo@example.com"
       },
+      "kleinunternehmerHinweis": "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
       "lieferschein": {
         "schlusssatz": "Danke, dass du kleine Läden unterstützt.",
         "hinweis": "Jedes Stück ist von Hand gehäkelt, kleine Unterschiede gehören dazu. Pflege: am liebsten von Hand in lauwarmem Wasser waschen, nicht auswringen, liegend trocknen. Stimmt etwas nicht? Schreib mir über den Link in deiner Bestellmail oder an {email}."
       }
     },
     "reklamation": {
-      "fristTage": null
+      "fristTage": null,
+      "fristAb": "versand"
     },
     "bewertungen": {},
     "kontakt": {
