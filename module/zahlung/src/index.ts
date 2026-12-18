@@ -192,7 +192,7 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
       // Erst sperren, dann den Schlüssel prüfen: so sieht eine gleichzeitige zweite Anfrage die erste Zeile.
       const z0 = await c.query("SELECT status, betrag_cent FROM zahlungen WHERE id = $1 FOR UPDATE", [zahlungId]);
       if (!z0.rowCount) throw new HttpFehler("nicht_gefunden", "Zahlung nicht gefunden");
-      const da = await c.query("SELECT id, status, betrag_cent FROM erstattungen WHERE schluessel = $1", [e.schluessel]);
+      const da = await c.query("SELECT id, status, betrag_cent FROM erstattungen WHERE zahlung_id = $1 AND schluessel = $2", [zahlungId, e.schluessel]);
       if (da.rowCount) return { ...da.rows[0], neu: false };
       if (z0.rows[0].status !== "bezahlt") throw new HttpFehler("ungueltig", "Nur bezahlte Zahlungen lassen sich erstatten");
       const schon = Number((await c.query("SELECT coalesce(sum(betrag_cent), 0) AS s FROM erstattungen WHERE zahlung_id = $1 AND status <> 'fehlgeschlagen'", [zahlungId])).rows[0].s);
@@ -237,7 +237,7 @@ export function zahlungModul(opt: ZahlungOptionen = {}) {
         if (!z0.rowCount) return;
         const neu = await c.query(
           `INSERT INTO erstattungen (zahlung_id, betrag_cent, grund, schluessel, quelle) VALUES ($1, $2, 'außerhalb erstattet (Stripe)', $3, 'extern')
-           ON CONFLICT (schluessel) DO NOTHING RETURNING id`,
+           ON CONFLICT (zahlung_id, schluessel) DO NOTHING RETURNING id`,
           [z0.rows[0].id, r.betragCent, `extern-${r.id}`],
         );
         if (neu.rowCount) await erstattungErledigt(ctx, c, neu.rows[0].id, r.id);
