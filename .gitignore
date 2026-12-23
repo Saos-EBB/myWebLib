@@ -9,3 +9,10 @@ clients/*/.runtime/
 # SEPA-XSD (ISO 20022, nicht frei weitergebbar): nur lokal, nie ins Repo
 module/mitglieder/xsd/
 clients/*/daten/
+
+# Lokale Agenten-Dateien, nie ins Repo
+.claude/
+CLAUDE.local.md
+.ua/
+.cursor/
+.aider*
