@@ -48,13 +48,17 @@ function hoerer(name: Quelle) {
     const q = QUELLEN[name];
     // Die Schemas der Quellen unterscheiden sich; jede `an` bekommt genau ihr eigenes Ergebnis.
     const { userId, bezug, daten } = (q.an as (d: unknown) => { userId: string; bezug: string; daten: object })(q.schema.parse(d));
+    // Einfügen/Aktualisieren und Zählen in einer Anweisung (Lasttest-Eval 2026-12: je Chat-Nachricht eine Glocke, vorher
+    // 4 Round-Trips). `vorher` zählt im Snapshot der Anweisung, also ohne die neue Zeile: neu eingefügt (xmax = 0) → +1.
     const neu = await db(ctx).tx(null, async (c) => {
-      const r = await c.query(
-        `INSERT INTO benachrichtigungen (user_id, typ, bezug, daten) VALUES ($1, $2, $3, $4::jsonb)
-         ON CONFLICT (user_id, typ, bezug) WHERE gelesen IS NULL DO UPDATE SET daten = EXCLUDED.daten, aktualisiert = now()
-         RETURNING ${SPALTEN}`,
+      const r = await c.query<Record<string, unknown> & { vorher: number; eingefuegt: boolean }>(
+        `WITH z AS (INSERT INTO benachrichtigungen (user_id, typ, bezug, daten) VALUES ($1, $2, $3, $4::jsonb)
+           ON CONFLICT (user_id, typ, bezug) WHERE gelesen IS NULL DO UPDATE SET daten = EXCLUDED.daten, aktualisiert = now()
+           RETURNING ${SPALTEN}, xmax = 0 AS eingefuegt)
+         SELECT z.*, (SELECT count(*)::int FROM benachrichtigungen WHERE user_id = $1 AND gelesen IS NULL) AS vorher FROM z`,
         [userId, name, bezug, JSON.stringify(daten)]);
-      return { benachrichtigung: r.rows[0], ungelesen: await ungelesen(c, userId) };
+      const { vorher, eingefuegt, ...benachrichtigung } = r.rows[0]!;
+      return { benachrichtigung, ungelesen: vorher + (eingefuegt ? 1 : 0) };
     });
     // Erst nach dem Commit: sonst holt der Browser beim Klick eine Zeile, die es noch nicht gibt.
     ctx.echtzeit.an({ nutzer: userId }, "benachrichtigungen.neu", neu);
