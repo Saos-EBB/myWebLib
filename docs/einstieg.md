@@ -95,4 +95,4 @@ Wenn du einen Kunden verstehen willst, lies in dieser Reihenfolge: `clients/<slu
 - `mylib down` löscht keine Daten. Ganz frisch geht es mit `docker volume rm <slug>_…` (vorher `docker volume ls` ansehen).
 - `.env`, `clients/*/backups/` und Secrets nie committen.
 - Die CI baut keinen echten Stack je Kunde (nur Export und Smoke). Nach Änderungen am Stack von Hand `up`, `admin` und `smoke` laufen lassen.
-- Quell-Repos (kevdev-casual, shop00, YourBrand) nie ändern, nur daraus kopieren.
+- Quell-Repos (meine privaten Vorgänger-Projekte) nie ändern, nur daraus kopieren.

@@ -4,7 +4,7 @@
  * `mylib-`, damit `askBeforeLoad({ prefix: PRAEFIX, id: zweck, … })` dieselbe Entscheidung sieht).
  * Ist die Person angemeldet, geht jede Entscheidung zusätzlich ins Einwilligungs-Log des Kernels
  * (`POST /api/dsgvo/einwilligungen`, k06). Anonyme Besucher schreiben nichts ins Backend.
- * Herkunft: webLab/web-kit/src/consent.ts (kev-less, Muster der Einwilligungs-Box), hier ohne DOM-Box.
+ * Herkunft: webLab/web-kit/src/consent.ts (alte Website (privat), Muster der Einwilligungs-Box), hier ohne DOM-Box.
  */
 
 export const PRAEFIX = "mylib-";

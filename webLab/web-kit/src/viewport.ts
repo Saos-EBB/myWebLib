@@ -1,4 +1,4 @@
-// Herkunft: kev-less src/core/viewport.ts.
+// Herkunft: alte Website (privat) src/core/viewport.ts.
 // Die Höhe, gegen die ScrollTrigger scrollt und pinnt: eine `100vh`-Probe. Auf Handys ist das
 // der GROSSE Viewport (Adressleiste eingefahren) und ändert sich nicht, wenn die Leiste
 // ein-/ausfährt, anders als window.innerHeight. Alles, was mit gepinnten Szenen fluchten muss,

@@ -1,4 +1,4 @@
-// Herkunft: webLab/web-kit/src/consent.ts (kev-less src/core/consent.ts, src/music/youtube.ts: Muster der Einwilligungs-Box),
+// Herkunft: webLab/web-kit/src/consent.ts (alte Website (privat) src/core/consent.ts, src/music/youtube.ts: Muster der Einwilligungs-Box),
 // als React-Bausteine mit Tokens statt DOM-Box mit festen Farben. Entscheidungen laufen über `entscheide` (consent.ts).
 import { Button } from "@mylib/web";
 import { useState, useSyncExternalStore, type ReactNode } from "react";

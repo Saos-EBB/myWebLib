@@ -5,5 +5,5 @@
 Das einzige Skelett, das es brauchte (`s2-product/api`), ist mit U-loeschen gelöscht; das Paket ist ein Kandidat zum Löschen (Saos fragen) und bleibt bis dahin in `build:packages`. Keine neuen Funktionen hier.
 
 ## Inhalt (alt)
-`layout(brand, …)` + `blocks(brand)` (p, small, button, facts): Mail-Rahmen aus shop00, nur Tabellen und Inline-Styles, Farben aus dem Kunden-Theme.
+`layout(brand, …)` + `blocks(brand)` (p, small, button, facts): Mail-Rahmen aus früherer Shop (privat), nur Tabellen und Inline-Styles, Farben aus dem Kunden-Theme.
 `toText(html)` = Textfassung. `SmtpMailer` (SMTP über nodemailer, TLS Pflicht außer lokal/Mailpit; `smtpOptions` = die TLS-Regel) und `ResendMailer` (Resend), beide mit Reply-To Standard = Betreiber, `LogMailer` (nichts senden, loggen, optional HTML-Vorschau).

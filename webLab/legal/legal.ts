@@ -1,4 +1,4 @@
-// Herkunft: kev-me pages/legal/legal.ts.
+// Herkunft: alte Website (privat) pages/legal/legal.ts.
 // Zeigt auf einer statischen Rechtsseite nur den Sprachblock der gewählten Sprache. Alle Sprachen
 // stehen schon im HTML (vite-plugins/legal-markup.ts), ohne JS bleibt die erste lesbar.
 // Die Sprachwahl liefert die Seite (z. B. web-kit createI18n: currentLang, LANG_EVENT).

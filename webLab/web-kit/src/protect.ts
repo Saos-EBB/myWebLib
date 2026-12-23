@@ -1,4 +1,4 @@
-// Herkunft: kev.dev pages/me/protect.ts (Selektor-Erweiterung: kev-me pages/me/protect.ts).
+// Herkunft: alte Website (privat) pages/me/protect.ts (Selektor-Erweiterung: alte Website (privat) pages/me/protect.ts).
 // Hält Bilder auf der Seite: kein Kontextmenü („Bild speichern“), kein Herausziehen,
 // bei Handys per CSS (`protect.css`: `-webkit-touch-callout: none`) kein Lange-drücken-Menü.
 // Nur eine Hürde: was der Browser zeigt, lässt sich speichern (Devtools, Screenshot).

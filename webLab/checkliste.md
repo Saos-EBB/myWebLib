@@ -1,6 +1,6 @@
 # Checkliste: Pflicht für jede neue Seite
 
-Jeder Punkt: **Was** | **Warum** | **Vorlage** (Pfad in myWebLib). „Befund“ = was bei der Prüfung der kev.dev-Repos aufgefallen ist.
+Jeder Punkt: **Was** | **Warum** | **Vorlage** (Pfad in myWebLib). „Befund“ = was bei der Prüfung der alte Website (privat)-Repos aufgefallen ist.
 
 | # | Was | Warum | Vorlage |
 |---|---|---|---|

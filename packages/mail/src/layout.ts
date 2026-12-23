@@ -1,4 +1,4 @@
-// Gemeinsamer Rahmen für alle Mails. Aus shop00 (common/mail/mail-layout.ts), Farben kommen hier aus dem Kunden-Theme.
+// Gemeinsamer Rahmen für alle Mails. Aus früherer Shop (privat) (common/mail/mail-layout.ts), Farben kommen hier aus dem Kunden-Theme.
 // Nur Tabellen und Inline-Styles, das können auch alte Outlook-Versionen. Immer hell (color-scheme: light).
 export interface MailBrand {
   name: string;

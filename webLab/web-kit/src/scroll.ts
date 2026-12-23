@@ -1,4 +1,4 @@
-// Herkunft: kev.dev pages/me/scroll.ts (Lenis nur als Schnittstelle, keine Abhängigkeit).
+// Herkunft: alte Website (privat) pages/me/scroll.ts (Lenis nur als Schnittstelle, keine Abhängigkeit).
 // Zu einem Element scrollen wie die Seite sonst auch: mit Smooth-Scroll-Instanz
 // (z. B. Lenis), sonst ein harter Sprung. Die feste Leiste oben (`--bar-h`) bleibt frei.
 type Smooth = { scrollTo(y: number): void };

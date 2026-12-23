@@ -69,7 +69,7 @@ Hört:
 
 ## Quelle heute
 
-- neu (Vorlage: instantJobbot und Reusable llm/)
+- neu (Vorlage: JoB.BoT und Reusable llm/)
 
 Snippets aus Reusable:
 - [`llm-provider-interface-registry`](https://github.com/Saos-EBB/Reusable/tree/main/llm/provider/llm-provider-interface-registry)

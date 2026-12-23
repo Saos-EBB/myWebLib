@@ -1,4 +1,4 @@
-// Herkunft: kev.dev pages/me/i18n/index.ts, als Fabrik, damit der Kunde nur seine Wörterbücher mitbringt.
+// Herkunft: alte Website (privat) pages/me/i18n/index.ts, als Fabrik, damit der Kunde nur seine Wörterbücher mitbringt.
 // DE/EN ohne Reload: der deutsche Text steht schon im HTML, Umschalten tauscht nur
 // textContent aller [data-i18n]-Elemente und die Attribute aus [data-i18n-attr]
 // ("alt:key" oder "aria-label:key", mehrere mit ";"). Nichts wird neu gerendert,

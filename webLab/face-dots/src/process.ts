@@ -21,7 +21,7 @@ export interface ProcessOptions {
   outWidth?: number;
 }
 
-/** Violet to pink to light blue — kev.dev's colors. */
+/** Violet to pink to light blue — alte Website (privat)'s colors. */
 export const DEFAULT_GRADIENT: [number, RGB][] = [
   [0.0, [0x14, 0x0c, 0x22]],
   [0.35, [0x6a, 0x2a, 0x8a]],

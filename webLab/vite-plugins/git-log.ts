@@ -1,4 +1,4 @@
-// Herkunft: kev.dev vite.config.ts (Plugin "git-log").
+// Herkunft: alte Website (privat) vite.config.ts (Plugin "git-log").
 // `import commits from "virtual:git-log"`: die letzten Commits des Repos, einmal pro Build gelesen.
 // HTML in Betreffzeilen ist escaped, die Zeit in `timeZone` formatiert (nicht in der Zone der Build-Maschine).
 // Vercel baut mit `git clone --depth=10`: mehr als 10 Commits gibt es dort nicht.

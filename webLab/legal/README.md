@@ -1,6 +1,6 @@
 # legal
 
-Statische Impressum-/Datenschutz-Seiten, mehrsprachig und ohne JS lesbar. Herkunft: kev-me (`pages/legal/`, Plugin `legal-markup`). Es stehen **keine Rechtstexte** hier, nur das Datenformat.
+Statische Impressum-/Datenschutz-Seiten, mehrsprachig und ohne JS lesbar. Herkunft: alte Website (privat) (`pages/legal/`, Plugin `legal-markup`). Es stehen **keine Rechtstexte** hier, nur das Datenformat.
 
 ## Einbinden
 1. Texte als `LegalTexts` schreiben (Form: `legal-content.example.ts`: Dokument → Sprache → `{ title, html }`, Abschnitte als `<h2>`).

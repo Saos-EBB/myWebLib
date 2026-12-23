@@ -1,4 +1,4 @@
-// Herkunft: webLab/web-kit/src/scroll.ts (kev.dev pages/me/scroll.ts; Lenis nur als Schnittstelle, keine Abhängigkeit).
+// Herkunft: webLab/web-kit/src/scroll.ts (alte Website (privat) pages/me/scroll.ts; Lenis nur als Schnittstelle, keine Abhängigkeit).
 // Zu einem Element scrollen wie die Seite sonst auch: mit Smooth-Scroll-Instanz (z. B. Lenis), sonst ein harter Sprung.
 // Die feste Leiste oben (`--bar-h`) bleibt frei. Bei „weniger Bewegung“ oder Config `scroll: false` immer harter Sprung.
 import type { BausteinConfig } from "./config";

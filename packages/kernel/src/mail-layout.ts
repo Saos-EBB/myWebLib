@@ -1,5 +1,5 @@
 /**
- * Rahmen für alle Mails (Handoff k10 Schritt 2). Herkunft: packages/mail/src/layout.ts (aus shop00 common/mail/mail-layout.ts).
+ * Rahmen für alle Mails (Handoff k10 Schritt 2). Herkunft: packages/mail/src/layout.ts (aus früherer Shop (privat) common/mail/mail-layout.ts).
  * Unterschied: Farben kommen aus den Theme-Tokens des Mandanten (k12, hell), Bausteine nehmen nur Text und escapen selbst,
  * damit eine Vorlage kein HTML einschleusen kann. Nur Tabellen und Inline-Styles, immer hell (color-scheme: light).
  */

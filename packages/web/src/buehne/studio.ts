@@ -1,4 +1,4 @@
-// Herkunft: kevdev-casual/src/demos/shared.ts über s2-product/web/src/studio.ts (U-s1: nach packages/web/src/buehne,
+// Herkunft: privates Demo-Projekt: src/demos/shared.ts über s2-product/web/src/studio.ts (U-s1: nach packages/web/src/buehne,
 // damit Kunden-Szenen `@studio` aus der Lib importieren, nicht aus einem Skelett). Kopie, Lizenz wie das Quell-Repo (Saos).
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";

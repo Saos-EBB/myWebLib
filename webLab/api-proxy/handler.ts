@@ -1,4 +1,4 @@
-// Herkunft: kev-less api/contributions.ts, api/hours.ts, vite.config.ts (dev-api-contributions).
+// Herkunft: alte Website (privat) api/contributions.ts, api/hours.ts, vite.config.ts (dev-api-contributions).
 // EIN gemeinsamer Pfad für Vercel-Route und Vite-Dev-Middleware, damit Entwicklung und Betrieb gleich antworten:
 // Erfolg = 200 + JSON mit Cache-Header, jeder Fehler (Netz, Zeitlimit, geändertes Markup) = 502 + JSON `null`.
 import type { IncomingMessage, ServerResponse } from "node:http";

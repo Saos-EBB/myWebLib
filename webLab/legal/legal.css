@@ -1,4 +1,4 @@
-/* Herkunft: kev-me pages/legal/legal.css. Lesbarer Text ohne Effekte, nur Tokens (design/tokens.css). */
+/* Herkunft: alte Website (privat) pages/legal/legal.css. Lesbarer Text ohne Effekte, nur Tokens (design/tokens.css). */
 .legal { max-width: 46rem; margin: 0 auto; padding: var(--s5) var(--gutter) var(--s6); }
 .legal-title { font: 400 var(--fs-h2)/1.1 var(--font-display, inherit); margin: 0 0 var(--s4); overflow-wrap: anywhere; }
 .legal h2 { font: 700 1.15rem/1.3 var(--font-body, inherit); margin: var(--s5) 0 var(--s2); color: var(--accent); }

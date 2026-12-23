@@ -1,4 +1,4 @@
-// Herkunft: kev-me vite.config.ts (Plugin "me-font-faces", "holo-markup" nur der Preload-Teil).
+// Herkunft: alte Website (privat) vite.config.ts (Plugin "me-font-faces", "holo-markup" nur der Preload-Teil).
 // Zwei Helfer für Schriften:
 //  - trimFontFaces: Fontsource liefert pro CJK-Schrift ca. 120 unicode-range-Schnitte (~200 KB CSS), die das
 //    Stylesheet blockierend laden. Der Build behält nur die Schnitte, deren Bereich ein Zeichen aus den

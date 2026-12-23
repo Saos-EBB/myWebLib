@@ -1,4 +1,4 @@
-// Kern-14-Szene, kopiert aus kevdev-casual/src/demos/kern.ts (7d0582f).
+// Kern-14-Szene, kopiert aus privates Demo-Projekt: src/demos/kern.ts (7d0582f).
 // Die Beschriftung (Callout) baut die Szene selbst über dem Canvas, Stil in scene.css. Am Ende zwei Schritte ohne Teil (Konfigurieren, Ersatzteile).
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -131,7 +131,7 @@ export function buildScene(canvas: HTMLCanvasElement) {
   const DELAY: Record<string, number> = { case: 0, keyboard: 0, fans: .12, ssd: .16, board: .2, battery: .24 };
   const tgt = new THREE.Vector3(0, .3, 0), want = new THREE.Vector3(), aw = new THREE.Vector3();
   const st = { s: 0, label: "", lw: 0, x: 0, y: 0 };
-  // Beschriftung des hervorgehobenen Teils, als DOM über dem Canvas (aus placeCallout in kevdev-casual)
+  // Beschriftung des hervorgehobenen Teils, als DOM über dem Canvas (aus placeCallout in privates Demo-Projekt)
   const callout = document.createElement("div");
   callout.className = "callout"; callout.setAttribute("aria-hidden", "true");
   callout.innerHTML = "<i></i><em></em><span></span>";

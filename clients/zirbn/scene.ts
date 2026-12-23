@@ -1,4 +1,4 @@
-// Zirbn-Szene, kopiert aus kevdev-casual/src/demos/zirbn.ts (7d0582f).
+// Zirbn-Szene, kopiert aus privates Demo-Projekt: src/demos/zirbn.ts (7d0582f).
 // Sorten-Optik (Dose, Schrift) bleibt hier; Seitenfarben und Texte je Sorte stehen in client.json.
 import * as THREE from "three";
 import { REDUCE, V, col, ease, lerp, makeStudio, seg } from "@studio";

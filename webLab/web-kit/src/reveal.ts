@@ -1,4 +1,4 @@
-// Herkunft: kev.dev pages/me/reveal.ts.
+// Herkunft: alte Website (privat) pages/me/reveal.ts.
 // Ein Scroll-Reveal für die ganze Seite: jedes Element bekommt `is-in`, sobald
 // `threshold` davon sichtbar ist, danach wird es nicht mehr beobachtet.
 // Der versteckte Startzustand steht im CSS der Komponente unter html.reveal-on, z. B.

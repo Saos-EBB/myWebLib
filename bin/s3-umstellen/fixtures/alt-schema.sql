@@ -1,5 +1,5 @@
 -- Fixture für die Umstellung S3 → Kernel (U-s3): die Tabellen, die bin/s3-umstellen-lib.mjs `leseAlt` liest, in der Form des alten S3-Shops.
--- Herkunft: shop00 b7ea351, backend/migrations 007_shop.sql, 010_production_days.sql, 011_product_variants.sql, 013_offers.sql (listed),
+-- Herkunft: früherer Shop (privat) b7ea351, backend/migrations 007_shop.sql, 010_production_days.sql, 011_product_variants.sql, 013_offers.sql (listed),
 -- 016_discount_codes.sql. Ohne Verweise auf `users` (nicht gelesen), ohne Trigger und Indizes. Nur zum Testen, wird nie in einen Betrieb gespielt.
 CREATE TABLE shop_products (
     id uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,

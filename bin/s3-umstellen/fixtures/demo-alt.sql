@@ -1,4 +1,4 @@
--- Demo-Daten des alten S3-Shops: Kopie der Seeds aus shop00 b7ea351, backend/src/database/seeds/seed-shop.ts (10 Artikel, 9 Varianten, vat_rate 19 wie dort).
+-- Demo-Daten des alten S3-Shops: Kopie der Seeds aus früherer Shop (privat) b7ea351, backend/src/database/seeds/seed-shop.ts (10 Artikel, 9 Varianten, vat_rate 19 wie dort).
 -- Preise brutto in Cent; stock 1 = Einzelstück, NULL = auf Bestellung; production_days = Fertigungszeit (`lead` im Seed). Keine Bilder, keine Rabattcodes.
 
 INSERT INTO shop_products (sku, title, description, category, price_cents, vat_rate, stock, production_days, created_at)

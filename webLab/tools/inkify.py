@@ -1,4 +1,4 @@
-# Herkunft: kev.dev tools/inkify.py. Foto → Tuschezeichnung (Alternative zu stylize.sh), Maske aus cutout.mjs.
+# Herkunft: alte Website (privat), tools/inkify.py. Foto → Tuschezeichnung (Alternative zu stylize.sh), Maske aus cutout.mjs.
 """Photo → ink drawing, closer to a hand-drawn manga panel than tools/stylize.sh:
 XDoG lines (soft, varied weight, like a brush) + hatching by brightness
 (one direction for mid tones, cross-hatching for shadows, solid black below)

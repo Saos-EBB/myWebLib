@@ -1,4 +1,4 @@
-// Herkunft: s2-product/web/src/story.ts (Wiring aus kevdev-casual/src/demos/main.ts).
+// Herkunft: s2-product/web/src/story.ts (Wiring aus privates Demo-Projekt: src/demos/main.ts).
 // Port für den Static Export: hängt eine Kunden-Szene (clients/<slug>/scene.ts, `buildScene(canvas)`) an eine
 // `inhalte.buehne3d`-Sektion (Canvas + Schritte mit `data-schritt`). Kein three-Import hier: die Szene bringt three mit.
 

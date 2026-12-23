@@ -1024,7 +1024,7 @@
       "required": [
         "name"
       ],
-      "description": "s3/s4: nur slug, tier, name; der Rest steht in clients/<slug>/site.json (s3, Format shop00) bzw. tenant.json (s4, Format YourBrand)"
+      "description": "s3/s4: nur slug, tier, name; der Rest steht in clients/<slug>/site.json (s3, Format früherer Shop (privat)) bzw. tenant.json (s4, Format YourBrand.TS)"
     }
   }
 }

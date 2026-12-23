@@ -12,7 +12,7 @@ browser; the photo is never uploaded.
    cell, sized by brightness, each on a spring. The pointer pushes them
    away, they fly back. Idle once settled.
 
-Herkunft: kev.dev (`packages/face-dots`), eigenständig auch als https://github.com/Saos-EBB/faceDots. Frei von Seitenbezug.
+Herkunft: alte Website (privat) (`packages/face-dots`), eigenständig auch als https://github.com/Saos-EBB/faceDots. Frei von Seitenbezug.
 
 ## Use
 

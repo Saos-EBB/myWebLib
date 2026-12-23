@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import type { CheckoutSession, CreateCheckoutInput, PaymentEvent, PaymentGateway } from "./types";
 
 // Stripe Checkout (gehostete Seite), Zahlung wird sofort eingezogen.
-// Anders als shop00: keine Reservierung mit späterem capture. Für S2 reicht das.
+// Anders als früherer Shop (privat): keine Reservierung mit späterem capture. Für S2 reicht das.
 export class StripeGateway implements PaymentGateway {
   readonly kind = "stripe" as const;
   private readonly stripe: Stripe.Stripe;

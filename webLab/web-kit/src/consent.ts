@@ -1,4 +1,4 @@
-// Herkunft: kev-less src/core/consent.ts, src/music/youtube.ts (Muster der Einwilligungs-Box).
+// Herkunft: alte Website (privat) src/core/consent.ts, src/music/youtube.ts (Muster der Einwilligungs-Box).
 // Einwilligung je Fremddienst: wird erst nach Zustimmung geladen, im Browser gemerkt (localStorage),
 // auf der Datenschutzseite widerrufbar (`revokeConsent`). Schlüssel-Präfix und Dienst-IDs
 // gibt die Seite vor, z. B. hasConsent("meineseite-", "video"). Leeren der Website-Daten widerruft ebenfalls.

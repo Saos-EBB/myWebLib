@@ -1,4 +1,4 @@
-// Herkunft: webLab/web-kit/src/lightbox.ts (kev-legacy pages/notHosted/index.html, kev-me pages/me/lightbox.ts).
+// Herkunft: webLab/web-kit/src/lightbox.ts (meine alte Website, privat).
 // Als React-Baustein auf dem Dialog-Atom (@mylib/web): Escape, Klick auf den Hintergrund und Fokus-Falle macht das native <dialog>.
 import { Button, Dialog } from "@mylib/web";
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from "react";

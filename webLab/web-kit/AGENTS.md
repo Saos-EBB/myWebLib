@@ -5,7 +5,7 @@ Kleine Browser-Helfer für Kundenseiten, nur Quelltext (kein Build), per `import
 - `scrollToEl(el)` + `useSmoothScroll(l)`: Scroll zu Element unter der festen Leiste (`--bar-h`), mit Lenis oder ohne.
 - `protectMedia()`: kein Kontextmenü/Ziehen auf Bildern und Videos (nur eine Hürde).
 - `calm`: true bei „weniger Bewegung“.
-Herkunft: kev.dev (`pages/me/`), ohne Seitenbezug. Keine Kundentexte hier, Wörterbücher gehören in `clients/<slug>/`.
+Herkunft: alte Website (privat) (`pages/me/`), ohne Seitenbezug. Keine Kundentexte hier, Wörterbücher gehören in `clients/<slug>/`.
 - `hasConsent`/`grantConsent`/`revokeConsent` + `askBeforeLoad` (`consent.ts`): Einwilligung je Fremddienst, Präfix und IDs als Parameter; Hinweis-Dialog vor dem Laden externer Skripte.
 - `viewportHeight()` + `makeHeightOnlyResizeFilter()` (`viewport.ts`): 100vh-Probe für gepinnte Szenen, Resize-Filter gegen die Adressleiste.
 - `useLenisTicker(...)` + `createIdleLoop(...)` (`smooth.ts`): Lenis im gsap.ticker mit Startup-Gate; Lenis/GSAP als Instanzen übergeben, keine Abhängigkeit.

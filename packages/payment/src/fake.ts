@@ -3,7 +3,7 @@ import type { Billing, CheckoutSession, CreateCheckoutInput, PaymentEvent, Payme
 
 // Nur lokal (PAYMENTS=fake): ersetzt Stripe, damit der ganze Weg ohne Stripe-Konto testbar ist.
 // Sitzungen nur im Speicher und mit Ablauf (TTL); nach Neustart ist eine offene Testkasse weg.
-// Idee aus shop00 (modules/core/payment/fake-payment.gateway.ts).
+// Idee aus früherer Shop (privat) (modules/core/payment/fake-payment.gateway.ts).
 export class FakeGateway implements PaymentGateway {
   readonly kind = "fake" as const;
   private readonly sessions = new Map<string, { input: CreateCheckoutInput; amountCents: number; expiresAt: number }>();

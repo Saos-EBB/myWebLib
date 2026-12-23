@@ -5,7 +5,7 @@ import { defineModul } from "@mylib/kernel";
  * Modul `web-kit`: Frontend-Bausteine ohne eigene Fachdaten (Handoff docs/kernel/module/web-kit.md).
  * Keine Routen, keine Tabellen, keine Personendaten. Die Bausteine liegen in `ui/` (Export `@mylib/modul-web-kit/ui`),
  * die App bindet sie direkt ein. Die Consent-Entscheidung schreibt über die Einwilligungs-API des Kernels (k06),
- * nicht selbst. Herkunft der Bausteine: webLab/web-kit (kev.dev, kev-less, kev-legacy), siehe Dateikommentare in `ui/`.
+ * nicht selbst. Herkunft der Bausteine: webLab/web-kit (meine alte Website, privat), siehe Dateikommentare in `ui/`.
  */
 
 /** Welche Bausteine aktiv sind. Bewegung bleibt bei prefers-reduced-motion immer aus (macht der Baustein selbst). */

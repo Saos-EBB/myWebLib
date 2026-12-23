@@ -7,7 +7,7 @@ import type { Route } from "./http/router";
  * Tokens pro Mandant als CSS vom Server (Handoff k12 Schritt 1, Chat Nachr. 18/19: Komponenten lesen nur Tokens).
  * Ohne Flackern: die Datei kommt per <link> im <head> (blockiert das Rendern), hell/dunkel folgt
  * `prefers-color-scheme` ohne Skript, `<html data-look="hell|dunkel">` überschreibt.
- * Standardwerte und Namen: webLab/design/tokens.css (Herkunft kev-me tokens.css).
+ * Standardwerte und Namen: webLab/design/tokens.css (Herkunft alte Website (privat) tokens.css).
  */
 
 /**

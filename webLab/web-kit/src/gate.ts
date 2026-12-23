@@ -1,4 +1,4 @@
-// Herkunft: kev-legacy pages/saos/dev-gate.ts.
+// Herkunft: alte Website (privat) pages/saos/dev-gate.ts.
 // Passwort-Schranke vor einer Seite. Nur der SHA-256-Hash steht im Code (und ist damit öffentlich):
 // das hält Neugierige draußen, nicht Entschlossene. Darum ein LANGES Passwort nehmen.
 // Es zählen nur Buchstaben und Ziffern, Groß-/Kleinschreibung nicht (Tastaturlayout und Autofill

@@ -73,7 +73,7 @@ Hört:
 
 ## Quelle heute
 
-- neu (Vorlage: instantJobbot)
+- neu (Vorlage: JoB.BoT)
 
 Snippets aus Reusable:
 - [`imap-postfach-nur-lesend`](https://github.com/Saos-EBB/Reusable/tree/main/backend/mail-dokumente/imap-postfach-nur-lesend)

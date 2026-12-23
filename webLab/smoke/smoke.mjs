@@ -1,4 +1,4 @@
-// Herkunft: kev.dev-Aufteilung (Smoke-Skript der Zusammenführung).
+// Herkunft: alte Website (privat)-Aufteilung (Smoke-Skript der Zusammenführung).
 // Aufruf: node webLab/smoke/smoke.mjs <basis-url> [--headers] [--ignore-api] [--a11y] <route> [<route> …]
 //   node webLab/smoke/smoke.mjs http://localhost:4173 / /impressum "/seite#abschnitt" --headers
 // Lädt jede Route in Chromium, sammelt Konsolenfehler, pageerrors und fehlgeschlagene Requests (>=400)

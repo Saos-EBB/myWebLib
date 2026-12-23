@@ -1,4 +1,4 @@
-// Herkunft: kev-less pages/lessAdhd/main.ts (Lenis im gsap.ticker, Startup-Gate),
+// Herkunft: alte Website (privat) pages/lessAdhd/main.ts (Lenis im gsap.ticker, Startup-Gate),
 // kev-active pages/adhdActivated/aggressive-intro.ts (Variante ohne GSAP mit Idle-Stop).
 // Lenis und GSAP kommen als übergebene Instanzen, es gibt keine Imports und keine Abhängigkeit.
 

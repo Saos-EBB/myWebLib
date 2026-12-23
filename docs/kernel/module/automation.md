@@ -85,7 +85,7 @@ Gebaut als Stand 0.1.0, siehe `module/automation/AGENTS.md`.
 
 ## Quelle heute
 
-- neu (Vorlage: instantJobbot lib/filter-streit.ts, filter-model-bench.ts)
+- neu (Vorlage: JoB.BoT lib/filter-streit.ts, filter-model-bench.ts)
 
 Snippets aus Reusable:
 - [`strategie-mit-vorgelagerten-gates`](https://github.com/Saos-EBB/Reusable/tree/main/architektur/entwurfsmuster/strategie-mit-vorgelagerten-gates)

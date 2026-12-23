@@ -1,4 +1,4 @@
-// Herkunft: kev-less api/_contributions.ts, api/_hours.ts.
+// Herkunft: alte Website (privat) api/_contributions.ts, api/_hours.ts.
 // Liest den Contribution-Kalender aus dem öffentlichen GitHub-Profilfragment (dasselbe HTML, das
 // github.com/<nutzer> in seinen Graphen lädt). Kein Token, keine API. Aber es ist HTML: ändert GitHub
 // das Markup, kommt null zurück und die Seite blendet den Graphen aus.

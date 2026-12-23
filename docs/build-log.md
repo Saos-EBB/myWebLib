@@ -1,5 +1,9 @@
 # Build-Log
 
+## 2026-12-23 — docs: private source repos named neutrally
+**Was:** Herkunftsangaben nannten private Repos (alte Website, Demo-Projekt, früherer Shop, Vorgänger von JoB.BoT). Sie heißen jetzt neutral „privat“; wo es ein öffentliches Gegenstück gibt, steht dessen Name (JoB.BoT, YourBrand.TS). npm test: 964 bestanden, 28 übersprungen, 0 Fehler.
+**Nicht gebaut:** keine Links auf private Repos, Commit-Hashes in Herkunftszeilen bleiben.
+
 ## 2026-12-23 — docs: no concrete throttle values in public docs
 **Was:** Konkrete Drossel-Werte (z. B. Anfragen je Minute und Adresse, Login- und Setup-Drossel) stehen in AGENTS.md und Modul-Doku jetzt nur noch als „gedrosselt“. Sicherheitsparameter gehören nicht in die öffentliche Doku, der Code bleibt unverändert.
 **Nicht gebaut:** keine Änderung an Code oder Tests, Historie unverändert.

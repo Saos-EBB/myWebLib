@@ -29,7 +29,7 @@ export type Section =
   | (SectionHead & { type: "menu"; note?: string; allergens?: { code: string; label: string }[]; categories: MenuCategory[] })
   // src: Datei in clients/<slug>/public/ (wird beim Build mitkopiert)
   | (SectionHead & { type: "gallery"; images: GalleryImage[] });
-// Abschaltbare Module (Liste wie in YourBrand tenant.types.ts). Muss zum enum in client.schema.json passen (Test).
+// Abschaltbare Module (Liste wie in YourBrand.TS tenant.types.ts). Muss zum enum in client.schema.json passen (Test).
 export const MODULES = ["contact", "newsletter"] as const;
 export type Module = (typeof MODULES)[number];
 // s3 (Shop) / s4 (Community): client.json trägt nur die Identität, Inhalte liegen in site.json bzw. tenant.json
@@ -69,7 +69,7 @@ export interface Client {
     stage?: { images: { src: string; alt: string }[] };
     steps: Step[];
     sections?: Section[];
-    // "sticky": Header und Footer kleben, immer sichtbar (Muster aus kev.dev/me, Reusable kopf-und-fussleiste-klebend)
+    // "sticky": Header und Footer kleben, immer sichtbar (Muster aus alte Website (privat): me, Reusable kopf-und-fussleiste-klebend)
     bars?: "sticky";
     // Schmuckbild (z. B. Logo-Motiv) aus clients/<slug>/public/: groß und blass im Kopf, klein vor den Abschnitts-Überschriften
     decor?: { image: string };

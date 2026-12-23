@@ -1,4 +1,4 @@
-// Herkunft: kev-legacy pages/notHosted/index.html (Script ab Z. 385), kev-me pages/me/lightbox.ts.
+// Herkunft: alte Website (privat) pages/notHosted/index.html (Script ab Z. 385), alte Website (privat) pages/me/lightbox.ts.
 // Bildbetrachter mit <dialog>: Klick aufs Dunkle und Escape schließen (eingebaut), Pfeiltasten und
 // Wischen (ab 50 px, überwiegend waagerecht) blättern. Beschriftungen kommen von der Seite.
 

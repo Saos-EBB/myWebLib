@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Herkunft: kev.dev tools/stylize.sh. Voraussetzungen: ImageMagick 6 (convert, identify), für MASK: node tools/cutout.mjs.
+# Herkunft: alte Website (privat), tools/stylize.sh. Voraussetzungen: ImageMagick 6 (convert, identify), für MASK: node tools/cutout.mjs.
 # Reihenfolge der Asset-Pipeline: cutout.mjs (Maske) → stylize.sh (Tinte + Raster) oder inkify.py (Schraffur).
 # Turns photos (and video frames) into the page's manga look, as two masks:
 #   <name>-ink.webp   lines (edges) + the deepest shadows as solid black

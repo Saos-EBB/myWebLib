@@ -1,4 +1,4 @@
-// Herkunft: kev-me vite.config.ts (Plugin "legal-markup"), src/legal/kev-me-legal.ts (Abschnitts-Auswahl).
+// Herkunft: alte Website (privat) vite.config.ts (Plugin "legal-markup"), src/legal/alte Website (privat)-legal.ts (Abschnitts-Auswahl).
 // Statische Rechtsseiten, mehrsprachig: ALLE Sprachen stehen als data-legal-Blöcke im HTML und lesen
 // sich ohne JS (die erste Sprache ist sichtbar, die anderen `hidden`); legal/legal.ts zeigt dann die gewählte.
 // Die Texte kommen als Daten (siehe webLab/legal/legal-content.example.ts), hier steht kein Rechtstext.

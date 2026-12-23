@@ -1,4 +1,4 @@
-// Herkunft: kev.dev vite.config.ts (Plugin "page-urls").
+// Herkunft: alte Website (privat) vite.config.ts (Plugin "page-urls").
 // Mehrseiten-Vite ohne Router: jede Seite liegt in ihrem Ordner (pages/<ordner>/index.html) und ist ein eigener Rollup-Einstieg.
 // Vite schreibt dist/pages/<ordner>/index.html; dieses Plugin legt jede Seite unter ihrem URL-Namen ab
 // (dist/me.html, dist/yourbrand/index.html, …), damit die URLs nie vom Ordner abhängen.

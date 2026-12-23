@@ -1,7 +1,7 @@
 // Umstellung S3 (Shop) → Kernel (U-s3, docs/kernel/umstellung/u02-s3.md). Reine Funktionen (getestet) und der
 // Datenschritt gegen die öffentlichen Modul-APIs. Quelle der Dateien: site.json, about.json, client.json im Ordner --quelle (seit U-loeschen nicht mehr in clients/<slug>/), Quelle der
 // Daten: die alte S3-Datenbank (nur lesend, READ ONLY). Muster: bin/s2-umstellen-lib.mjs.
-// Herkunft der Texte (Widerruf, Versand, AGB, Datenschutz, Impressum, Wunschstück): s3-shop/frontend (shop00 b7ea351), hier an den
+// Herkunft der Texte (Widerruf, Versand, AGB, Datenschutz, Impressum, Wunschstück): s3-shop/frontend (früherer Shop (privat) b7ea351), hier an den
 // Kernel angepasst (keine Stripe-Reservierung, kein „Annahme“-Schritt). Alle Rechtstexte sind ungeprüfte Entwürfe.
 // Saos-Werte (Steuersätze, Versandarten, Fristen) werden NIE erfunden: sie bleiben null.
 

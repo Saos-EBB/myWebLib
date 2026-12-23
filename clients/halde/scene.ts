@@ -1,4 +1,4 @@
-// Halde-Szene, kopiert aus kevdev-casual/src/demos/halde.ts (7d0582f).
+// Halde-Szene, kopiert aus privates Demo-Projekt: src/demos/halde.ts (7d0582f).
 // Schnittstelle: buildScene(canvas) -> { renderer, scene, camera, update(sp, t, dt), setOption?(key, value, color) }
 import * as THREE from "three";
 import { REDUCE, V, col, ease, lerp, makeGround, makeStudio, seg, shade, smooth } from "@studio";

@@ -8,7 +8,7 @@ Für Agents, die hier eine Kundenseite erzeugen oder die Lib erweitern.
 3. **Design nur über Tokens** (`theme.tokens` → CSS-Variablen) und Block-Typen. Logik nicht anfassen.
 4. **Identität an einer Stelle:** slug in `tenant.json` (Kernel-Kunden) bzw. `client.json` (alte Kunden); Ports, DB-Name, Secrets in `clients/<slug>/.env` (von `mylib env` erzeugt, nicht im Git).
 5. Jede neue Seite muss webLab/checkliste.md erfüllen.
-6. **Quell-Repos** (kevdev-casual, kev.dev, shop00, YourBrand) werden nicht verändert, nur daraus kopiert. Herkunft im Dateikommentar nennen.
+6. **Quell-Repos** (meine privaten Vorgänger-Projekte) werden nicht verändert, nur daraus kopiert. Herkunft im Dateikommentar nennen.
 7. **Lizenzen fremder Quellen:** Code, Abhängigkeiten und Texte nur aus Apache-2.0, MIT, BSD oder ISC. Copyleft (GPL, AGPL, LGPL, MPL, CC BY-SA, …) nur nach Rückfrage bei Saos, auch wenn nur die Idee übernommen wird. Bei Doppellizenz die freie wählen und in der Herkunft nennen. Freigegebene Ausnahmen: `@axe-core/playwright` (MPL-2.0, nur devDependency im Smoke-Test, nie ausgeliefert), OWASP Cheat Sheets (CC BY-SA 4.0, nur lesen und verlinken, Inhalte in eigenen Worten), `sharp` (Apache-2.0, mitgeliefertes libvips LGPL-3.0; nur als Build-Werkzeug für Bildvarianten in `s2-product/web`, nie ausgeliefert. In den S3/S4-Backends lief sharp schon vorher serverseitig), PostGIS (GPL-2.0-or-later; nur als Datenbank-Extension für `module/orte`, per `sql/superuser.sql` eingerichtet, nichts davon kopiert oder ausgeliefert; Saos 2026-12-16). Ausgelieferte fremde Teile kommen in die `NOTICE.md` der Seite.
 
 ## Neuer Kunde: immer aus einer Kernel-Vorlage

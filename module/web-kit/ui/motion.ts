@@ -1,4 +1,4 @@
-// Herkunft: webLab/web-kit/src/motion.ts und reveal.ts (kev.dev pages/me/motion.ts, reveal.ts).
+// Herkunft: webLab/web-kit/src/motion.ts und reveal.ts (alte Website (privat) pages/me/motion.ts, reveal.ts).
 // Anders als dort ohne Modul-Zustand beim Import (kein matchMedia auf dem Server): alles über `umgebung`, testbar.
 // Ein Scroll-Reveal für die ganze Seite: jedes Element bekommt `is-in`, sobald `schwelle` davon sichtbar ist,
 // danach wird es nicht mehr beobachtet. Der versteckte Startzustand steht im CSS (css/web-kit.css) unter `.reveal-on`;

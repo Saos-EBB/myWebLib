@@ -11,7 +11,7 @@ import { routen } from "./routen";
  * Modul `automation`: Auslöser → Einstufen → Erzeugen → Aktion, mit Feedback-Schleife (Handoff docs/kernel/module/automation.md).
  * Erst Regeln (Regex), das Modell nur, wo keine Regel passt (`llm.einstufen`). Korrektur durch einen Menschen = Label;
  * der Nacht-Bench setzt einen Kandidaten nur aktiv, wenn er auf dem Prüfset strikt besser ist.
- * Herkunft: neu, Idee aus instantJobbot lib/filter-streit.ts und filter-model-bench.ts (nicht kopiert).
+ * Herkunft: neu, Idee aus JoB.BoT lib/filter-streit.ts und filter-model-bench.ts (nicht kopiert).
  */
 export { AutomationConfig } from "./config";
 export { satzFuerId } from "./labels";

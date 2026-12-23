@@ -1,4 +1,4 @@
-/* Herkunft: kev-me pages/me/tokens.css (Namensschema und Look-Mechanismus), neutrale Platzhalterwerte.
+/* Herkunft: alte Website (privat) pages/me/tokens.css (Namensschema und Look-Mechanismus), neutrale Platzhalterwerte.
    Komponenten benutzen NUR die semantischen Namen unten, nie einen Hex-Wert.
    <html data-look="…"> wählt einen Look; ohne Angabe gilt "hell". Looks vor dem ersten Paint setzen
    (kleines Inline-Skript im <head> oder in ein Modul ziehen, siehe checkliste.md Punkt 4 zur CSP).
