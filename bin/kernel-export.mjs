@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Static Export für Kernel-Kunden (U-s1, Spec docs/plan/status/U-s1.md): rendert die Seiten eines Mandanten beim Build
+// Static Export für Kernel-Kunden (U-s1): rendert die Seiten eines Mandanten beim Build
 // zu Dateien, die ohne laufende API ausgeliefert werden können (Caddy/nginx). Gleiche Renderer wie die Seite im Browser.
 //   node bin/kernel-export.mjs --tenant <slug|pfad> --aus <ordner> [--url https://…] [--caddy <datei>] [--nur-pruefen] [--ablaufplan]
 // Kunde = clients/<slug>/ (Wurzel per MYLIB_CLIENTS überschreibbar): tenant.json, inhalte/<pfad>.json, rechtstexte/<art>.json,
@@ -59,7 +59,7 @@ const TEXTE = {
   en: { impressum: "Legal notice", datenschutz: "Privacy", agb: "Terms", abschnitte: "Sections", nf: "Page not found", nfText: "This page does not exist. The name at the top left leads to the start page." },
 };
 
-/** Schema.org `LocalBusiness` (Port von skeletons/s2-product/web/seo.ts localBusinessJsonLd). Absolute URLs nur mit https-Basis. */
+/** Schema.org `LocalBusiness` (Port von s2-product/web/seo.ts localBusinessJsonLd). Absolute URLs nur mit https-Basis. */
 export function geschaeftJsonLd(g, name, basis, bild, logo) {
   if (!g) return undefined;
   return {

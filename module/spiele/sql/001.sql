@@ -1,5 +1,5 @@
 -- Spiele: Profil-Snapshot, Beef, Spielstand, Badges, Zähne, Ketten, Exil, Auszahlungen (N-spiele)
--- Quelle: skeletons/s4-community/backend/src/modules/hidden/{beef,badge,teeth} (Tabellen beefs, beef_votes, beef_comments, beef_games, badges, teeth).
+-- Quelle: s4-community/backend/src/modules/hidden/{beef,badge,teeth} (Tabellen beefs, beef_votes, beef_comments, beef_games, badges, teeth).
 -- Keine Fremdschlüssel auf andere Module (konto, profil): Personen sind nur IDs.
 
 -- Anzeigename aus dem Event profil.geaendert (Snapshot statt Fremdschlüssel).

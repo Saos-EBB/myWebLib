@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * CSV-Leser für die Ortsdatei: `name,country,region,population,lat,lng,is_capital`, Kopfzeile Pflicht.
  * Herkunft: Feldaufteilung nach RFC 4180 (Anführungszeichen, doppelte Anführungszeichen) aus
- * skeletons/s4-community/backend/src/database/seeds/seed-cities.ts, hier mit Zeilennummern und Prüfung je Zeile.
+ * s4-community/backend/src/database/seeds/seed-cities.ts, hier mit Zeilennummern und Prüfung je Zeile.
  * Fehlertexte nennen nur das Feld, nie den Zeileninhalt.
  */
 

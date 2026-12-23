@@ -9,7 +9,7 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ERLAUBT = new Set(["MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC", "PostgreSQL"]);
-// Nicht freigegeben, aber kein Abbruch: wird nur gemeldet (Entscheidung Saos 2026-12-11, docs/plan/entscheidungen.md).
+// Nicht freigegeben, aber kein Abbruch: wird nur gemeldet (Entscheidung Saos 2026-12-11).
 // Gilt nur, wenn der ganze Ausdruck genau diese Lizenz ist.
 const NUR_MELDEN = new Set(["OFL-1.1"]);
 const wurzel = resolve(process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), ".."));

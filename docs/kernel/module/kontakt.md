@@ -75,9 +75,9 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s2-product/api/src/modules/contact.module.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-requests.service.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-intake.service.ts`
+- `s2-product/api/src/modules/contact.module.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-requests.service.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-intake.service.ts`
 
 Snippets aus Reusable:
 - [`oeffentliches-formular-absichern`](https://github.com/Saos-EBB/Reusable/tree/main/backend/lastschutz-robustheit/oeffentliches-formular-absichern)

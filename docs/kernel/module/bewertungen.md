@@ -73,8 +73,8 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop.service.ts (Reviews)`
-- `skeletons/s3-shop/backend/src/modules/core/shop/dto/create-review.dto.ts`
+- `s3-shop/backend/src/modules/core/shop/shop.service.ts (Reviews)`
+- `s3-shop/backend/src/modules/core/shop/dto/create-review.dto.ts`
 
 Snippets aus Reusable:
 - [`wortfilter-mit-leetspeak-normalisierung`](https://github.com/Saos-EBB/Reusable/tree/main/algorithmen/text-verarbeitung/wortfilter-mit-leetspeak-normalisierung)

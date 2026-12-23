@@ -69,10 +69,9 @@ packages/
   kernel/              Kernel: Mandant, Konto, Module laden, Host, Smoke
   web/                 Frontend-Baukasten (f01/f02), App-Hülle, Bühne (3D)
   betrieb/             Stack-Dateien, Sicherung, Monitoring
-  core/, mail/         Reste der alten Skelette (Kandidaten zum Löschen, siehe docs/plan/status/U-loeschen.md); payment/ Zahlungs-Schnittstelle
+  core/, mail/         Reste der alten Skelette (Kandidaten zum Löschen); payment/ Zahlungs-Schnittstelle
 module/<name>/         Module mit Manifest (inhalte, katalog, bestellung, …), je eine AGENTS.md
 clients/<slug>/        ein Kunde: tenant.json, inhalte/, rechtstexte/, public/, Logo; je nach Kunde scene.ts, package.json; .env (nicht im Git)
-seed/quellen/          kopierte Demo-Seeds (YourBrand), Grundlage für ein späteres Seed-Konzept, nicht lauffähig
 docs/                  build-log.md (was wann gebaut wurde und warum), dieser Zettel
 .github/workflows/ci.yml   CI: Typen, Tests mit echter Datenbank, Lizenzen, Export und Smoke aller Kunden
 ```
@@ -88,7 +87,7 @@ Wenn du einen Kunden verstehen willst, lies in dieser Reihenfolge: `clients/<slu
 | die 3D-Szene ändern | `clients/<slug>/scene.ts`, Schnittstelle in `packages/web/src/buehne/buehne.ts` |
 | ein neues Feld in der tenant.json | im Manifest des Moduls (`config`-Schema) oder im Kernel, mit Test; Vertrag in [docs/kernel/manifest.md](kernel/manifest.md) |
 | prüfen, ob alles noch geht | `npm test`, `npm run typecheck`, `mylib up` + `mylib smoke` für einen Kunden je betroffener Stufe |
-| nachlesen, warum etwas so ist | `docs/build-log.md`, [HANDOFF.md](../HANDOFF.md) (Hintergrund und Entscheidungen), `git log` |
+| nachlesen, warum etwas so ist | `docs/build-log.md`, `git log` |
 
 ## 5. Stolpersteine
 

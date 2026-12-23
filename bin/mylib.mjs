@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // mylib: Kunden anlegen und deren Stack starten. Kunden liegen in clients/<slug> und sind Kernel-Kunden
 // (tenant.json mit Schlüssel `module`, siehe bin/mylib-kernel.mjs), mit drei Auslieferungen (statisch, kernel, app).
-// Der alte Weg (client.json, skeletons/) ist mit U-loeschen weg. Wurzel der Kunden: MYLIB_CLIENTS.
+// Der alte Weg (client.json, Skelette) ist mit U-loeschen weg. Wurzel der Kunden: MYLIB_CLIENTS.
 //   mylib new <slug> [--from pizzeria] [--port 8081]  Kundenordner aus einer Kernel-Vorlage, .env mit frischen Geheimnissen
 //   mylib env <slug> [--port 8081]                   nur .env anlegen (z. B. nach frischem Clone)
 //   mylib check <slug>                                Export-Prüfung (siehe bin/mylib-kernel.mjs)

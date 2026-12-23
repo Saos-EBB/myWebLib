@@ -73,7 +73,7 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/core/notifications`
+- `s4-community/backend/src/modules/core/notifications`
 
 Snippets aus Reusable:
 - [`benachrichtigungen-zusammenfuehren`](https://github.com/Saos-EBB/Reusable/tree/main/frontend/state/benachrichtigungen-zusammenfuehren)

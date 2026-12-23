@@ -1,5 +1,5 @@
 -- Katalog: Produkte, Varianten, Bilder (Handoff module/katalog, Schritt 1)
--- Herkunft: Zuschnitt aus skeletons/s3-shop (Migrationen 007/009/010/011/013/014), Preise in Cent, Bestand NULL = unbegrenzt.
+-- Herkunft: Zuschnitt aus s3-shop (Migrationen 007/009/010/011/013/014), Preise in Cent, Bestand NULL = unbegrenzt.
 -- pg_trgm ist eine „trusted“ Erweiterung: der Eigentümer der DB (mylib_migrator) darf sie anlegen, kein Superuser nötig.
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA katalog;
 

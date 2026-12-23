@@ -143,4 +143,4 @@ systemd-Timer wie oben, nur mit `OnCalendar=monthly` und `ExecStart=%h/myweblib/
 
 ## Wiederherstellen aus der Kopie
 
-Dateien sind dieselben wie am Server. Einspielen für Kernel-Kunden: `bin/backup-restore-test.sh` zeigt den Weg (Dump mit `gpg` entschlüsseln, `pg_restore`). Die Anleitungen der alten Skelette stehen nur noch in der Git-Geschichte (`skeletons/*/AGENTS.md`, Commit vor dem Lösch-Commit, `git log --diff-filter=D -- skeletons`).
+Dateien sind dieselben wie am Server. Einspielen für Kernel-Kunden: `bin/backup-restore-test.sh` zeigt den Weg (Dump mit `gpg` entschlüsseln, `pg_restore`).

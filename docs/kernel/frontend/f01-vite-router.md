@@ -11,7 +11,7 @@ Ein Frontend-Stack für alle Mandanten. Next fliegt raus (wird heute nur als Rou
 - Routen-Wächter (Login, Recht) aus den Rechten des Manifests.
 - SEO-Seiten rendert das Backend (inhalte, katalog), das SPA übernimmt danach.
 - fetch-Wrapper mit Cookie, CSRF, Fehlercodes. State: Signals statt zustand.
-- Quelle: `skeletons/s2-product/web` (Vite), `skeletons/s3-shop/frontend`, `skeletons/s4-community/frontend` (Next).
+- Quelle: `s2-product/web` (Vite), `s3-shop/frontend`, `s4-community/frontend` (Next).
 
 ## PR-Schritte
 

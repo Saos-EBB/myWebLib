@@ -1,6 +1,6 @@
 # Zusatz für den Betrieb (mylib deploy): docker compose -f compose.yml|compose.statisch.yml -f compose.prod.yml …
 # Caddy lauscht auf 80/443, holt das Zertifikat für SITE_ADDRESS selbst und sendet HSTS.
-# Sicherung der DB (auslieferung "kernel"): noch nicht gebaut, siehe docs/plan/status/U-s1.md (Weggelassen).
+# Sicherung der DB (auslieferung "kernel"): noch nicht gebaut (Weggelassen).
 services:
   web:
     ports: !override

@@ -7,7 +7,7 @@ import { ANNA, BERT, heute, plusTage, starte, type Umgebung } from "./mitglieder
 
 /**
  * Akzeptanztests A4, Teil 1: Rollen, Export, Löschjob. Black-Box über HTTP, Manifest (export/jobs) und DB-Abfragen.
- * Setup-Daten gehen direkt per SQL in die Tabellen aus docs/plan/status/A4.md (Spalten dort festgelegt).
+ * Setup-Daten gehen direkt per SQL in die Tabellen (Spalten laut interner Planung).
  * Datumswerte sind relativ zu heute gesetzt.
  */
 describe("mitglieder: Manifest", () => {

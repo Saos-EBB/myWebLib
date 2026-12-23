@@ -100,7 +100,7 @@ Snippets aus Reusable:
 
 ## Wie gebaut (Stand N-mail-eingang)
 
-Code: `module/mail-eingang`, Details in dessen `AGENTS.md`, Entwurf und Begründungen in [`docs/plan/status/N-mail-eingang.md`](../../plan/status/N-mail-eingang.md). Abweichungen von der Spec (die Codebase gilt):
+Code: `module/mail-eingang`, Details in dessen `AGENTS.md`. Abweichungen von der Spec (die Codebase gilt):
 
 - Kein eigenes SMTP und keine `SMTP_*`-Secrets: gesendet wird nur über die Kernel-Outbox (`ctx.mail`, Vorlage `antwort`, Doppelversand-Sperre `antwort-<Entwurf-ID>`). Die Antwort kommt von `KERNEL_MAIL_VON`, ohne `In-Reply-To`/`References`/`Reply-To`.
 - Secrets mit festen Namen `MAIL_EINGANG_IMAP_USER`, `MAIL_EINGANG_IMAP_PASS` (statt `IMAP_*`); Host, Port, Ordner und TLS stehen in der Config.

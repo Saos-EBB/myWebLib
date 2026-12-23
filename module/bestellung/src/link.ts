@@ -4,7 +4,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * Bestell-Link: `<id>.<ablaufTag>.<HMAC-SHA-256>` (Handoff module/bestellung, Abschnitt Bestell-Link).
  * `ablaufTag` = Tage seit 1970 (UTC), bis einschließlich diesem Tag gültig. Signiert, läuft ab, deterministisch:
  * gleiche Bestellung und gleiche Config liefern denselben Link, ohne dass ein Token in der DB steht.
- * Herkunft: Idee aus skeletons/s3-shop `shop-order-token.ts` (HMAC-Link), hier mit Ablauf und ohne Klartext in der DB.
+ * Herkunft: Idee aus s3-shop `shop-order-token.ts` (HMAC-Link), hier mit Ablauf und ohne Klartext in der DB.
  */
 
 const TAG_MS = 86_400_000;

@@ -7,7 +7,7 @@ Einstellungen, die der Owner zur Laufzeit ändert, getrennt von `tenant.json` (d
 ## Inhalt
 
 - Schreiben nur per Whitelist aus den Manifest-`config`-Schemas (Felder mit `laufzeit: true`).
-- Quelle: `skeletons/s3-shop/backend/src/modules/core/system-settings`, `skeletons/s4-community/backend/src/modules/core/system-settings`.
+- Quelle: `s3-shop/backend/src/modules/core/system-settings`, `s4-community/backend/src/modules/core/system-settings`.
 
 ## PR-Schritte
 

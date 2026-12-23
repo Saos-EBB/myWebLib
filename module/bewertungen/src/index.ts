@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
 
 /**
  * Modul `bewertungen` (Handoff docs/kernel/module/bewertungen.md): Produktbewertungen mit Freigabe.
- * Herkunft: skeletons/s3-shop/backend/src/modules/core/shop (shop.service.ts upsertReview/hasBought, dto/create-review.dto.ts:
+ * Herkunft: s3-shop/backend/src/modules/core/shop (shop.service.ts upsertReview/hasBought, dto/create-review.dto.ts:
  * Sterne 1-5, Text höchstens 1000, eine Bewertung je Käufer und Artikel, Drosselung 30/h). Neu gegenüber S3: Freigabe, Gast mit
  * Bestell-Token, Löschen. Keyset-Cursor nach Reusable keyset-pagination-opaker-cursor.
  * Wer gekauft hat, sagt der Port `bestellung.kauf_pruefen` (Vertrag steht in docs/kernel/verbindungen.md). Kein Import fremder Module.

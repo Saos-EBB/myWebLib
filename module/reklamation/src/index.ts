@@ -5,7 +5,7 @@ import { Antwort, defineModul, HttpFehler, type ModulKontext } from "@mylib/kern
 
 /**
  * Modul `reklamation`: Reklamationsfälle zu Bestellungen, Erstattung anstoßen (docs/kernel/module/reklamation.md).
- * Herkunft: Zuschnitt aus skeletons/s3-shop/backend/src/modules/core/shop (shop-cases.service: eine offene Meldung je Bestellung,
+ * Herkunft: Zuschnitt aus s3-shop/backend/src/modules/core/shop (shop-cases.service: eine offene Meldung je Bestellung,
  * Gründe, Verlauf mit internen Notizen, Abschluss mit Ergebnis; shop-refund.service: nur einmal erstatten, höchstens der offene Rest).
  * Statuswechsel nur entlang der Tabelle `uebergaenge` (Trigger in der DB, dazu bedingtes UPDATE im Code; Reusable
  * sql-guarded-statusuebergang). Das Bestell-Token prüft nur `bestellung` (Port `fuer_reklamation`, Vertrag in docs/kernel/verbindungen.md),

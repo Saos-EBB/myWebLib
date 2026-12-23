@@ -78,9 +78,9 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s2-product/api/src/payment.controller.ts`
-- `skeletons/s3-shop/backend/src/modules/core/payment`
-- `skeletons/s4-community/backend/src/modules/core/payment (ohne Coins)`
+- `s2-product/api/src/payment.controller.ts`
+- `s3-shop/backend/src/modules/core/payment`
+- `s4-community/backend/src/modules/core/payment (ohne Coins)`
 - `packages/payment`
 
 Snippets aus Reusable:

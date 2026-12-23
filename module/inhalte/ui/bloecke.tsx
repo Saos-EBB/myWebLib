@@ -7,7 +7,7 @@ import { filtereKarte } from "../src/karte-filter";
  * Renderer der inhalte-Blöcke für die Block-Registry (f02, packages/web/src/bloecke.tsx).
  * Die Daten sind beim Speichern geprüft (src/bloecke.ts), hier wird nur angezeigt.
  * CSS: module/inhalte/css/inhalte.css, nur Tokens.
- * Herkunft: S2 (skeletons/s2-product/web, packages/core/src/types.ts: Step, Section menu/gallery).
+ * Herkunft: S2 (s2-product/web, packages/core/src/types.ts: Step, Section menu/gallery).
  */
 
 type Daten<T extends BlockTyp> = Extract<Block, { typ: T }>["daten"];

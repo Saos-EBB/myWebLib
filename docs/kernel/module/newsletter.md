@@ -73,8 +73,8 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s2-product/api/src/modules/newsletter.module.ts`
-- `skeletons/s2-product/web/src/newsletter.ts`
+- `s2-product/api/src/modules/newsletter.module.ts`
+- `s2-product/web/src/newsletter.ts`
 
 Snippets aus Reusable:
 - [`abmelden-mit-einem-klick-rfc8058`](https://github.com/Saos-EBB/Reusable/tree/main/backend/mail-dokumente/abmelden-mit-einem-klick-rfc8058)

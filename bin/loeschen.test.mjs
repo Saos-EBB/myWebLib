@@ -91,48 +91,8 @@ describe("Workspaces und Lockfile (Kriterium 5)", () => {
   });
 });
 
-describe("YourBrand-Demo unverändert in seed/quellen/yourbrand (Kriterium 6)", () => {
-  // Blob-Hashes der Dateien im myLib-Commit cda32f9 (git rev-parse cda32f9:<alter Pfad>), fest eingetragen, damit der Test im flachen CI-Klon läuft
-  const BLOBS = {
-    "demo-users.yaml": "b5ab794086f7b4e418c0af49daa649fcbf9b778f",
-    "demo-relations.yaml": "1a25f5aeeb41be6bcb3ec9b58e11044217e1da48",
-    "demo-seed.ts": "a2b761fc5c386ca0d7d523e97da466d4d2e87a3a",
-    "demo-relations-seed.ts": "228014764cd9581723db923336fb3b0bba0ae485",
-    "demo-full-reset.ts": "03034f0e68de28db7a4698e5611af6bd95a665d2",
-    "demo-seed-path.ts": "ce5c96de5b3b160e8d467bc24247c55b1c6e387b",
-    "demo-seed-path.spec.ts": "1fb1f30e38e51c29e1646bcb70a68b51415b3ead",
-    "seed-shared.ts": "92e148b75dbabef0aaead6146a44bcdadf7b403a",
-    "seed-backdate.ts": "617d84a274604d8df629438c9451c4c4dcb3a728",
-    "seed-board-care.ts": "91f6d74cbe41aa1c7006925de2e0e47adbe27419",
-    "seed-cities.ts": "cea82d74ec535524d71b69fcf41248561a25df5f",
-    "seed-coin-transactions.ts": "1d6225b4025a40d10e43d5f6efe327e46b9e0cd2",
-    "seed-extra-users.ts": "191bd2d503cfab6c64c07326fb09434a0170dff7",
-    "seed-media.ts": "b2b99b5aa944c5a36ab52dd44cdd22b38a4e4a2f",
-    "seed-shop.ts": "cd1b04cb2fcf7665cfe851c80932b3f425107177",
-    "seed-subscriptions-payments.ts": "a89a7f39ecdaa9100cbe73b32fddcd332dd4ef10",
-    "LICENSE": "a90bf63523d2cc847001ebec4e4c3bca0c304734",
-    "ASSETS.md": "ee65468e5e68ec7306c868d2c0decd4ab29313b6",
-  };
-  const dir = "seed/quellen/yourbrand";
-  const blob = (f) => { const b = readFileSync(join(wurzel, f)); return createHash("sha1").update(`blob ${b.length}\0`).update(b).digest("hex"); };
-  test("genau die 16 Seed-Dateien, LICENSE, ASSETS.md und README.md; keine cities.csv", () => {
-    assert.deepEqual(readdirSync(join(wurzel, dir)).sort(), [...Object.keys(BLOBS), "README.md"].sort());
-    assert.equal(Object.keys(BLOBS).length, 18);
-    assert.equal(existsSync(join(wurzel, dir, "cities.csv")), false);
-    assert.equal(tracked(dir).length, 19);
-  });
-  test("Inhalt jeder der 18 Dateien = Blob im alten Pfad (cda32f9), unverändert", () => {
-    for (const [f, hash] of Object.entries(BLOBS)) assert.equal(blob(`${dir}/${f}`), hash, f);
-  });
-  test("README nennt Herkunftspfad, cda32f9, „All rights reserved“ und ASSETS.md", () => {
-    const r = lies(`${dir}/README.md`);
-    for (const x of ["skeletons/s4-community/backend/src/database/seeds/", "cda32f9", "All rights reserved", "ASSETS.md", "Seed-Konzept"]) assert.ok(r.includes(x), x);
-    assert.match(lies(`${dir}/LICENSE`), /All rights reserved/);
-  });
-  test("seed ist kein Workspace, hat kein package.json/tsconfig.json, steht in .dockerignore", () => {
-    assert.deepEqual(tracked("seed").filter((f) => /(^|\/)(package|tsconfig[^/]*)\.json$/.test(f)), []);
-    assert.ok(lies(".dockerignore").split("\n").includes("seed"));
-  });
+describe("seed/ (Kriterium 6)", () => {
+  test("seed/ ist nicht im Git", () => assert.deepEqual(tracked("seed"), []));
 });
 
 describe("CI", () => {

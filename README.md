@@ -13,7 +13,7 @@ Alle Kunden laufen auf dem Kernel (`packages/kernel`) mit Modulen (`module/`) un
 | `kernel` | Postgres + Kernel + Caddy: Seiten aus `inhalte/`, dazu Module (Kasse, Kontakt, Newsletter, Shop, Rechnungen, …) | `clients/halde`, `kern`, `zirbn`, `maschenwerk` |
 | `app` | Postgres + Kernel + Caddy, nur die App (Konto, Community-Module), kein `inhalte` | `clients/kiez`, `campus-match` |
 
-Die alten Skelette (S2, S3 Shop, S4 Community) und die `client.json` der Kunden sind mit U-loeschen gelöscht; sie stehen in der Git-Geschichte (der Commit vor dem Lösch-Commit: `git log --diff-filter=D -- skeletons`, Einzelheiten in [Status U-loeschen](docs/plan/status/U-loeschen.md)).
+Die alten Skelette (S2, S3 Shop, S4 Community) und die `client.json` der Kunden sind mit U-loeschen gelöscht; sie stehen in der Git-Geschichte (der Commit vor dem Lösch-Commit: `git log --diff-filter=D -- skeletons`, Einzelheiten in [Status U-loeschen]).
 
 ## Schnellstart
 

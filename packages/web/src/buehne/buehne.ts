@@ -1,8 +1,8 @@
-// Herkunft: skeletons/s2-product/web/src/story.ts (Wiring aus kevdev-casual/src/demos/main.ts).
+// Herkunft: s2-product/web/src/story.ts (Wiring aus kevdev-casual/src/demos/main.ts).
 // Port für den Static Export: hängt eine Kunden-Szene (clients/<slug>/scene.ts, `buildScene(canvas)`) an eine
 // `inhalte.buehne3d`-Sektion (Canvas + Schritte mit `data-schritt`). Kein three-Import hier: die Szene bringt three mit.
 
-/** Was die Szene des Kunden liefert (Schnittstelle in skeletons/s2-product/AGENTS.md). */
+/** Was die Szene des Kunden liefert (Schnittstelle in s2-product/AGENTS.md). */
 export interface Szene {
   readonly renderer: {
     setSize(breite: number, hoehe: number, stil?: boolean): void;

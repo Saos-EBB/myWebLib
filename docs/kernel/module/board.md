@@ -74,7 +74,7 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/core/board`
+- `s4-community/backend/src/modules/core/board`
 
 Snippets aus Reusable:
 - [`keyset-pagination-opaker-cursor`](https://github.com/Saos-EBB/Reusable/tree/main/db/indizes-abfragen/keyset-pagination-opaker-cursor)

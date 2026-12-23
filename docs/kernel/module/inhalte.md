@@ -72,11 +72,11 @@ Ports für `studio` (gebaut): `bloecke_schema`, `bloecke_pruefen`, `seiten`, `se
 
 ## Quelle heute
 
-- `skeletons/s2-product/web/src/story.ts`
-- `skeletons/s2-product/web/src/hero.ts`
-- `skeletons/s2-product/web/src/page.ts`
+- `s2-product/web/src/story.ts`
+- `s2-product/web/src/hero.ts`
+- `s2-product/web/src/page.ts`
 - `clients/*/scene.ts (S1/S2)`
-- `skeletons/s3-shop/backend/src/common/site/site-config.ts`
+- `s3-shop/backend/src/common/site/site-config.ts`
 
 Snippets aus Reusable:
 - [`inhalte-als-daten-renderer-registry`](https://github.com/Saos-EBB/Reusable/tree/main/frontend/bausteine-widgets/inhalte-als-daten-renderer-registry)

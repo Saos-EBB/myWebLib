@@ -1,6 +1,6 @@
 # @mylib/modul-auftraege
 
-Aufträge einstufen (KI über `automation`) und nach Regeln verteilen (keine KI), Warnung bei Unterbelegung. Handoff: `docs/kernel/module/auftraege.md`, Entwurf und Stand: `docs/plan/status/N-auftraege.md`.
+Aufträge einstufen (KI über `automation`) und nach Regeln verteilen (keine KI), Warnung bei Unterbelegung. Handoff: `docs/kernel/module/auftraege.md`.
 
 - Neu geschrieben, kein Code kopiert. Muster `zustandsautomat-als-uebergangstabelle` (Reusable) als Idee für `UEBERGAENGE` in `src/zuweisen.ts`. Braucht `automation`, nutzt `kalender`.
 - Keine Leistungsdaten: kein Abschlusszeitpunkt, keine Dauer, Bewertung oder Quote, keine Ansicht, die Personen zählt, vergleicht oder sortiert. Strukturtest prüft die Spaltennamen.

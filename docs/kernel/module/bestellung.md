@@ -78,15 +78,15 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-checkout.service.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-orders.service.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-orders-admin.service.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-discount.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-fulfillment.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-order-token.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-risk.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-follow-up.service.ts`
-- `skeletons/s2-product/api/src/shop.service.ts (Gast-Kasse)`
+- `s3-shop/backend/src/modules/core/shop/shop-checkout.service.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-orders.service.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-orders-admin.service.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-discount.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-fulfillment.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-order-token.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-risk.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-follow-up.service.ts`
+- `s2-product/api/src/shop.service.ts (Gast-Kasse)`
 
 Snippets aus Reusable:
 - [`idempotency-keys-fuer-zahlungsaufrufe`](https://github.com/Saos-EBB/Reusable/tree/main/backend/zahlung/idempotency-keys-fuer-zahlungsaufrufe)

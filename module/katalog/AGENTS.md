@@ -1,6 +1,6 @@
 # @mylib/modul-katalog
 
-Modul `katalog` (Handoff `docs/kernel/module/katalog.md`, Entwurf `docs/plan/status/N-katalog.md`): Produkte, Varianten, Bilder, Preise, CSV-Import. Zuschnitt aus dem S3-Shop (`skeletons/s3-shop/.../core/shop`), Herkunft in den Dateikommentaren. Status `live`; `bedarf` steht noch auf `null` (`npm run messen`, danach `npm run katalog`: eigener Schritt).
+Modul `katalog` (Handoff `docs/kernel/module/katalog.md`): Produkte, Varianten, Bilder, Preise, CSV-Import. Zuschnitt aus dem S3-Shop (`s3-shop/.../core/shop`), Herkunft in den Dateikommentaren. Status `live`; `bedarf` steht noch auf `null` (`npm run messen`, danach `npm run katalog`: eigener Schritt).
 
 - Config (`tenant.module.katalog`), alles ohne Standard: `waehrung` (`EUR`, 3 Großbuchstaben), `steuersaetze` (z. B. `[0, 10, 20]`), `bestandswarnungAb` (Ganzzahl; `null` = nie warnen). Solange `waehrung` oder `steuersaetze` `null` ist: Lesen geht, Schreiben und Import → 409 (`details.grund = "nicht_eingerichtet"`), Port `preis` wirft. Die DE-Sätze 0/7/19 aus S3 sind bewusst nicht übernommen.
 - Preise in Cent (`preis_cent`), Steuersatz je Produkt aus `steuersaetze`. Bestand `NULL` = unbegrenzt. Mit aktiven Varianten zählt der Bestand der Variante, sonst der des Produkts; Endpreis = Produktpreis + `aufpreisCent`.

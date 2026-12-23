@@ -75,7 +75,7 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/core/moderation`
+- `s4-community/backend/src/modules/core/moderation`
 
 Snippets aus Reusable:
 - [`auto-sperre-nach-meldungen`](https://github.com/Saos-EBB/Reusable/tree/main/backend/lastschutz-robustheit/auto-sperre-nach-meldungen)

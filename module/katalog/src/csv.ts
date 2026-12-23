@@ -1,5 +1,5 @@
 /**
- * CSV für den Produkt-Import. Herkunft: skeletons/s3-shop/backend/src/modules/core/shop/shop-csv.ts (eigener Code),
+ * CSV für den Produkt-Import. Herkunft: s3-shop/backend/src/modules/core/shop/shop-csv.ts (eigener Code),
  * neu geschrieben ohne class-validator: Zeilen prüft das zod-Schema des Moduls (index.ts), hier steht nur das Lesen.
  */
 

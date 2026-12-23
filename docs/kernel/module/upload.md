@@ -57,4 +57,4 @@ Nur wenn `virenscan` im Manifest des Kunden aktiv ist; sonst ist `scan` NULL und
 
 ## Offen
 
-Nichts. (Weggelassen: Liste der eigenen Dateien, Einzel-Löschen, Nachscan alter Dateien, Fortschrittsbalken, Upload als Block; Details `docs/plan/status/F-upload.md`.)
+Nichts. (Weggelassen: Liste der eigenen Dateien, Einzel-Löschen, Nachscan alter Dateien, Fortschrittsbalken, Upload als Block.)

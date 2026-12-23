@@ -3,7 +3,7 @@ import { ThemeSchema, FARBEN_HELL, ALLGEMEIN } from "@mylib/kernel";
 
 /**
  * Block-Schemas der Bestellung für `inhalte` (Port `bloecke_pruefen`, docs/kernel/umstellung/u01-s2.md Schritt 3).
- * Herkunft: Zuschnitt des S2-Blocks `buy` / `options` / `products` (skeletons/s2-product, packages/core/src/types.ts), eigener Code.
+ * Herkunft: Zuschnitt des S2-Blocks `buy` / `options` / `products` (s2-product, packages/core/src/types.ts), eigener Code.
  * `werte[<option>.<wert>].tokens` setzt Theme-Farben, solange der Wert gewählt ist; Namen und Werte prüft das Theme-Schema des Kernels,
  * dazu nur Farb-Tokens (kein Abstand, keine Schrift).
  */

@@ -9,8 +9,8 @@ import { MAX_MENGE, MAX_POSITIONEN, RechenFehler, fasseZusammen, normalisiereCod
 
 /**
  * Modul `bestellung`: Warenkorb, Checkout (Gast und Konto), Rabattcodes, Bestellstatus, Versand (docs/kernel/module/bestellung.md).
- * Herkunft: Zuschnitt aus skeletons/s3-shop (shop-checkout, shop-discount, shop-orders, shop-follow-up, shop-fulfillment) und
- * skeletons/s2-product (shop.service, Gast-Kasse). Preise nur aus dem Port `katalog.preis`, Zahlung nur über den Port `zahlung.starten`.
+ * Herkunft: Zuschnitt aus s3-shop (shop-checkout, shop-discount, shop-orders, shop-follow-up, shop-fulfillment) und
+ * s2-product (shop.service, Gast-Kasse). Preise nur aus dem Port `katalog.preis`, Zahlung nur über den Port `zahlung.starten`.
  * Statuswechsel nur entlang der Tabelle `uebergaenge` (Trigger in der DB, dazu bedingtes UPDATE im Code).
  */
 

@@ -70,8 +70,8 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/hidden/coin`
-- `skeletons/s4-community/backend/src/modules/core/payment (Coin-Teil)`
+- `s4-community/backend/src/modules/hidden/coin`
+- `s4-community/backend/src/modules/core/payment (Coin-Teil)`
 
 Snippets aus Reusable:
 - [`guthaben-ledger-idempotent`](https://github.com/Saos-EBB/Reusable/tree/main/db/buchungen-nummern/guthaben-ledger-idempotent)

@@ -6,7 +6,7 @@ import { fuegeHinzu, geld, leseKorb, schreibeKorb } from "./seiten";
 /**
  * Blöcke der Bestellung für die Block-Registry (u01 Schritt 3): `bestellung.kaufen` (Produkt mit Option-Gruppen, Preis, Knopf
  * in den Warenkorb) und `bestellung.zubehoer` (Liste kleiner Produkte). Die Daten prüft der Port `bloecke_pruefen`, hier wird nur angezeigt.
- * Herkunft: Zuschnitt des S2-Kauf-Blocks (skeletons/s2-product/web, Blöcke buy/options/products), eigener Code.
+ * Herkunft: Zuschnitt des S2-Kauf-Blocks (s2-product/web, Blöcke buy/options/products), eigener Code.
  * Preise kommen aus `GET /api/katalog/produkte/:slug` (immer aus der DB); ohne JavaScript bleibt ein Link auf `/katalog/<slug>`.
  * Wahl einer Option: Ereignis `mylib:option { schluessel, wert, farbe? }` am window (die 3D-Szene der Seite hört darauf, kein Import
  * zwischen Modulen) und die `tokens` des Werts als CSS-Variablen am <html>, solange er gewählt ist.

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Einzige Stelle, die den Port `orte.im_umkreis` kennt (Form wie module/orte, docs/plan/status/N-orte.md).
+ * Einzige Stelle, die den Port `orte.im_umkreis` kennt (Form wie module/orte).
  * Weicht der Port einmal ab, wird nur diese Datei angepasst. Entfernung kommt nur als Stufe (S4 `distance-bucket.ts`).
  */
 export const STUFEN = ["<5", "<10", "<25", "<50", ">50"] as const;

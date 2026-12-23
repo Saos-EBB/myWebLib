@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 /**
  * Block `kontakt.formular` (u01 Schritt 5): Kontaktformular mit Altcha (Header X-Altcha, Löser in @mylib/web).
  * Die App hängt ihn ans Ende der Startseite, wenn das Modul aktiv ist; es gibt keine Daten dazu in `inhalte`.
- * Herkunft: Zuschnitt des S2-Kontaktformulars (skeletons/s2-product/web), eigener Code. CSS: css/kontakt.css, nur Tokens.
+ * Herkunft: Zuschnitt des S2-Kontaktformulars (s2-product/web), eigener Code. CSS: css/kontakt.css, nur Tokens.
  */
 
 export interface FormularDaten { readonly name: string; readonly email: string; readonly telefon: string; readonly nachricht: string }

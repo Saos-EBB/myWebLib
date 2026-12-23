@@ -1,5 +1,5 @@
 // Legt eine alte S4-Datenbank mit Demo-Daten an (für Tests und die Browser-Prüfung des Umzugs).
-// Herkunft: skeletons/s4-community/backend/src/database/seeds/demo-users.yaml (Nicknamen, Rollen, Städte),
+// Herkunft: s4-community/backend/src/database/seeds/demo-users.yaml (Nicknamen, Rollen, Städte),
 // demo-relations.yaml (Chats der Hero-Konten, Blocks entfallen) und seed-board-care.ts (Aushänge).
 // Eine feste Teilmenge, kein Import der YAML-Dateien: Owner, Admin und sechs Hero-Konten, dazu je ein gelöschtes,
 // ein gesperrtes und ein nicht veröffentlichtes Konto, damit alle Regeln des Umzugs vorkommen.

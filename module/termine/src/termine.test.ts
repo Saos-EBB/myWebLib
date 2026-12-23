@@ -9,7 +9,7 @@ import termine from "./index";
  * Akzeptanztests A3 (Termine + Warteliste), Black-Box über HTTP, Jobs und DB-Abfragen.
  * Zeiten liegen 2027 (Zukunft), die Uhr wird nicht gemockt. Zeitumstellung Europe/Vienna: 2027-03-28 (02:00 -> 03:00),
  * 2027-10-31 (03:00 -> 02:00); Daten nach den EU-Regeln (letzter Sonntag im März/Oktober), kein erfundener Wert.
- * Annahme Öffnungs-Format: RRULE-Text mit DTSTART;TZID=Europe/Vienna und DURATION (siehe docs/plan/status/A3.md, Punkt 1).
+ * Annahme Öffnungs-Format: RRULE-Text mit DTSTART;TZID=Europe/Vienna und DURATION.
  */
 const DB = "termine_test";
 const DIENST = "DTSTART;TZID=Europe/Vienna:20270301T090000\nRRULE:FREQ=DAILY;COUNT=300\nDURATION:PT4H";

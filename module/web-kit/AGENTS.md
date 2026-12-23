@@ -17,4 +17,4 @@ Bausteine (`ui/`, React + `@mylib/web`-Atome, Export `@mylib/modul-web-kit/ui`, 
 - Lightbox `lightbox.tsx`: auf dem `Dialog`-Atom (Escape, Fokus-Falle vom Browser); `blaettere`, `wischRichtung` (ab 50 px, 1,5-fach waagerecht) getrennt testbar.
 - Tests: neben den Unit-Tests (`react-dom/server`, Fake-IntersectionObserver) `ui/consent-kernel.test.ts` gegen Postgres: Kernel mit `konto`, `dsgvo`, `web-kit` über HTTP, Entscheidung und Widerruf landen in `dsgvo.einwilligungen`, Gäste schreiben nichts.
 
-Noch nicht (bewusst, siehe docs/plan/status/F-web-kit.md): `i18n`, `passwordGate`, `loadGzbin`, `runInWorker`, `viewport`, Lenis-/GSAP-Ticker, `protectMedia`, `face-dots` aus webLab; Lightbox an der inhalte-Galerie einhängen (App/U-s1); öffentliche Route für anonyme Einwilligungen.
+Noch nicht (bewusst): `i18n`, `passwordGate`, `loadGzbin`, `runInWorker`, `viewport`, Lenis-/GSAP-Ticker, `protectMedia`, `face-dots` aus webLab; Lightbox an der inhalte-Galerie einhängen (App/U-s1); öffentliche Route für anonyme Einwilligungen.

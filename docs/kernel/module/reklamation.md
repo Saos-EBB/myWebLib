@@ -74,8 +74,8 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-cases.service.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-refund.service.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-cases.service.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-refund.service.ts`
 
 Snippets aus Reusable:
 - [`sql-guarded-statusuebergang`](https://github.com/Saos-EBB/Reusable/tree/main/db/sperren-nebenlaeufigkeit/sql-guarded-statusuebergang)
@@ -105,4 +105,4 @@ Weicht von der Skizze oben ab oder ergänzt sie:
 
 ## Offen
 
-- Saos: `fristTage` (bleibt `null`). RECHTLICH OFFEN: Aufbewahrungsfrist und Fristbeginn, siehe `docs/plan/status/N-reklamation.md`.
+- Saos: `fristTage` (bleibt `null`). RECHTLICH OFFEN: Aufbewahrungsfrist und Fristbeginn.

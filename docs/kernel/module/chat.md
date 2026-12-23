@@ -74,7 +74,7 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/core/chat`
+- `s4-community/backend/src/modules/core/chat`
 
 Snippets aus Reusable:
 - [`chat-scroll-und-optimistisches-senden`](https://github.com/Saos-EBB/Reusable/tree/main/frontend/echtzeit/chat-scroll-und-optimistisches-senden)

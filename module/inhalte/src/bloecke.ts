@@ -119,7 +119,7 @@ export const Buehne3dBlock = z.object({
 }).strict();
 
 /**
- * Fester Kopf mit Fotos (S1 `page.stage` + erster Schritt, Port von skeletons/s2-product/web/src/hero.ts):
+ * Fester Kopf mit Fotos (S1 `page.stage` + erster Schritt, Port von s2-product/web/src/hero.ts):
  * Bilder wechseln von selbst, `deko` ist ein kleines Zierbild (Logo). Ohne JS bleibt das erste Bild stehen.
  */
 export const FotobuehneBlock = z.object({

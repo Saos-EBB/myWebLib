@@ -10,7 +10,7 @@ import { erzeugeVarianten } from "./varianten";
  * Modul `medien`: Uploads, Prüfung (Magic Bytes), Bildvarianten, Auslieferung (docs/kernel/module/medien.md).
  * Ablauf: POST /api/medien prüft die Bytes und legt das Original unter der Variante `original` ab (nie ausgeliefert),
  * der Job `varianten` erzeugt WebP-Varianten, trägt sie ein, löscht das Original (EXIF) und sendet `medien.hochgeladen`.
- * Quelle heute: skeletons/s4-community/backend/src/modules/core/media.
+ * Quelle heute: s4-community/backend/src/modules/core/media.
  */
 
 const TYPEN = ["image/jpeg", "image/png", "image/webp"] as const;

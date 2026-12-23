@@ -71,7 +71,7 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/core/support`
+- `s4-community/backend/src/modules/core/support`
 
 Snippets aus Reusable:
 - [`sql-guarded-statusuebergang`](https://github.com/Saos-EBB/Reusable/tree/main/db/sperren-nebenlaeufigkeit/sql-guarded-statusuebergang)

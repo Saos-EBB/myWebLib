@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 /**
  * Block `newsletter.anmelden` (u01 Schritt 5): Eingabe der E-Mail-Adresse mit Altcha. Die Bestätigung läuft über den Link in der
  * Mail (Server-Seite `/api/newsletter/bestaetigen/:token`, Double-Opt-in). Die Antwort ist für neu, wartend und schon bestätigt dieselbe.
- * Die App hängt den Block ans Ende der Startseite, wenn das Modul aktiv ist. Herkunft: Zuschnitt des S2-Newsletters (skeletons/s2-product/web).
+ * Die App hängt den Block ans Ende der Startseite, wenn das Modul aktiv ist. Herkunft: Zuschnitt des S2-Newsletters (s2-product/web).
  * CSS: css/newsletter.css, nur Tokens.
  */
 

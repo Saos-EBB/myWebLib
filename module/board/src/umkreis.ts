@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Einzige Stelle in board, die den Port `orte.im_umkreis` kennt (Form wie module/orte, docs/plan/status/N-orte.md).
+ * Einzige Stelle in board, die den Port `orte.im_umkreis` kennt (Form wie module/orte).
  * Herkunft der Form: module/matching/src/umkreis.ts (dort getrennt kopiert, Module importieren sich nie).
  * Entfernung kommt nur als Stufe (S4 `distance-bucket.ts`), nie als Kilometerwert.
  */

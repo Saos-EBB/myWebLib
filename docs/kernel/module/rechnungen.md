@@ -78,12 +78,12 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-invoice.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-invoice.service.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-invoice.processor.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-invoice-pdf.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-packing-slip-pdf.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-pdf-style.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-invoice.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-invoice.service.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-invoice.processor.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-invoice-pdf.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-packing-slip-pdf.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-pdf-style.ts`
 
 Snippets aus Reusable:
 - [`lueckenlose-nummern-zaehlertabelle`](https://github.com/Saos-EBB/Reusable/tree/main/db/buchungen-nummern/lueckenlose-nummern-zaehlertabelle)

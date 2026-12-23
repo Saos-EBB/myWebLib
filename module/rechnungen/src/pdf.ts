@@ -3,7 +3,7 @@ import PDFDocument from "pdfkit";
 /**
  * Rechnung als PDF (A4, Standardschrift Helvetica, ohne eingebettete Fonts). Aus den unveränderlichen Daten der
  * Rechnung erzeugt, darum jederzeit gleich wieder erzeugbar und nicht gespeichert.
- * Vorbild: skeletons/s3-shop/backend/src/modules/core/shop/shop-invoice-pdf.ts.
+ * Vorbild: s3-shop/backend/src/modules/core/shop/shop-invoice-pdf.ts.
  * RECHTLICH OFFEN, VOR VERKAUF PRÜFEN: Pflichtangaben (§ 11 UStG AT / § 14 UStG DE).
  */
 

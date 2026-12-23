@@ -5,7 +5,7 @@ import { starte, type Umgebung } from "./mitglieder.test-hilfe";
 
 /**
  * Akzeptanztests A4, Teil 3: Zahlungsabgleich per CSV. Bankformat ist frei erfunden (Config legt es fest, kein echtes Bankformat):
- * Semikolon, Dezimalkomma, Datum TT.MM.JJJJ, erste Zeile = Kopfzeile. Annahme: `spalten` verweist auf Kopfzeilennamen (docs/plan/status/A4.md lässt das offen).
+ * Semikolon, Dezimalkomma, Datum TT.MM.JJJJ, erste Zeile = Kopfzeile. Annahme: `spalten` verweist auf Kopfzeilennamen (die interne Planung lässt das offen).
  */
 const CSV_CONFIG = { trennzeichen: ";", dezimal: ",", datumsformat: "TT.MM.JJJJ", spalten: { datum: "Buchungstag", betrag: "Betrag", verwendungszweck: "Zweck", auftraggeber: "Name" } };
 const KOPF = "Buchungstag;Betrag;Zweck;Name";

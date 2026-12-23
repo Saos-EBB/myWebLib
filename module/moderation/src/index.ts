@@ -7,7 +7,7 @@ import { wortTreffer } from "./wortfilter";
 /**
  * Modul `moderation` (Handoff docs/kernel/module/moderation.md): Meldungen (Schritt 1), Sperren und Auto-Sperre (Schritt 2).
  * Eine Sperre sperrt nicht das Konto (das gehört dem Kernel), sondern geht als Event `moderation.gesperrt` an Module wie chat.
- * Herkunft: skeletons/s4-community/backend/src/modules/core/moderation (Gründe aus ReportReason; Auto-Sperre nur auf Zeit
+ * Herkunft: s4-community/backend/src/modules/core/moderation (Gründe aus ReportReason; Auto-Sperre nur auf Zeit
  * und nur nach verschiedenen Meldern aus auto-suspend.processor.ts).
  */
 

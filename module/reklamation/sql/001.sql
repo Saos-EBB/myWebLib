@@ -1,5 +1,5 @@
 -- Reklamation: Fälle zu Bestellungen, Verlauf, Foto-Snapshot, Statusautomat (Handoff module/reklamation)
--- Herkunft: Zuschnitt aus skeletons/s3-shop (shop-cases.service: eine offene Meldung je Bestellung, Gründe, Verlauf mit internen
+-- Herkunft: Zuschnitt aus s3-shop (shop-cases.service: eine offene Meldung je Bestellung, Gründe, Verlauf mit internen
 -- Notizen; shop-refund.service: nur einmal erstatten). Statusautomat nach Reusable sql-guarded-statusuebergang.
 -- Keine Fremdschlüssel in andere Schemas: Bestellung, Nutzer und Medien stehen als nackte ID da.
 

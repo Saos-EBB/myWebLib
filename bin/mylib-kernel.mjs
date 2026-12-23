@@ -166,7 +166,7 @@ export function kernelCli({ cmd, slug, rest, root, clientsRoot }) {
     }
     case "backup":
       if (art() === "statisch") throw new CliFehler("statisch: keine Daten zu sichern, alles steht in clients/<slug>/ im Git");
-      throw new CliFehler(`backup für auslieferung "${art()}" ist noch nicht gebaut (docs/plan/status/U-s1.md, Weggelassen)`);
+      throw new CliFehler(`backup für auslieferung "${art()}" ist noch nicht gebaut`);
     case "admin": {
       if (art() === "statisch") throw new CliFehler("statisch: keine Verwaltung (es gibt keine API und keine Konten)");
       return null; // asynchron, siehe kernelAdmin

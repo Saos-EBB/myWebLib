@@ -69,7 +69,7 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/core/profile`
+- `s4-community/backend/src/modules/core/profile`
 
 Snippets aus Reusable:
 - [`snapshot-statt-fremdschluessel`](https://github.com/Saos-EBB/Reusable/tree/main/architektur/entscheidungen/snapshot-statt-fremdschluessel)

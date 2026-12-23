@@ -73,7 +73,7 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/core/care (care.*, org.*)`
+- `s4-community/backend/src/modules/core/care (care.*, org.*)`
 
 Snippets aus Reusable:
 –

@@ -1,5 +1,5 @@
 -- Ausschnitt des alten S4-Schemas (nur Tabellen und Spalten, die bin/umzug-s4.mjs liest).
--- Herkunft: skeletons/s4-community/backend/migrations/001_baseline.sql (users, profiles, conversations, messages, swipes,
+-- Herkunft: s4-community/backend/migrations/001_baseline.sql (users, profiles, conversations, messages, swipes,
 -- matches, reports, admin_tickets und ihre Typen) und 006_board_and_care.sql (board_posts, board_public_consents).
 -- Eigene Kopie, damit die Tests nach dem Löschen des Skeletts weiterlaufen. Weggelassen: Indizes, Trigger, geography
 -- (kein PostGIS in der alten Test-DB), alle Spalten, die der Umzug nicht braucht. Nur für Tests und Demo-Kopien.

@@ -1,6 +1,6 @@
 /**
  * Filter der Speisekarte (Block `inhalte.speisekarte`, `filter: true`). Reine Funktion, damit sie ohne Browser testbar ist.
- * Herkunft: skeletons/s2-product/web/src/menu.ts (S1-Pizzeria): Kategorie (eine), Merkmale (alle gewählten müssen passen),
+ * Herkunft: s2-product/web/src/menu.ts (S1-Pizzeria): Kategorie (eine), Merkmale (alle gewählten müssen passen),
  * „ohne Allergen“ (keines der gewählten darf vorkommen).
  * Gerichte ohne Allergen-Angabe gelten als unbekannt und fallen beim Allergen-Filter weg (der sichere Fall).
  */

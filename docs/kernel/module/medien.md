@@ -71,9 +71,9 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/core/media`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-images.service.ts`
-- `skeletons/s4-community/backend/src/common/storage`
+- `s4-community/backend/src/modules/core/media`
+- `s3-shop/backend/src/modules/core/shop/shop-images.service.ts`
+- `s4-community/backend/src/common/storage`
 
 Snippets aus Reusable:
 - [`upload-pruefung-magic-bytes`](https://github.com/Saos-EBB/Reusable/tree/main/backend/uploads-medien/upload-pruefung-magic-bytes)

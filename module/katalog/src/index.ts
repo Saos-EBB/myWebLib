@@ -8,7 +8,7 @@ import { listeHtml, produktHtml, type BildSsr, type SeitenOptionen } from "./ssr
 
 /**
  * Modul `katalog` (Handoff docs/kernel/module/katalog.md): Produkte, Varianten, Bilder, Preise, CSV-Import.
- * Herkunft: Zuschnitt des S3-Shops (skeletons/s3-shop/backend/src/modules/core/shop: Liste/Filter, Varianten, Bilder, CSV),
+ * Herkunft: Zuschnitt des S3-Shops (s3-shop/backend/src/modules/core/shop: Liste/Filter, Varianten, Bilder, CSV),
  * eigener Code. Preise in Cent, der Preis kommt immer aus der DB (Port `preis`), nie vom Client.
  * Bilder nur als Medien-ID: das Modul `medien` wird nie abgefragt, es sendet Snapshots per Event (wie `profil`).
  */

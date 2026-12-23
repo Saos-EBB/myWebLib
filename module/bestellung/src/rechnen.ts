@@ -1,6 +1,6 @@
 /**
  * Rechenregeln der Bestellung, reine Funktionen ohne DB (Handoff module/bestellung, Abschnitt Rechenregeln).
- * Herkunft: Zuschnitt aus skeletons/s3-shop `shop-discount.ts` (Code normalisieren, Prüfung, Prozent abrunden,
+ * Herkunft: Zuschnitt aus s3-shop `shop-discount.ts` (Code normalisieren, Prüfung, Prozent abrunden,
  * nie über Warenwert, nie auf Versand) und der Cent-Verteilung nach größtem Rest (Snippet cent-verteilung-groesster-rest).
  * Alle Beträge sind ganze Cent.
  */

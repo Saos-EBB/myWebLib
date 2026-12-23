@@ -74,12 +74,12 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop.service.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-variants.service.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-images.ts`
-- `skeletons/s3-shop/backend/src/modules/core/shop/shop-csv.ts`
-- `skeletons/s4-community/backend/src/modules/core/shop`
-- `skeletons/s2-product/api/src/shop.service.ts (Produkte)`
+- `s3-shop/backend/src/modules/core/shop/shop.service.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-variants.service.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-images.ts`
+- `s3-shop/backend/src/modules/core/shop/shop-csv.ts`
+- `s4-community/backend/src/modules/core/shop`
+- `s2-product/api/src/shop.service.ts (Produkte)`
 
 Snippets aus Reusable:
 - [`keyset-pagination-opaker-cursor`](https://github.com/Saos-EBB/Reusable/tree/main/db/indizes-abfragen/keyset-pagination-opaker-cursor)

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A7: misst den Ressourcenbedarf jedes Moduls und trägt ihn in die Manifeste und docs/plan/messung.md ein.
+// A7: misst den Ressourcenbedarf jedes Moduls und trägt ihn in die Manifeste ein.
 //   npm run messen            (braucht KERNEL_TEST_PG = Superuser-URL einer Test-Postgres mit pgvector)
 // Je Modul und Lauf: frische Test-DB, eigener Kernel-Kindprozess (bin/messen-kind.mjs) mit dem Modul und seiner
 // braucht-Kette. Dieselbe Last für alle (Szenario unten), dazu die Kernel-Basis ohne Module unter derselben Last.
@@ -19,7 +19,7 @@ import { zuwachsRamMb, zuwachsCpuKerne, maschinenName, ersetzeBedarf } from "./m
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 
-/** Festes Szenario: in docs/plan/messung.md dokumentiert. Nicht pro Modul ändern. */
+/** Festes Szenario: in einer internen Planungsnotiz (nicht öffentlich) dokumentiert. Nicht pro Modul ändern. */
 export const SZENARIO = {
   laeufe: 3,
   anfragenProSekunde: 200,

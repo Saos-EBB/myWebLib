@@ -1,7 +1,7 @@
-// Umstellung S3 (Shop) → Kernel (U-s3, Spec docs/plan/status/U-s3.md, docs/kernel/umstellung/u02-s3.md). Reine Funktionen (getestet) und der
+// Umstellung S3 (Shop) → Kernel (U-s3, docs/kernel/umstellung/u02-s3.md). Reine Funktionen (getestet) und der
 // Datenschritt gegen die öffentlichen Modul-APIs. Quelle der Dateien: site.json, about.json, client.json im Ordner --quelle (seit U-loeschen nicht mehr in clients/<slug>/), Quelle der
 // Daten: die alte S3-Datenbank (nur lesend, READ ONLY). Muster: bin/s2-umstellen-lib.mjs.
-// Herkunft der Texte (Widerruf, Versand, AGB, Datenschutz, Impressum, Wunschstück): skeletons/s3-shop/frontend (shop00 b7ea351), hier an den
+// Herkunft der Texte (Widerruf, Versand, AGB, Datenschutz, Impressum, Wunschstück): s3-shop/frontend (shop00 b7ea351), hier an den
 // Kernel angepasst (keine Stripe-Reservierung, kein „Annahme“-Schritt). Alle Rechtstexte sind ungeprüfte Entwürfe.
 // Saos-Werte (Steuersätze, Versandarten, Fristen) werden NIE erfunden: sie bleiben null.
 
@@ -15,7 +15,7 @@ export const STAND = "2026-12-16T00:00:00Z";
 export const SCHRIFTEN = {
   figtree: { paket: "@fontsource-variable/figtree", familie: "Figtree Variable", datei: "figtree-latin-wght-normal.woff2", gewicht: "300 900" },
   texturina: { paket: "@fontsource-variable/texturina", familie: "Texturina Variable", datei: "texturina-latin-wght-normal.woff2", gewicht: "100 900" },
-  // Markenschrift nur im Logo-Schriftzug; das Logo ist ein SVG (siehe Weggelassen in docs/plan/status/U-s3.md)
+  // Markenschrift nur im Logo-Schriftzug; das Logo ist ein SVG (bewusst weggelassen)
   "pirata-one": null,
 };
 

@@ -11,7 +11,7 @@ import type { Route } from "../http/router";
 
 /**
  * Passkeys mit @simplewebauthn/server 14.1.0 (MIT). Ablauf und Fallen: Reusable backend/auth/passkeys-webauthn-simplewebauthn,
- * Challenge-Tabelle wie skeletons/s2-product/api/src/passkeys.controller.ts. Anmelden ohne Benutzernamen
+ * Challenge-Tabelle wie s2-product/api/src/passkeys.controller.ts. Anmelden ohne Benutzernamen
  * (auffindbarer Passkey), userVerification 'required': Gerät + PIN/Fingerabdruck ersetzen Passwort und TOTP.
  */
 export const PasskeyConfig = z.object({

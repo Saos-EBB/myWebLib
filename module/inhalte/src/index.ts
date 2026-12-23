@@ -23,7 +23,7 @@ export const Rahmen = z.object({
   fusslinks: z.array(z.object({ label: kurzText, pfad: z.string().regex(/^\/[a-z0-9/-]{1,80}$/, "Pfad als /pfad") }).strict()).max(6).optional(),
 }).strict();
 
-/** Angaben für JSON-LD `LocalBusiness` (Suchmaschinen), Port von skeletons/s2-product/web/seo.ts localBusinessJsonLd. */
+/** Angaben für JSON-LD `LocalBusiness` (Suchmaschinen), Port von s2-product/web/seo.ts localBusinessJsonLd. */
 export const Geschaeft = z.object({
   typ: z.string().regex(/^[A-Za-z]{1,40}$/, "Schema.org-Typ, z. B. Restaurant"),
   adresse: z.object({ strasse: kurzText, plz: kurzText, ort: kurzText, land: z.string().regex(/^[A-Z]{2}$/, "Land als ISO-Code, z. B. AT") }).strict(),

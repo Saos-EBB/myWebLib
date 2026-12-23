@@ -6,7 +6,7 @@ import { imUmkreis, orteAktiv, stufenRang, STUFEN, type Stufe } from "./umkreis"
 
 /**
  * Modul `matching` (Handoff docs/kernel/module/matching.md): Entdecken/Swipen, Treffer bei gegenseitigem Like.
- * Quelle: skeletons/s4-community/backend/src/modules/core/matching (NestJS, TypeORM, Redis). Übernommen sind Deck-Größe 6
+ * Quelle: s4-community/backend/src/modules/core/matching (NestJS, TypeORM, Redis). Übernommen sind Deck-Größe 6
  * (`DECK_SIZE`), Pool 60 (`DECK_POOL`), Cache 300 s (`DECK_CACHE_S`), Skip-Ablauf nach 30 Tagen und das Nachprüfen
  * gecachter IDs (`stillEligible`). Das Konto und das Profil gehören anderen Modulen: hier liegen nur Konto-IDs ohne
  * Fremdschlüssel und ein Snapshot aus dem Event `profil.geaendert` (Snippet snapshot-statt-fremdschluessel).

@@ -1,4 +1,4 @@
-// Umstellung S2 → Kernel (U-s2, Spec docs/plan/status/U-s2.md, docs/kernel/umstellung/u01-s2.md). Reine Funktionen (getestet) und der
+// Umstellung S2 → Kernel (U-s2, docs/kernel/umstellung/u01-s2.md). Reine Funktionen (getestet) und der
 // Datenschritt gegen die öffentlichen Modul-APIs. Quelle ist der Steckbrief client.json (tier s2) im Ordner --quelle; er liegt seit U-loeschen nicht mehr in clients/<slug>/.
 // Saos-Werte (Steuersätze, Versandsteuer, Link-Tage, Pfandsteuer) werden NIE erfunden: sie bleiben null.
 import { createRequire } from "node:module";

@@ -18,7 +18,9 @@ node bin/mylib.mjs check kiez && node bin/mylib.mjs up kiez && node bin/mylib.mj
 bin/ci-kunden.sh              # Export jedes clients/*/tenant.json, wie die CI
 ```
 
-Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). Kunden anlegen und prüfen: [AGENTS.md](../AGENTS.md#neuer-kunde-immer-aus-einer-kernel-vorlage). Alte Skelett-Stacks: gelöscht mit U-loeschen (Git-Geschichte), [einstieg.md](einstieg.md).
+Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). Kunden anlegen und prüfen: [AGENTS.md](../AGENTS.md#neuer-kunde-immer-aus-einer-kernel-vorlage). Alte Skelett-Stacks: gelöscht mit U-loeschen (nicht Teil dieses Repos), [einstieg.md](einstieg.md).
+
+Herkunftsangaben in Kommentaren und Docs (`s2-product/…`, `s3-shop/…`, `s4-community/…`) meinen diese alten Skelette. Sie sind nicht Teil dieses Repos; „interne Planungsnotiz“ meint Planungsdateien, die ebenfalls nicht öffentlich sind.
 
 ## Aufbau
 
@@ -34,7 +36,6 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). K
 | Module: Termine, Arbeit | termine, kalender, auftraege (einstufen über automation, Zuweisung an Personen nach Regeln, ohne KI) | [auftraege](kernel/module/auftraege.md) |
 | Module: Community | profil, moderation, board, matching, orgs, orte, spiele | [Specs](kernel/module/) |
 | Module: KI | llm, wissen, automation (Einstufen über den llm-Port, mit Feedback-Schleife); belege nutzt ebenfalls ein lokales Modell | [wissen](kernel/module/wissen.md), [automation](kernel/module/automation.md) |
-| `seed/` | `quellen/yourbrand/`: kopierte Demo-Seeds (Saos' eigene Lizenz „All rights reserved“, nicht lauffähig, nicht im Build) als Grundlage für ein späteres Seed-Konzept. Die alten Skelette `skeletons/` sind mit U-loeschen gelöscht (Git-Geschichte). | [README](../seed/quellen/yourbrand/README.md), [U-loeschen](plan/status/U-loeschen.md) |
 | `clients/` | 9 Beispielkunden, nur Daten: `tenant.json` (mit `auslieferung`), `inhalte/`, `rechtstexte/`; die alten Dateien (`client.json`, `site.json`, …) sind mit U-loeschen gelöscht. | [Regeln](../AGENTS.md) |
 | `bin/` | `mylib.mjs` (leitet Kernel-Kunden an `mylib-kernel.mjs`), `kernel-start.mjs`, `kernel-export.mjs` (auch `--caddy`), `ci-kunden.sh`, `smoke-matrix.sh`, Umzüge `s2-umstellen.mjs`/`s3-umstellen.mjs`/`umzug-s4.mjs`, `messen*.mjs`, `katalog.mjs`, Backup-/Update-Skripte. | [starten](starten.md) |
 | `webLab/` | Wissen und Helfer zum Kopieren in Seiten (Checkliste, Design, Rechtstexte, Smoke), keine Abhängigkeit. | [README](../webLab/README.md) |
@@ -73,4 +74,4 @@ Mit Datenbank starten (Bauen, `init.sql`, Umgebung): [starten.md](starten.md). K
 - Plan und Merge-Reihenfolge: [ziel-kernel.md](plan/ziel-kernel.md); Stand je Paket: [plan/status/](plan/status/)
 - Kernel-Entscheidungen und Teile: [kernel/README.md](kernel/README.md); Modul-Vertrag: [manifest.md](kernel/manifest.md)
 - Spec je Modul: [kernel/module/](kernel/module/); Umstellung der Kunden: [kernel/umstellung/](kernel/umstellung/)
-- Messwerte: [plan/messung.md](plan/messung.md); Betrieb: [betrieb.md](betrieb.md); Verlauf: [build-log.md](build-log.md)
+- Messwerte: Manifeste (`bedarf`); Betrieb: [betrieb.md](betrieb.md); Verlauf: [build-log.md](build-log.md)

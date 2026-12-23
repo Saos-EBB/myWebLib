@@ -1,6 +1,6 @@
 # @mylib/modul-bestellung
 
-Warenkorb, Checkout (Gast und Konto), Rabattcodes, Bestellstatus, Versand (N-bestellung). Handoff: `docs/kernel/module/bestellung.md`. Status `live`, `bedarf` gemessen 2026-12-16 (docs/plan/messung.md, Abschnitt nach Welle 2; Messlauf mit `gastCheckout: true` und zufälligem `BESTELLUNG_LINK_SCHLUESSEL` aus `bin/messen.mjs`).
+Warenkorb, Checkout (Gast und Konto), Rabattcodes, Bestellstatus, Versand (N-bestellung). Handoff: `docs/kernel/module/bestellung.md`. Status `live`, `bedarf` gemessen 2026-12-16.
 
 **RECHTLICH OFFEN:** Aufbewahrungsfrist der Bestellungen mit Rechtsquelle (DE/AT) und die Einstufung der Nachfass-Mail als reine Vertragsabwicklung. Bis dahin: `gesetzlich` = sperren statt löschen, kein Löschjob.
 

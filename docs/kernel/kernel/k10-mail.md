@@ -9,7 +9,7 @@ Ein Versandweg für alle Module: `ctx.mail.senden(vorlage, an, daten)`.
 - Transport-Seam: SMTP (nodemailer), Trockenlauf in Dev/Tests (Mailpit lokal, myWebLib #43).
 - Outbox-Tabelle + Queue, Doppelversand-Sperre.
 - Layout aus Theme-Tokens, Vorlagen kommen aus den Modulen.
-- Quelle: `packages/mail`, `skeletons/s2-product/api/src/mail.service.ts`.
+- Quelle: `packages/mail`, `s2-product/api/src/mail.service.ts`.
 
 ## Sensible Mails
 

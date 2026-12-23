@@ -1,6 +1,6 @@
 # @mylib/modul-matching
 
-Entdecken/Swipen, Treffer bei gegenseitigem Like. Spec: `docs/kernel/module/matching.md`, Plan `docs/plan/status/N-matching.md`. Stand: `status: "live"`, `bedarf` gemessen (2026-12-16, `docs/plan/messung.md`).
+Entdecken/Swipen, Treffer bei gegenseitigem Like. Spec: `docs/kernel/module/matching.md`. Stand: `status: "live"`, `bedarf` gemessen (2026-12-16).
 
 - Manifest: `src/index.ts`. Schema/Rolle `matching`, `braucht: ["profil"]`, `nutzt: ["orte"]`, keine Rechte, keine Jobs, keine Secrets. Quelle: S4 `modules/core/matching` (Herkunft im Dateikommentar).
 - Config (`tenant.module.matching`, strict): `deckGroesse` (1–50, Standard 6), `umkreisKm` (Standard 20, wirkt nur mit `orte`), `skipTage` (Standard 30). Die Standardwerte stammen aus S4, Saos ändert sie je Mandant.

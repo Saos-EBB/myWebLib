@@ -1,6 +1,6 @@
 # @mylib/modul-automation
 
-Motor: Auslöser → Einstufen → Erzeugen → Aktion, mit Feedback-Schleife. Handoff: `docs/kernel/module/automation.md`. Stand: 0.1.0 (Manifest, Tabellen, Einstufen, Erzeugen, Korrektur, Nacht-Bench, Admin-Seiten). Plan: `docs/plan/status/N-automation.md`.
+Motor: Auslöser → Einstufen → Erzeugen → Aktion, mit Feedback-Schleife. Handoff: `docs/kernel/module/automation.md`. Stand: 0.1.0 (Manifest, Tabellen, Einstufen, Erzeugen, Korrektur, Nacht-Bench, Admin-Seiten).
 
 - `braucht: ["llm"]` (Ports `llm.einstufen`, `llm.erzeugen`), `nutzt: ["kontakt"]` (Port `kontakt.anfrage_lesen`). Kein Import aus anderen Modulen.
 - **Config (Pflicht):** `kategorien` (2 bis 26, `{ name, aktion?, prompt? }`, die Reihenfolge bestimmt die Buchstaben beim Einstufen; kein Standard, der Mandant legt sie fest). `pruefJeder` (`null` = kein Prüfset, kein Standard; der Betreiber setzt den Wert je Kunde, gilt für ab dann angelegte Labels), `laeufeTage` (90), `labelsTage` (`null` = Labels bleiben, bis ein Admin sie löscht; Frist legt Saos fest).

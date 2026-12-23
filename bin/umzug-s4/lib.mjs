@@ -4,7 +4,7 @@
 // Snapshots anderer Module (chat.personen, matching.kandidaten, board.autoren) legt der Umzug nicht selbst an: er sendet je Profil
 // `profil.geaendert` (als Rolle profil) und `moderation.gesperrt` (als Rolle moderation); der Kernel verteilt sie beim nächsten Start.
 // Der Bericht enthält nur Zahlen und Gründe, nie Mail-Adressen, Namen oder Nachrichtentexte.
-// Herkunft der Mail-Entschlüsselung: skeletons/s4-community/backend/src/common/crypto/crypto.helper.ts (decryptField, v2-GCM und Alt-CBC).
+// Herkunft der Mail-Entschlüsselung: s4-community/backend/src/common/crypto/crypto.helper.ts (decryptField, v2-GCM und Alt-CBC).
 import { createDecipheriv } from "node:crypto";
 import pg from "pg";
 import kernel from "../../packages/kernel/dist/index.js";

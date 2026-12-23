@@ -55,7 +55,7 @@
 .inhalte-karte-leer { color: var(--text-soft); }
 .inhalte-karte [hidden] { display: none; }
 
-/* Fotobühne: Text links, Foto-Rahmen rechts, Fotos blenden über (Port von skeletons/s2-product/web/src/style.css .hero) */
+/* Fotobühne: Text links, Foto-Rahmen rechts, Fotos blenden über (Port von s2-product/web/src/style.css .hero) */
 .inhalte-fotobuehne { position: relative; max-width: var(--max); margin: 0 auto; padding: var(--s5) var(--gutter); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s6); align-items: center; color: var(--text); font-family: var(--font-body); font-size: var(--fs-body); }
 .inhalte-fotobuehne-text { display: grid; gap: var(--s3); max-width: 32rem; }
 .inhalte-fotobuehne-text h1 { font-family: var(--font-display); font-size: var(--fs-h2); line-height: 1.1; margin: 0; }

@@ -62,7 +62,7 @@ describe("sepa: sequenzTyp", () => {
 });
 
 /**
- * ACHTUNG Schnittstelle: Die Form des Arguments von `erzeugePain008(lauf)` ist in docs/plan/status/A4s.md nicht festgelegt.
+ * ACHTUNG Schnittstelle: Die Form des Arguments von `erzeugePain008(lauf)` ist in der internen Planung nicht festgelegt.
  * Annahme dieses Tests (bei Abweichung hier an EINER Stelle, `lauf()`, anpassen). Die XML-Struktur wird zusätzlich über die Routen
  * in lastschrift.test.ts geprüft.
  */

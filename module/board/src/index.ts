@@ -6,7 +6,7 @@ import { imUmkreis, orteAktiv, ortPruefen, type Stufe } from "./umkreis";
 
 /**
  * Modul `board` (Handoff docs/kernel/module/board.md): Schwarzes Brett mit Beiträgen und Antworten.
- * Herkunft: skeletons/s4-community/backend/src/modules/core/board (Kiez: Arten, Laufzeit 14 Tage, Drosselung, einmalige
+ * Herkunft: s4-community/backend/src/modules/core/board (Kiez: Arten, Laufzeit 14 Tage, Drosselung, einmalige
  * Zustimmung für öffentliche Aushänge). Keyset-Cursor nach Reusable keyset-pagination-opaker-cursor.
  * Autoren kommen als Snapshot aus `profil.geaendert`, Sperren aus `moderation.gesperrt`: kein Import, kein Port nach profil.
  */

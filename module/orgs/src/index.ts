@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
 
 /**
  * Modul `orgs` (Handoff docs/kernel/module/orgs.md): Organisationen mit Mitgliedern und Care (Betreuung).
- * Idee aus skeletons/s4-community core/care (org.*, care.*), neu geschnitten, kein Code kopiert.
+ * Idee aus s4-community core/care (org.*, care.*), neu geschnitten, kein Code kopiert.
  * Das Konto gehört dem Kernel: Konto-IDs ohne Fremdschlüssel. Namen kommen als Snapshot aus `profil.geaendert`
  * (profil hat keinen Port). Org-Admin ist die Rolle `admin` in `mitgliedschaften`, kein Kernel-Recht.
  */

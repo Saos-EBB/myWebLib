@@ -3,7 +3,7 @@ import { defineModul, erstelleHost, ladeKernel, Trockenlauf, type Host, type Ker
 import { admin, testDb, type TestDb } from "@mylib/kernel/dist/testdb";
 import mitglieder from "./index";
 
-/** Test-Hilfe A4. Module importieren sich nicht: `rechnungen` ist ein Fake mit Port `offen_anlegen` (Form wie docs/plan/status/A4r.md). */
+/** Test-Hilfe A4. Module importieren sich nicht: `rechnungen` ist ein Fake mit Port `offen_anlegen` (Form laut interner Planung). */
 export const ANNA = "9c8f5c1e-1111-4222-8333-444455556666";
 export const BERT = "9c8f5c1e-2222-4222-8333-444455556666";
 export const OBMANN = "9c8f5c1e-3333-4222-8333-444455556666";

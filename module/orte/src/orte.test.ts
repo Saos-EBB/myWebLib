@@ -130,7 +130,7 @@ describe("orte gegen Postgres mit PostGIS", { skip: !TEST_PG && "KERNEL_TEST_PG 
   const db = (name: string, fn: () => Promise<void>) => test(name, fn);
 
   before(async () => {
-    if (!(await hatPostgis())) throw new Error("Test-Instanz braucht PostGIS, siehe docs/plan/ziel-kernel.md (Testumgebung)");
+    if (!(await hatPostgis())) throw new Error("Test-Instanz braucht PostGIS (Testumgebung)");
     ordner = mkdtempSync(join(tmpdir(), "orte-test-"));
     csv = join(ordner, "orte.csv");
     writeFileSync(csv, FIXTURE);

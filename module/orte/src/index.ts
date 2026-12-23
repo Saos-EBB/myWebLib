@@ -8,7 +8,7 @@ import { entfernungsStufe, type Entfernung } from "./entfernung";
 /**
  * Modul `orte`: Städte mit Mittelpunkt, Suche nach Namen und Port `im_umkreis` (PostGIS).
  * Ortsdaten sind öffentlich und ohne Personenbezug. Nutzer-Module speichern nur die `ortId`.
- * Herkunft: skeletons/s4-community/backend/src/modules/core/cities (Suche per ILIKE, größte Stadt zuerst, 10 Treffer).
+ * Herkunft: s4-community/backend/src/modules/core/cities (Suche per ILIKE, größte Stadt zuerst, 10 Treffer).
  * Typ und Funktionen von PostGIS liegen im Schema public (sql/superuser.sql) und stehen darum mit `public.` im SQL.
  */
 

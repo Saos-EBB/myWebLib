@@ -8,8 +8,8 @@ import { personExport, personLoeschen } from "./dsgvo";
 import { MODERIEREN, routen } from "./routen";
 
 /**
- * Modul `spiele` (Handoff docs/kernel/module/spiele.md, Plan docs/plan/status/N-spiele.md): Beef, Teeth, Badges.
- * Quelle: skeletons/s4-community/backend/src/modules/hidden/{beef,teeth,badge} (Zustandsmaschine, Spiel-Handler, Auflösung)
+ * Modul `spiele` (Handoff docs/kernel/module/spiele.md): Beef, Teeth, Badges.
+ * Quelle: s4-community/backend/src/modules/hidden/{beef,teeth,badge} (Zustandsmaschine, Spiel-Handler, Auflösung)
  * und frontend/components/beef; Socket.IO/Redis/Schedule wurden zu SSE (`ctx.echtzeit`), pg-boss-Jobs und Zeilensperren.
  * Geld nur über die Ports von `guthaben`. Geldwerte (Einsatz, Aufteilung, Kommentar-Bonus) sind `null`, bis Saos sie festlegt.
  */

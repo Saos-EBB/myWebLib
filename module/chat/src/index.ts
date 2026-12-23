@@ -8,7 +8,7 @@ import type { PoolClient } from "pg";
  * Senden per POST, Empfangen per Kernel-SSE (`ctx.echtzeit`, k08) statt socket.io: der Host gibt Modulen keinen
  * `upgrade`-Haken, und ein Prozess pro Mandant braucht keinen Redis-Adapter. Sperren, Namen und Bilder kommen als
  * Snapshots aus Events (moderation, profil, medien), das Modul importiert kein anderes Modul.
- * Herkunft der Konstanten: skeletons/s4-community/backend/src/modules/core/chat (Seitengröße MESSAGES_PAGE = 50,
+ * Herkunft der Konstanten: s4-community/backend/src/modules/core/chat (Seitengröße MESSAGES_PAGE = 50,
  * Textlänge SendMessageDto = 10 000, Senden höchstens 20 in 10 s aus MSG_LIMIT/MSG_WINDOW_MS im Gateway).
  * Keyset-Cursor nach dem Muster Reusable `keyset-pagination-opaker-cursor`.
  */

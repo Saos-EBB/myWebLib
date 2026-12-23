@@ -1,6 +1,6 @@
 # Modul `spiele`
 
-**Stand: gebaut (`module/spiele`, Plan [N-spiele](../../plan/status/N-spiele.md)).** Der Abschnitt „Manifest (Entwurf)“ unten ist der ursprüngliche Entwurf; was gebaut ist, steht in `module/spiele/AGENTS.md`. Abweichungen vom Entwurf: Rechte `spiele.moderieren`; Events zusätzlich `spiele.beef_angefragt`, `spiele.beef_angenommen`, `spiele.beef_beendet`; Hörer zusätzlich `profil.geaendert` (Anzeigename-Snapshot); Jobs `beef-fristen` und `einsatz-abgleich` (Jobnamen nur `a-z0-9-`); Tabellen `profile`, `beefs`, `beef_stimmen`, `beef_kommentare`, `beef_spiele`, `badges`, `zaehne`, `ketten`, `exil`, `auszahlungen`; Ports `guthaben.abbuchen`/`guthaben.gutschreiben` (neu in `guthaben`). Geldwerte (`einsatz`, `aufteilung`, `kommentarBonus`) sind `null`, `wetten` ist aus (rechtlich offen).
+**Stand: gebaut (`module/spiele`).** Der Abschnitt „Manifest (Entwurf)“ unten ist der ursprüngliche Entwurf; was gebaut ist, steht in `module/spiele/AGENTS.md`. Abweichungen vom Entwurf: Rechte `spiele.moderieren`; Events zusätzlich `spiele.beef_angefragt`, `spiele.beef_angenommen`, `spiele.beef_beendet`; Hörer zusätzlich `profil.geaendert` (Anzeigename-Snapshot); Jobs `beef-fristen` und `einsatz-abgleich` (Jobnamen nur `a-z0-9-`); Tabellen `profile`, `beefs`, `beef_stimmen`, `beef_kommentare`, `beef_spiele`, `badges`, `zaehne`, `ketten`, `exil`, `auszahlungen`; Ports `guthaben.abbuchen`/`guthaben.gutschreiben` (neu in `guthaben`). Geldwerte (`einsatz`, `aufteilung`, `kommentarBonus`) sind `null`, `wetten` ist aus (rechtlich offen).
 
 Gruppe: Community · Bauwelle 2 · Beleg: Nachr. 41 (#21): „der Rest ist Spielerei und kommt nach spiele“
 
@@ -74,9 +74,9 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/hidden/beef`
-- `skeletons/s4-community/backend/src/modules/hidden/teeth`
-- `skeletons/s4-community/backend/src/modules/hidden/badge`
+- `s4-community/backend/src/modules/hidden/beef`
+- `s4-community/backend/src/modules/hidden/teeth`
+- `s4-community/backend/src/modules/hidden/badge`
 
 Snippets aus Reusable:
 - [`elo-aus-ereignissen-mit-wasserzeichen`](https://github.com/Saos-EBB/Reusable/tree/main/algorithmen/zahlen-statistik/elo-aus-ereignissen-mit-wasserzeichen)

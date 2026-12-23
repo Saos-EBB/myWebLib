@@ -1,6 +1,6 @@
 # @mylib/modul-termine
 
-Terminbuchung mit Warteliste, Erinnerung und No-Show-Zähler (A3). Handoff: `docs/kernel/module/termine.md`. Status `live`, `bedarf` gemessen am 2026-12-16 (docs/plan/messung.md).
+Terminbuchung mit Warteliste, Erinnerung und No-Show-Zähler (A3). Handoff: `docs/kernel/module/termine.md`. Status `live`, `bedarf` gemessen am 2026-12-16.
 
 - Config (`tenant.module.termine`): `slotMinuten` (Pflicht, kein Standard), `halteMinuten` 60, `erinnerungStunden` 24, `tokenTage` 30, `basisUrl` (für Links in Mails; ohne: relative Pfade im Text), `rate` (60 je 600 s je IP für alle öffentlichen Routen, auch `slots`), `ressourcen: [{ id, name, oeffnung: string[] }]`.
 - Öffnungszeiten als Text, genau drei Zeilen: `DTSTART;TZID=Europe/Vienna:20270301T090000`, `RRULE:FREQ=WEEKLY;BYDAY=MO,TU`, `DURATION:PT4H`. rrule rechnet auf der Wanduhr (gleiche Uhrzeit über die Zeitumstellung, ein `UNTIL` ist Wanduhr mit `Z`), `src/oeffnung.ts` macht daraus echte Zeitpunkte. Slots: Raster ab Beginn jeder Öffnung in `slotMinuten`.

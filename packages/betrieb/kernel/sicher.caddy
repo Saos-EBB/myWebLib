@@ -1,4 +1,4 @@
-# Gemeinsame Teile der Caddyfiles (import /etc/caddy/sicher.caddy). Header aus skeletons/s2-product/nginx.static.conf.
+# Gemeinsame Teile der Caddyfiles (import /etc/caddy/sicher.caddy). Header aus s2-product/nginx.static.conf.
 (sicher) {
 	encode zstd gzip
 	# 1 MB für alles außer den Uploads (/api/medien, /api/upload/*): deren Grenze setzt Caddyfile.kernel (verschachtelte Grenzen gelten beide, die kleinere gewinnt)

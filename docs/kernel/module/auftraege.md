@@ -11,7 +11,7 @@ Aufträge einstufen (KI) und nach Regeln verteilen (keine KI), Warnung bei Unter
 - wird gebraucht von: –
 - Kernel-Dienste: `ctx.db`, `ctx.events`, `ctx.audit`, `ctx.jobs`, `ctx.einstellungen`, `ctx.ports`
 
-**Gebaut (N-auftraege), Abweichungen vom Entwurf unten:** Stand und Begründungen in `docs/plan/status/N-auftraege.md`, Beschreibung des Moduls in `module/auftraege/AGENTS.md`. Der Entwurf unten bleibt als Beleg stehen.
+**Gebaut (N-auftraege), Abweichungen vom Entwurf unten:** Beschreibung des Moduls in `module/auftraege/AGENTS.md`. Der Entwurf unten bleibt als Beleg stehen.
 
 1. Einstufen ruft den Port `automation.ausloesen` (`quelle = auftraege`, `ref = Auftrags-ID`), kein Hörer `automation.eingestuft`: das Event trägt keinen Text.
 2. Zusätzlich: Tabelle `personen` (Team), Recht `auftraege.bearbeiten` (zugewiesene Person: zurückgeben, abschließen), Routen `abschliessen`, `kategorie`, `meine`, `:id`, `:id/verlauf`, `team`. Die Route heißt `zurueckgeben`.

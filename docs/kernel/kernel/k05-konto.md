@@ -12,7 +12,7 @@ Der Kernel besitzt `users`. Module speichern nur die ID oder einen Snapshot.
 - TOTP mit Backup-Codes, Passkeys (WebAuthn).
 - Rollen sind Bündel von Rechten. Rechte kommen aus den Manifesten (`rechte`), der Kernel prüft sie an jeder Route.
 - Events: `konto.angelegt`, `konto.geloescht`.
-- Quelle: `skeletons/s4-community/backend/src/modules/core/auth`, `.../core/setup`, `skeletons/s2-product/api/src/passkeys.controller.ts`, `skeletons/s3-shop/backend/src/modules/auth`.
+- Quelle: `s4-community/backend/src/modules/core/auth`, `.../core/setup`, `s2-product/api/src/passkeys.controller.ts`, `s3-shop/backend/src/modules/auth`.
 
 ## PR-Schritte
 

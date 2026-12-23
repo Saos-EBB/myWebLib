@@ -1,6 +1,6 @@
 /**
  * Wortfilter für den Port `moderation.text_pruefen` (Handoff module/bewertungen.md, Schritt 3).
- * Herkunft: eigene Umsetzung der Idee aus skeletons/s4-community/.../moderation/profanity.service.ts (Leetspeak-Tabelle,
+ * Herkunft: eigene Umsetzung der Idee aus s4-community/.../moderation/profanity.service.ts (Leetspeak-Tabelle,
  * zusammengezogene Einzelbuchstaben) und Reusable `wortfilter-mit-leetspeak-normalisierung` (Saos' Repo). Kein Code
  * aus leo-profanity. Ganze Wörter, keine Teilstrings (sonst Fehltreffer wie „Klassiker“).
  */

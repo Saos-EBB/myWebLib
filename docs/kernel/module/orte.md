@@ -69,7 +69,7 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/core/cities`
+- `s4-community/backend/src/modules/core/cities`
 
 Snippets aus Reusable:
 - [`postgis-umkreissuche`](https://github.com/Saos-EBB/Reusable/tree/main/db/postgis-suche/postgis-umkreissuche)

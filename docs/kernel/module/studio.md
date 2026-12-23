@@ -72,7 +72,7 @@ Hört:
 
 ## Quelle heute
 
-- neu. `skeletons/s2-product/web/src/studio.ts` ist nur die 3D-Studiobeleuchtung (three.js), kein Editor, und wurde nicht übernommen.
+- neu. `s2-product/web/src/studio.ts` ist nur die 3D-Studiobeleuchtung (three.js), kein Editor, und wurde nicht übernommen.
 
 Snippets aus Reusable:
 - [`seiten-editor-puck`](https://github.com/Saos-EBB/Reusable/tree/main/frontend/bausteine-widgets/seiten-editor-puck)

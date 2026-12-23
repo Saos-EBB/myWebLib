@@ -11,7 +11,7 @@ import { ImapPostfach, type Postfach } from "./postfach";
 
 /**
  * Modul `mail-eingang`: Postfach per IMAP lesen (nur lesend), einstufen lassen, Antwort-Entwürfe, Freigabe vor dem Senden
- * (Handoff docs/kernel/module/mail-eingang.md, Plan docs/plan/status/N-mail-eingang.md).
+ * (Handoff docs/kernel/module/mail-eingang.md).
  * Herkunft: neu, Vorlage instantJobbot; IMAP-Idee aus Reusable imap-postfach-nur-lesend (imapflow 2.15.0, MIT).
  * Gesendet wird nur über die Kernel-Outbox (`ctx.mail`), nie über ein eigenes SMTP.
  */

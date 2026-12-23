@@ -1,5 +1,5 @@
 -- Bestellung: Bestellungen, Positionen (Snapshot), Rabattcodes, Erstattungen, Statusautomat (Handoff module/bestellung)
--- Herkunft: Zuschnitt aus skeletons/s3-shop (shop-checkout, shop-discount, shop-orders) und s2-product (shop.service), Preise in Cent.
+-- Herkunft: Zuschnitt aus s3-shop (shop-checkout, shop-discount, shop-orders) und s2-product (shop.service), Preise in Cent.
 -- Keine Fremdschlüssel in andere Schemas: Produkt, Nutzer und Zahlung stehen als Snapshot bzw. nackte ID da.
 
 -- Erlaubte Statuswechsel. Der Trigger unten erzwingt sie auch für direkte UPDATEs; der Code zusätzlich per bedingtem UPDATE.

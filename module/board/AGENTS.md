@@ -1,10 +1,10 @@
 # @mylib/modul-board
 
-Schwarzes Brett: Beiträge und Antworten. Handoff: `docs/kernel/module/board.md`, Status: `docs/plan/status/N-board.md`.
+Schwarzes Brett: Beiträge und Antworten. Handoff: `docs/kernel/module/board.md`.
 
 Stand: Schritte 1 und 2 (Manifest, Tabellen, Routen, Snapshots, Melden) und Seiten gebaut. Umkreisfilter über den Port `orte.im_umkreis` eingebaut (`src/umkreis.ts` ist die einzige Stelle, die `orte` kennt). `bedarf` gemessen (2026-12-16).
 
-- Herkunft: `skeletons/s4-community/backend/src/modules/core/board` (Kiez). Keyset-Cursor nach Reusable `keyset-pagination-opaker-cursor`.
+- Herkunft: `s4-community/backend/src/modules/core/board` (Kiez). Keyset-Cursor nach Reusable `keyset-pagination-opaker-cursor`.
 - Routen (alle zod-geprüft): `GET /api/board?kategorie&vor&limit` (öffentlich; Gäste nur `oeffentlich`, ohne `autor.id`; `limit` ≤ 50, Standard 20; Antwort `{ kategorien, beitraege, weiter }`), `GET /api/board/:id` (Sichtbarkeit wie Liste, sonst 404, mit höchstens 200 Antworten), `POST /api/board` (Sitzung; 400 bei unbekannter Kategorie, ohne Profil-Snapshot oder ohne Zustimmung bei `oeffentlich` (`details.code = zustimmung_noetig`), 403 gesperrt, 429 über der Stundengrenze), `POST /api/board/:id/antwort`, `DELETE /api/board/:id` und `DELETE /api/board/antwort/:id` (eigene immer, fremde nur mit `board.moderieren` und `?grund=`, Audit `beitrag_entfernt`/`antwort_entfernt`, sonst 403), `POST /api/board/:id/melden` (nur mit aktiver moderation, sonst 404; sich selbst 400).
 - Sichtbarkeit: abgelaufene Beiträge sind für alle weg, Beiträge gesperrter Autoren für alle außer den Autor selbst. Autorname nur, wenn das Profil es erlaubt (`oeffentlich` für Gäste, `angemeldet` für Angemeldete, `privat` nur für sich); sonst `anzeigename: null`.
 - Umkreis (nur mit aktivem `orte`, sonst 400): `POST /api/board` nimmt `ortId` (int > 0); geprüft per `im_umkreis({ punkt: { ortId }, km: 1, max: 1 })` vor der Transaktion, unbekannt 400, Port-Fehler 503. `beitraege.ort_id` (bigint, kein FK) und `ort_name` (Schnappschuss). `GET /api/board?ort=&km=` filtert auf Beiträge mit Ort im Umkreis (ohne `km` gilt `umkreisKm`); Beiträge ohne Ort fallen dann weg, Port-Fehler 503, `km` ohne `ort` 400. Antwort je Beitrag `ort: { id, name } | null` und `entfernung` (Stufe, nur mit Filter), nie Kilometer oder Koordinaten.

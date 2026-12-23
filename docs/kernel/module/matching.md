@@ -73,7 +73,7 @@ Hört:
 
 ## Quelle heute
 
-- `skeletons/s4-community/backend/src/modules/core/matching`
+- `s4-community/backend/src/modules/core/matching`
 
 Snippets aus Reusable:
 - [`suche-ohne-privatsphaere-orakel`](https://github.com/Saos-EBB/Reusable/tree/main/db/postgis-suche/suche-ohne-privatsphaere-orakel)

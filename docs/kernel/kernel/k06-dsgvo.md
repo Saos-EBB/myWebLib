@@ -10,7 +10,7 @@ Aus den `daten`-Blöcken aller Module entstehen Auskunft (Art. 15), Löschung (A
 - Export: Queue-Job ruft `export(personId)` jedes aktiven Moduls, packt ZIP, Mail mit Link.
 - Löschen: ruft `loeschen(personId)` jedes Moduls. Daten mit `aufbewahrung: gesetzlich` werden pseudonymisiert oder gesperrt, nicht gelöscht.
 - Verarbeitungsverzeichnis: `GET /api/kernel/verarbeitungsverzeichnis` aus den Manifesten.
-- Quelle: `skeletons/s4-community/backend/src/modules/core/gdpr` (fasst heute 17 fremde Tabellen an, Nachr. 39 Punkt 3; genau das fällt weg).
+- Quelle: `s4-community/backend/src/modules/core/gdpr` (fasst heute 17 fremde Tabellen an, Nachr. 39 Punkt 3; genau das fällt weg).
 
 ## PR-Schritte
 
