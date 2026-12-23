@@ -56,6 +56,23 @@ Events tragen nur Kennungen, nie Text, und werden nach dem Datenbank-Commit zuge
 - Geschäftswerte nie erfinden. Ungesetzt bleibt ungesetzt, und die Funktion verweigert den Dienst, bis der Inhaber den Wert setzt.
 - Erst löschen, wenn alles grün ist, und dann in einem geprüften Schritt.
 
+## Leistung (Lasttests)
+
+Eigene Messungen auf einem Laptop (15 W, 12 Kerne), realistischer Mix, derselbe Lastgenerator für alle Versionen, Anfragen pro Sekunde. Das sind keine Produktionszahlen.
+
+| | Version | req/s |
+|---|---|---|
+| Vorher | Shop-Original | 600 |
+| Vorher | TypeScript-Version | 400 (ihr Shop-Teil: 1.400) |
+| Vorher | Python-Version | 200 |
+| Vorher | Java-Version | 100 |
+| Vorher | Kernel direkt nach dem Umbau, vor den Performance-Fixes | Board 400, Matching 600, Shop nicht messbar (Drossel) |
+| Nachher | Shop, realistischer Mix | 10.000 (9.925 und 9.950 in zwei Läufen, unter 1 % Fehler, p95 unter 500 ms) |
+| Nachher | Jeder einzelne Endpunkt von Shop, Board und Matching | mindestens 2.500 in zwei Läufen, außer „Nachricht senden“ |
+| Nachher | „Nachricht senden“ | etwa 2.000 bis 2.160 (Grenze des Laptops beim Schreiben / WAL) |
+
+Die Nachher-Werte sind vom 23.12.2026, nach dem Umbau und einer Optimierungsschleife. Login ist bewusst ausgenommen: Das Passwort-Hashing (scrypt) ist absichtlich teuer und bleibt deshalb langsam.
+
 ## Ausprobieren
 
 ```sh

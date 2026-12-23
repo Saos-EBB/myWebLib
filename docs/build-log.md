@@ -2,6 +2,10 @@
 
 Neueste Einträge oben. Die frühere, interne Fassung dieser Datei ist nicht Teil des öffentlichen Repos.
 
+## 2026-12-23 — docs: Lasttest-Ergebnisse vor und nach dem Umbau ins README
+**Was:** Abschnitt „Performance (load tests)“ / „Leistung (Lasttests)“ in beiden READMEs: Tabelle vorher/nachher (alte Einzel-Implementierungen, Kernel direkt nach dem Umbau, Stand 23.12.2026 nach dem Optimierungs-Loop) und die Messbedingungen (eigener Laptop, 15 W, 12 Kerne, realistischer Mix). Werte aus der Auswertung 19.–23.12.2026.
+**Nicht gebaut:** Kein Link auf das Lasttest-Werkzeug (privates Repo), keine Rate-Limit- oder Sicherheitswerte, keine Diagramme.
+
 ## 2026-12-23 — docs: LICENSE (All rights reserved)
 **Was:** `LICENSE` mit „All rights reserved“: der Code ist nur zum Lesen und Prüfen öffentlich. Im README erklärt.
 **Nicht gebaut:** Keine `docs/architecture.md` (gibt es im Repo nicht), daher auch keine CC-BY-4.0-Kennzeichnung. Kein NOTICE für die OFL-Schriften.

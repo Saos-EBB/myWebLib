@@ -56,6 +56,23 @@ Events carry only identifiers, never text, and are delivered after the database 
 - Never invent business values. Unset stays unset, and the feature refuses to run until the owner sets it.
 - Delete only after everything is green, in one reviewed step.
 
+## Performance (load tests)
+
+Own measurements on a laptop (15 W, 12 cores), realistic request mix, same load generator for all versions, requests per second. These are not production numbers.
+
+| | Version | req/s |
+|---|---|---|
+| Before | Original shop | 600 |
+| Before | TypeScript version | 400 (its shop part: 1,400) |
+| Before | Python version | 200 |
+| Before | Java version | 100 |
+| Before | Kernel right after the rebuild, before performance fixes | board 400, matching 600, shop not measurable (throttled) |
+| After | Shop, realistic mix | 10,000 (9,925 and 9,950 in two runs, under 1 % errors, p95 under 500 ms) |
+| After | Every single endpoint of shop, board and matching | at least 2,500 in two runs, except "send message" |
+| After | "Send message" | about 2,000 to 2,160 (the laptop's limit for writes / WAL) |
+
+The "after" values are from 23 December 2026, after the rebuild and an optimisation loop. Login is left out on purpose: password hashing (scrypt) is meant to be expensive, so it stays slow.
+
 ## Try it
 
 ```sh
