@@ -246,6 +246,12 @@ describe("board gegen Postgres", { skip }, () => {
     await admin(`DELETE FROM board.beitraege`, DB);
   });
 
+  test("Drosselung hält auch bei 15 gleichzeitigen Beiträgen: genau 10 gehen durch", async () => {
+    const alle = await Promise.all([...Array(15)].map(() => senden("POST", "/api/board", neu, ben.cookie).then((r) => r.status)));
+    assert.deepEqual([alle.filter((x) => x === 201).length, alle.filter((x) => x === 429).length], [10, 5]);
+    await admin(`DELETE FROM board.beitraege`, DB);
+  });
+
   test("Sperre: Posten 403 und Beiträge verschwinden; abgelaufenes bis erlaubt wieder; entsperrt erlaubt", async () => {
     const id = (await (await senden("POST", "/api/board", neu, anna.cookie)).json()).id;
     await sperre(anna.id, null);

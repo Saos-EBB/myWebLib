@@ -88,17 +88,23 @@ function cursorLesen(s: string): { ts: string; id: string } {
 }
 
 /** Pro Person nur eine Schreibaktion gleichzeitig, damit die Stundengrenze hält (Muster moderation). */
-const lock = (c: PoolClient, art: string, userId: string) => c.query("SELECT pg_advisory_xact_lock(hashtextextended($1 || $2, 0))", [`board.${art}:`, userId]);
 
-async function pruefeSchreiben(c: PoolClient, userId: string, tabelle: "beitraege" | "antworten", max: number) {
-  const { rows: a } = await c.query("SELECT 1 FROM autoren WHERE user_id = $1", [userId]);
-  if (!a[0]) throw new HttpFehler("ungueltig", "Bitte zuerst ein Profil anlegen");
-  const { rows: s } = await c.query(`SELECT 1 WHERE ${AKTIV_GESPERRT("$1::uuid")}`, [userId]);
-  if (s[0]) throw new HttpFehler("verboten", "Du bist gesperrt");
-  // tabelle ist ein fester Wert aus dem Typ, nie Nutzereingabe.
-  const { rows: n } = await c.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${tabelle} WHERE user_id = $1 AND erstellt > now() - interval '1 hour'`, [userId]);
-  if (n[0]!.n >= max) throw new HttpFehler("zu_viele", "Zu viele Beiträge in kurzer Zeit, bitte später wieder");
+/**
+ * Profil und Sperre prüfen, dazu der Lock je Person und Art (hält die Stundengrenze bei parallelen Anfragen), in einer
+ * Abfrage (Lasttest-Eval 2026-12: Beitrag posten machte 8 Round-Trips). Die Grenze selbst prüft das INSERT (`UNTER_GRENZE`):
+ * es ist eine spätere Anweisung, ihr Snapshot sieht also, was parallele Anfragen derselben Person vor dem Lock geschrieben haben.
+ */
+async function pruefeSchreiben(c: PoolClient, art: "beitrag" | "antwort", userId: string) {
+  const { rows: [r] } = await c.query<{ autor: boolean; gesperrt: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM autoren WHERE user_id = $1) AS autor, ${AKTIV_GESPERRT("$1::uuid")} AS gesperrt,
+            pg_advisory_xact_lock(hashtextextended($2 || $1, 0))::text AS sperre`, [userId, `board.${art}:`]);
+  if (!r!.autor) throw new HttpFehler("ungueltig", "Bitte zuerst ein Profil anlegen");
+  if (r!.gesperrt) throw new HttpFehler("verboten", "Du bist gesperrt");
 }
+/** WHERE-Teil fürs INSERT … SELECT: weniger als `max` eigene Zeilen in der letzten Stunde. tabelle ist fest, nie Nutzereingabe. */
+const UNTER_GRENZE = (tabelle: "beitraege" | "antworten", user: string, max: string) =>
+  `(SELECT count(*) FROM ${tabelle} WHERE user_id = ${user} AND erstellt > now() - interval '1 hour') < ${max}`;
+const zuViele = () => new HttpFehler("zu_viele", "Zu viele Beiträge in kurzer Zeit, bitte später wieder");
 
 async function entfernen(ctx: ModulKontext<BoardConfig>, id: string) {
   await db(ctx).tx(null, async (c) => {
@@ -260,8 +266,7 @@ export default defineModul({
           if (!ort) throw new HttpFehler("ungueltig", "Unbekannter Ort");
         }
         const r = await db(ctx).tx(n.id, async (c) => {
-          await lock(c, "beitrag", n.id);
-          await pruefeSchreiben(c, n.id, "beitraege", cfg.beitraegeProStunde);
+          await pruefeSchreiben(c, "beitrag", n.id);
           if (body.sichtbarkeit === "oeffentlich") {
             const { rows } = await c.query("SELECT 1 FROM zustimmungen WHERE user_id = $1", [n.id]);
             if (!rows[0]) {
@@ -269,12 +274,15 @@ export default defineModul({
               await c.query("INSERT INTO zustimmungen (user_id) VALUES ($1) ON CONFLICT DO NOTHING", [n.id]);
             }
           }
-          return c.query<{ id: string }>(
+          const ins = await c.query<{ id: string }>(
             `INSERT INTO beitraege (user_id, kategorie, titel, text, strasse, sichtbarkeit, laeuft_ab, ort_id, ort_name)
-             VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7::int), $8, $9) RETURNING id`,
-            [n.id, body.kategorie, body.titel, body.text, body.strasse || null, body.sichtbarkeit, cfg.laufzeitTage, ort?.ortId ?? null, ort?.name ?? null]);
+             SELECT $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text, now() + make_interval(days => $7::int), $8::bigint, $9::text
+             WHERE ${UNTER_GRENZE("beitraege", "$1::uuid", "$10::int")} RETURNING id`,
+            [n.id, body.kategorie, body.titel, body.text, body.strasse || null, body.sichtbarkeit, cfg.laufzeitTage, ort?.ortId ?? null, ort?.name ?? null, cfg.beitraegeProStunde]);
+          if (!ins.rows[0]) throw zuViele();
+          return ins.rows[0];
         });
-        return new Antwort(201, { id: r.rows[0]!.id });
+        return new Antwort(201, { id: r.id });
       },
     },
     {
@@ -285,10 +293,12 @@ export default defineModul({
         const id = idPruefen(params.id);
         const cfg = await ctx.einstellungen.lesen();
         const r = await db(ctx).tx(n.id, async (c) => {
-          await lock(c, "antwort", n.id);
-          await pruefeSchreiben(c, n.id, "antworten", cfg.antwortenProStunde);
+          await pruefeSchreiben(c, "antwort", n.id);
           const b = await sichtbar(c, id, n.id);
-          const a = await c.query<{ id: string }>("INSERT INTO antworten (beitrag_id, user_id, text) VALUES ($1, $2, $3) RETURNING id", [id, n.id, body.text]);
+          const a = await c.query<{ id: string }>(
+            `INSERT INTO antworten (beitrag_id, user_id, text) SELECT $1::uuid, $2::uuid, $3::text WHERE ${UNTER_GRENZE("antworten", "$2::uuid", "$4::int")} RETURNING id`,
+            [id, n.id, body.text, cfg.antwortenProStunde]);
+          if (!a.rows[0]) throw zuViele();
           if (b.user_id !== n.id) await ctx.events.senden(c, "board.antwort", { beitragId: id, antwortId: a.rows[0]!.id, von: n.id, an: b.user_id });
           return a.rows[0]!;
         });
