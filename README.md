@@ -1,52 +1,78 @@
-# myLib
+🇬🇧 English · [🇩🇪 Deutsch](README.de.md)
 
-Bibliothek aus Skeletten und Modulen für Webseiten, Shops und Webapps. Ziel: Kundenseite in einem Durchgang erzeugen, ein Tag Debugging, nach 2–3 Tagen live.
-**Überblick in 5 Minuten: [docs/overview.md](docs/overview.md).** Hintergrund und Entscheidungen: [HANDOFF.md](HANDOFF.md). Starten und zurechtfinden: [docs/einstieg.md](docs/einstieg.md), Kernel mit Modulen: [docs/starten.md](docs/starten.md).
+# myWebLib
 
-## Stufen
+A TypeScript library for customer websites, shops and small web apps: one small kernel, 35 pluggable modules, a shared frontend kit and 9 fictional demo tenants. A tenant is a data file that picks modules and configures them; the kernel loads, checks, migrates and wires everything.
 
-Alle Kunden laufen auf dem Kernel (`packages/kernel`) mit Modulen (`module/`) und dem Frontend-Baukasten (`packages/web`). Die Stufe ist die **Auslieferung** in `clients/<slug>/tenant.json`:
+Built with Claude Code as a helper. I decide, review and test.
 
-| Auslieferung | Inhalt | Beispiel |
-|---|---|---|
-| `statisch` | Visitenkarte, Seiten aus `inhalte/` als Export, nur Caddy (keine API, keine DB) | `clients/werkraum`, `pizzeria`, `verdealbero` |
-| `kernel` | Postgres + Kernel + Caddy: Seiten aus `inhalte/`, dazu Module (Kasse, Kontakt, Newsletter, Shop, Rechnungen, …) | `clients/halde`, `kern`, `zirbn`, `maschenwerk` |
-| `app` | Postgres + Kernel + Caddy, nur die App (Konto, Community-Module), kein `inhalte` | `clients/kiez`, `campus-match` |
+## The four lines
 
-Die alten Skelette (S2, S3 Shop, S4 Community) und die `client.json` der Kunden sind mit U-loeschen gelöscht; sie stehen in der Git-Geschichte (der Commit vor dem Lösch-Commit: `git log --diff-filter=D -- skeletons`, Einzelheiten in [Status U-loeschen]).
+- **Why:** My first approach was one skeleton per kind of site (product page, shop, community). Each had its own backend, its own login and its own database migrations. Every fix had to be done three times, and every new customer meant copying a skeleton and drifting away from it.
+- **What I built:** One kernel (`packages/kernel`) and 35 modules (`module/`). A customer is a data folder (`clients/<slug>/tenant.json` plus content and legal texts). The kernel validates the module descriptions, orders them by dependency, migrates, mounts routes, connects events and jobs, collects the privacy declarations and runs self-tests. A frontend kit (`packages/web`) renders the pages.
+- **The hard part:** Moving all tenants from three working skeletons (shop, product page, community) onto one kernel, then deleting the skeletons. The order was fixed: first make the kernel capable (accounts, GDPR, queue, mail, realtime, theme), then build the modules in dependency waves, then migrate the tenants group by group, and delete only when everything was green. The final cleanup removed about 165,000 lines of skeleton code in one reviewed change. (The skeletons are not part of this public history, so that change does not show up here.)
+- **Next:** Keep hardening (the system is reviewed internally on a regular basis), fill in the customer-specific values that must come from the owner (prices, deadlines, tax notes stay unset until then), and explore the harness idea below.
 
-## Schnellstart
+## Architecture
 
-```bash
-npm install
+```mermaid
+flowchart TD
+  DB[(PostgreSQL<br/>one instance per tenant)]
+  K[Kernel<br/>loader, accounts, GDPR, events, queue, mail, realtime, theme]
+  M1[Content modules]
+  M2[Sales modules]
+  M3[Community modules]
+  M4[Automation modules]
+  W[Frontend kit<br/>tokens, atoms, blocks, layouts]
+  C[Tenant<br/>one data file + content]
+  DB --> K
+  K --> M1
+  K --> M2
+  K --> M3
+  K --> M4
+  M1 --> W
+  M2 --> W
+  M3 --> W
+  M4 --> W
+  C -. selects and configures .-> K
 ```
 
-```bash
-npm test
+- **Database:** PostgreSQL. Each module owns its schema and its own database role, with versioned migrations. Queue and cron also live in Postgres, so there is no extra service such as Redis.
+- **Modules (35):** content (pages, media, uploads, virus scan, web kit, studio, search), contact (forms, newsletter, support, notifications, chat, mail inbox), money (payments, invoices, credit, memberships, receipts), shop (catalog, orders, reviews, complaints), appointments and work (bookings, calendar, jobs), community (profiles, moderation, board, matching, organisations, places, games) and automation (local language models, knowledge base, classification with a feedback loop).
+- **Frontend kit:** tokens, atoms, blocks, layouts, pages. Components read only design tokens, so a new look does not touch logic.
+- **Tenant:** one data file plus content. It picks one of three delivery forms: static (content only), kernel (content plus modules) or app (modules only).
+
+## The module contract
+
+Every module answers three questions before the kernel loads it: what it needs (other modules, configuration, secrets), what it brings (routes, migrations, UI pages and blocks, events, permissions, jobs) and which rules it keeps (which personal data it stores and why, how it exports and deletes it, and a self-test). Two rules are enforced by tests: no module imports another module (they talk through events, ports and snapshots), and a module without a data-handling declaration does not load.
+
+Events carry only identifiers, never text, and are delivered after the database commit. From the privacy declarations the kernel derives the record of processing activities, the data export for one person and deletion or pseudonymisation for one person.
+
+## Lessons learned
+
+- Make the contract strict early. Most of the later speed came from a loader that refuses bad modules.
+- Events with only identifiers prevent cycles and keep tests honest. Tests that trigger an event must wait for it, otherwise it leaks into the next test.
+- One database instance per customer is easier to reason about than a tenant column in every table.
+- Never invent business values. Unset stays unset, and the feature refuses to run until the owner sets it.
+- Delete only after everything is green, in one reviewed step.
+
+## Try it
+
+```sh
+npm ci
+npm test          # builds packages/ and runs all tests; database tests only with KERNEL_TEST_PG
 ```
 
-```bash
-node bin/mylib.mjs env halde --port 8080
-```
+Starting a tenant with a database is described in [docs/starten.md](docs/starten.md), the overview is in [docs/overview.md](docs/overview.md). The docs and code comments are in German.
 
-```bash
-node bin/mylib.mjs up halde
-```
+## Not in this repo
 
-```bash
-node bin/mylib.mjs smoke halde
-```
+Internal planning notes, the old skeletons, my own seed data and the reports of internal security reviews are not public. Comments that name `s2-product/…`, `s3-shop/…` or `s4-community/…` point to those old skeletons. The history has about 280 commits since 19 November 2026.
 
-Seite: http://localhost:8080, Verwaltung: http://localhost:8080/admin (erst `node bin/mylib.mjs admin halde <mail>`, Passwort `ADMIN_PASSWORD` in `clients/halde/.env`).
+## Harness idea (outlook)
 
-Neuer Kunde:
+Because the contract is machine-checkable, a coding agent can add a module or a tenant and gets objective feedback at once (types, tests, self-tests, licence check). An agent harness on top of that would come close to a small software factory. That is an idea I am exploring, not a finished product.
 
-```bash
-node bin/mylib.mjs new kunde --from halde --port 8081
-```
+## License
 
-Betrieb mit Domain, TLS und Sicherung: `node bin/mylib.mjs deploy <slug>`, Schritte in [docs/starten.md](docs/starten.md).
-
-## CI
-
-GitHub Actions (`.github/workflows/ci.yml`) bei Push und PR auf `main`, Job `lib`: Test-DB aus `packages/betrieb/kernel/postgres.Containerfile`, Typen, Tests, Lizenzen, Export jedes `clients/*/tenant.json` (`bin/ci-kunden.sh`), Smoke-Matrix ohne und mit DB; dazu `audit`. Die CI läuft zurzeit nicht (Actions-Abrechnung), dieselben Befehle laufen lokal; Details in [AGENTS.md](AGENTS.md#prüfen).
+All rights reserved, see [LICENSE](LICENSE). The code is public for reading and review only; you may not use, copy, modify or distribute it.
