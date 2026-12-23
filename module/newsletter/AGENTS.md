@@ -2,7 +2,7 @@
 
 Newsletter mit Double Opt-in, Abmelden mit einem Klick. Handoff: `docs/kernel/module/newsletter.md`. Stand: Schritt 1 und 2.
 
-- `POST /api/newsletter/anmelden { email }` (öffentlich, Altcha, 5/10 min je Adresse): immer `202 { ok: true }`, auch wenn schon abonniert. Neue oder wartende Adresse bekommt Mail `bestaetigen` (Layout k10/2), höchstens alle 10 Minuten (`ERNEUT_NACH_MINUTEN`), sonst ließe sich jemand per Formular zumüllen.
+- `POST /api/newsletter/anmelden { email }` (öffentlich, Altcha, gedrosselt je Adresse): immer `202 { ok: true }`, auch wenn schon abonniert. Neue oder wartende Adresse bekommt Mail `bestaetigen` (Layout k10/2), höchstens alle 10 Minuten (`ERNEUT_NACH_MINUTEN`), sonst ließe sich jemand per Formular zumüllen.
 - `GET /api/newsletter/bestaetigen/:token` (Link aus der Mail) zeigt nur eine Seite mit Knopf; erst `POST` (Formular `bestaetigen=ja`, `roh`) bestätigt, weil Mail-Scanner Links vorab öffnen. Einmal gültig, `bestaetigenStunden` (72). HTML-Antworten: 200, 400 kaputt, 410 abgelaufen/benutzt. Sendet `newsletter.angemeldet { id }`.
 - `GET /api/newsletter/abmelden/:token`: Seite mit Knopf, der denselben POST schickt wie ein Mail-Programm.
 - Admin (`newsletter.senden`): `GET /api/newsletter/abonnenten`, `GET /api/newsletter/ausgaben`, `POST /api/newsletter/ausgaben { betreff, text }` → Audit `ausgabe_angelegt`, Job `versand` (policy short, Schlüssel = Ausgabe).

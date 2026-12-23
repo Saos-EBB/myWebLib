@@ -2,7 +2,7 @@
 
 Kontaktformular, Anfragen, Angebote. Handoff: `docs/kernel/module/kontakt.md`. Stand: Schritt 1–3 (Formular, Admin + Angebote, Fristen-Job).
 
-- `POST /api/kontakt` (öffentlich): Altcha Pflicht (Header `X-Altcha`, Aufgabe `GET /api/kernel/altcha`), 5 je Adresse in 10 min, Body strict (`name` ohne Steuerzeichen, `email`, `telefon?` nur Ziffern/+()/ .-, `nachricht`). Antwort immer `202 { ok: true }`, keine ID nach außen.
+- `POST /api/kontakt` (öffentlich): Altcha Pflicht (Header `X-Altcha`, Aufgabe `GET /api/kernel/altcha`), gedrosselt je Adresse, Body strict (`name` ohne Steuerzeichen, `email`, `telefon?` nur Ziffern/+()/ .-, `nachricht`). Antwort immer `202 { ok: true }`, keine ID nach außen.
 - Speichern, Event `kontakt.anfrage_eingegangen { id }` (ohne Personendaten) und Mail `neue-anfrage` an `config.empfaenger` (Layout `ctx.mail.layout`, Schlüssel `anfrage-<id>`) in einer tx.
 - Admin (nur API): `GET /api/kontakt/anfragen?status=` (`kontakt.lesen`, neueste zuerst, max. 500, mit Angeboten), `POST /api/kontakt/anfragen/:id/angebot { text, betragCent? }` (`kontakt.beantworten`: Mail `angebot` an die anfragende Person, Anfrage → beantwortet, Audit `angebot_gesendet`), `PUT /api/kontakt/angebote/:id/entscheidung { status: angenommen|abgelehnt }` (Betrieb trägt die Antwort ein; Anfrage → abgeschlossen, Audit, Event `kontakt.angebot_angenommen { angebot, anfrage }` nur bei angenommen). Kein öffentlicher Annehmen-Link: die Person antwortet per Mail.
 - Job `fristen-loeschen` (täglich 03:23 Wien): löscht Anfragen, deren `aktualisiert` (Eingang oder letzte Status-Änderung) älter als `aufbewahrungTage` ist, Angebote per Kaskade; Audit `abgelaufene_geloescht` mit Anzahl. Damit gehen auch anonyme Anfragen weg.

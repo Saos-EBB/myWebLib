@@ -17,7 +17,7 @@ Fragen über eigene Dokumente: Texte und PDFs werden in Chunks geteilt, lokal ei
 - POST /api/wissen/dokumente?titel=&freigabe= (`wissen.hochladen`, Körper `text/plain` oder `text/markdown`, höchstens `maxTextBytes`)
 - GET /api/wissen/einstellungen (`wissen.hochladen`, nur für die UI) → `{ formular, maxTextBytes }`
 - GET /api/wissen/dokumente, DELETE /api/wissen/dokumente/:id (`wissen.fragen`; Löschen nur Besitzer oder `wissen.alle`)
-- POST /api/wissen/frage `{ frage }` (`wissen.fragen`, höchstens 30 je Minute und Adresse) → `{ antwort, quellen: [{ dokumentId, titel, chunkNr, auszug }] }`
+- POST /api/wissen/frage `{ frage }` (`wissen.fragen`, gedrosselt je Adresse) → `{ antwort, quellen: [{ dokumentId, titel, chunkNr, auszug }] }`
 
 **Tabellen** (Schema `wissen`): dokument (id, titel, besitzer, freigabe, quelle, upload_id, status), chunk (id, dokument_id, nr, text, embedding vector(1024), tsv)
 

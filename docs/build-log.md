@@ -1,5 +1,9 @@
 # Build-Log
 
+## 2026-12-23 — docs: no concrete throttle values in public docs
+**Was:** Konkrete Drossel-Werte (z. B. Anfragen je Minute und Adresse, Login- und Setup-Drossel) stehen in AGENTS.md und Modul-Doku jetzt nur noch als „gedrosselt“. Sicherheitsparameter gehören nicht in die öffentliche Doku, der Code bleibt unverändert.
+**Nicht gebaut:** keine Änderung an Code oder Tests, Historie unverändert.
+
 Neueste Einträge oben. Die frühere, interne Fassung dieser Datei ist nicht Teil des öffentlichen Repos.
 
 ## 2026-12-23 — docs: Lasttest-Ergebnisse vor und nach dem Umbau ins README
