@@ -2,6 +2,10 @@
 
 Neueste Einträge oben. Die frühere, interne Fassung dieser Datei ist nicht Teil des öffentlichen Repos.
 
+## 2026-12-23 — docs: LICENSE (All rights reserved)
+**Was:** `LICENSE` mit „All rights reserved“: der Code ist nur zum Lesen und Prüfen öffentlich. Im README erklärt.
+**Nicht gebaut:** Keine `docs/architecture.md` (gibt es im Repo nicht), daher auch keine CC-BY-4.0-Kennzeichnung. Kein NOTICE für die OFL-Schriften.
+
 ## 2026-12-23 — docs: README auf Englisch und Deutsch neu
 **Was:** `README.md` (EN) und `README.de.md` (DE) neu, in Ich-Form: vier Zeilen Why · What I built · The hard part · Next, Architektur-Diagramm, Modulvertrag, Lessons learned, Ausprobieren, was nicht im Repo ist, Harness-Ausblick, Lizenz. Zahlen nachgezählt: 35 Ordner unter `module/`, 9 Mandanten unter `clients/`. Die rund 165.000 gelöschten Zeilen stammen aus dem Lösch-Commit der alten Historie (`git diff --shortstat`: 165.737 Zeilen gelöscht). Das alte interne README ist ersetzt; die Übersicht steht weiter in `docs/overview.md`.
 **Nicht gebaut:** Kein Screenshot, kein CI-Badge.
