@@ -33,8 +33,9 @@ export class ModuleDb {
     const c = await this.pool.connect();
     let broken: Error | undefined;
     try {
-      await c.query("BEGIN");
-      if (userId !== null) await c.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+      // BEGIN und app.user_id in einem Round-Trip (einfaches Protokoll, Wert als Literal): spart je Schreib-Transaktion eine
+      // Rundreise (Lasttest-Eval 2026-12: Beitrag posten machte 8 Round-Trips, BEGIN und set_config getrennt).
+      await c.query(userId === null ? "BEGIN" : `BEGIN; SELECT set_config('app.user_id', ${c.escapeLiteral(userId)}, true)`);
       const out = await fn(c);
       await c.query("COMMIT");
       return out;

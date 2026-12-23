@@ -101,6 +101,11 @@ test("Modul sieht eigene Tabellen, fremde nicht; tx setzt den User", { skip }, a
     await assert.rejects(shop.tx(null, (c) => c.query("DELETE FROM orders")), (e: any) => e.code === "42501");
     const none = await shop.tx(null, async (c) => (await c.query("SELECT kernel.current_user_id() AS u")).rows[0].u);
     assert.equal(none, null);
+    // BEGIN und set_config gehen als ein Literal: Anführungszeichen und Backslash kommen unverändert an, nichts wird ausgeführt
+    const boese = "x'); DROP TABLE orders; --\\'";
+    const gesetzt = await shop.tx(boese, async (c) => (await c.query("SELECT current_setting('app.user_id') AS u")).rows[0].u);
+    assert.equal(gesetzt, boese);
+    assert.equal((await shop.tx(null, (c) => c.query("SELECT count(*)::int AS n FROM orders"))).rows[0].n, 1, "orders noch da");
   } finally {
     await shop.end();
   }
