@@ -205,29 +205,37 @@ async function seite(ctx: ModulKontext<ChatConfig>, nutzer: Nutzer, unterhaltung
 
 async function senden(ctx: ModulKontext<ChatConfig>, nutzer: Nutzer, unterhaltungId: string, body: { inhalt?: string | undefined; medienId?: string | undefined }) {
   const r = await db(ctx).tx(nutzer.id, async (c) => {
-    await alsTeilnehmer(c, unterhaltungId, nutzer.id);
-    if (await gesperrt(c, nutzer.id)) throw new HttpFehler("verboten", "Du bist gesperrt");
-    // Grenze je Person, nicht je IP (hinter einem Router teilen sich viele eine IP); der Lock hält sie bei parallelen Sendungen.
-    await c.query("SELECT pg_advisory_xact_lock(hashtextextended('chat.senden:' || $1, 0))", [nutzer.id]);
-    const n = await c.query<{ n: number }>(
-      "SELECT count(*)::int AS n FROM nachrichten WHERE absender_id = $1 AND gesendet > clock_timestamp() - make_interval(secs => $2)", [nutzer.id, LIMIT_SEKUNDEN]);
-    if (n.rows[0]!.n >= LIMIT_ANZAHL) throw new HttpFehler("zu_viele", "Zu viele Nachrichten, bitte kurz warten");
-    const alle = await teilnehmerIds(c, unterhaltungId);
+    // Zwei Abfragen statt acht (Profil bei 1.600 Nachrichten/s: Round-Trips kosteten Kernel-CPU und DB-Wartezeit).
+    // 1) Alle Prüfungen auf einmal, dazu der Lock je Person: er hält die Grenze bei parallelen Sendungen.
+    const p = await c.query<{ teil: boolean; gesperrt: boolean; alle: string[]; bild: boolean; varianten: string[] | null }>(
+      `SELECT EXISTS (SELECT 1 FROM unterhaltungen u JOIN teilnehmer t ON t.unterhaltung_id = u.id AND t.user_id = $2 WHERE u.id = $1) AS teil,
+              EXISTS (SELECT 1 FROM sperren WHERE user_id = $2 AND ${AKTIV}) AS gesperrt,
+              ARRAY(SELECT user_id FROM teilnehmer WHERE unterhaltung_id = $1 ORDER BY user_id) AS alle,
+              EXISTS (SELECT 1 FROM bilder WHERE id = $3 AND besitzer = $2) AS bild,
+              (SELECT varianten FROM bilder WHERE id = $3 AND besitzer = $2) AS varianten,
+              pg_advisory_xact_lock(hashtextextended('chat.senden:' || $2, 0))::text AS sperre`,
+      [unterhaltungId, nutzer.id, body.medienId ?? null]);
+    const pr = p.rows[0]!;
+    if (!pr.teil) throw nichtGefunden();
+    if (pr.gesperrt) throw new HttpFehler("verboten", "Du bist gesperrt");
+    const alle = pr.alle;
     const empfaenger = alle.filter((x) => x !== nutzer.id);
     if (empfaenger.length === 0) throw new HttpFehler("konflikt", "Niemand mehr in dieser Unterhaltung");
-    let varianten: string[] | null = null;
-    if (body.medienId) {
-      const b = await c.query<{ varianten: string[] }>("SELECT varianten FROM bilder WHERE id = $1 AND besitzer = $2", [body.medienId, nutzer.id]);
-      if (!b.rows[0]) throw new HttpFehler("ungueltig", "Bild unbekannt oder nicht von dir");
-      varianten = b.rows[0].varianten;
-    }
+    if (body.medienId && !pr.bild) throw new HttpFehler("ungueltig", "Bild unbekannt oder nicht von dir");
+    // 2) Grenze, Einfügen und letzte_nachricht in einer Anweisung. Sie beginnt nach dem Lock, ihr Snapshot sieht also
+    //    parallele Sendungen derselben Person (READ COMMITTED: ein Snapshot je Anweisung).
     const ins = await c.query<NachrichtZeile>(
-      `INSERT INTO nachrichten (unterhaltung_id, absender_id, inhalt, medien_id) VALUES ($1, $2, $3, $4)
-       RETURNING id, unterhaltung_id, absender_id, inhalt, medien_id, NULL::text[] AS varianten, gesendet, geloescht, '' AS zeit`,
-      [unterhaltungId, nutzer.id, body.inhalt ?? null, body.medienId ?? null]);
-    const z = ins.rows[0]!;
-    z.varianten = varianten;
-    await c.query("UPDATE unterhaltungen SET letzte_nachricht = $2 WHERE id = $1", [unterhaltungId, z.gesendet]);
+      `WITH neu AS (
+         INSERT INTO nachrichten (unterhaltung_id, absender_id, inhalt, medien_id)
+         SELECT $1::uuid, $2::uuid, $3::text, $4::uuid
+         WHERE (SELECT count(*) FROM nachrichten WHERE absender_id = $2::uuid AND gesendet > clock_timestamp() - make_interval(secs => $5)) < $6
+         RETURNING id, unterhaltung_id, absender_id, inhalt, medien_id, NULL::text[] AS varianten, gesendet, geloescht, '' AS zeit),
+       zuletzt AS (UPDATE unterhaltungen u SET letzte_nachricht = neu.gesendet FROM neu WHERE u.id = neu.unterhaltung_id)
+       SELECT * FROM neu`,
+      [unterhaltungId, nutzer.id, body.inhalt ?? null, body.medienId ?? null, LIMIT_SEKUNDEN, LIMIT_ANZAHL]);
+    const z = ins.rows[0];
+    if (!z) throw new HttpFehler("zu_viele", "Zu viele Nachrichten, bitte kurz warten");
+    z.varianten = body.medienId ? pr.varianten : null;
     // Je Empfänger ein Event, ohne Inhalt: Hörer (Glocke) brauchen nur zu wissen, dass etwas da ist.
     for (const e of empfaenger) await ctx.events.senden(c, "chat.nachricht_gesendet", { unterhaltungId, nachrichtId: z.id, absenderId: nutzer.id, empfaengerId: e });
     return { nachricht: nachricht(z), alle };

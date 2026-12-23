@@ -339,6 +339,14 @@ describe("chat gegen Postgres", { skip }, () => {
     assert.deepEqual(alle, [...Array(20).fill(201), 429]);
   });
 
+  test("Senden-Grenze hält auch bei 25 gleichzeitigen Sendungen: genau 20 gehen durch", async () => {
+    const fritz = await konto("fritz@example.at");
+    await person(fritz, "Fritz");
+    const id = (await (await anlegen(fritz, [anna.id])).json()).id;
+    const alle = await Promise.all([...Array(25)].map((_, i) => schreiben(fritz, id, { inhalt: `p${i}` }).then((r) => r.status)));
+    assert.deepEqual([alle.filter((x) => x === 201).length, alle.filter((x) => x === 429).length], [20, 5]);
+  });
+
   test("DSGVO: Export nur Eigenes; konto.geloescht und loeschen entfernen alles, zweimal ohne Fehler", async () => {
     const e: any = await m().manifest.export!(anna.id, m().kontext);
     assert.ok(e.nachrichten.length > 0 && e.nachrichten.every((n: any) => typeof n.unterhaltungId === "string"));
